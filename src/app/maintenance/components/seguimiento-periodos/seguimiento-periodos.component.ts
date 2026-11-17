@@ -257,6 +257,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   activar(p: SeguimientoPeriodo): void {
     if (!p.id) return;
+    // Activar genera el padrón y reparte la lista del día: no es un botón de prueba.
+    if (!confirm(
+      `¿Activar el período ${p.mes}/${p.anio}?\n\n`
+      + 'Se genera el padrón del segmento y se reparte la lista de hoy entre los '
+      + 'asesores. Desde ese momento empiezan a ver clientes.'
+    )) return;
     this.error = null;
     this.saving = true;
     this.seguimientoService.activarPeriodo(p.id).subscribe({
@@ -275,6 +281,14 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   cerrar(p: SeguimientoPeriodo): void {
     if (!p.id) return;
+    // Cerrar no se deshace: el backend no reactiva un CERRADO y no cabe otro período
+    // para la misma subcartera y mes, así que ese mes se queda sin seguimiento.
+    if (!confirm(
+      `¿Cerrar el período ${p.mes}/${p.anio}?\n\n`
+      + 'ESTO NO SE PUEDE DESHACER: un período cerrado no se vuelve a activar y no se '
+      + 'puede crear otro para el mismo mes y subcartera. Los asesores dejan de ver '
+      + 'los clientes de este período.'
+    )) return;
     this.error = null;
     this.saving = true;
     this.seguimientoService.cerrarPeriodo(p.id).subscribe({
@@ -292,6 +306,10 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   regenerarLista(p: SeguimientoPeriodo): void {
     if (!p.id) return;
+    if (!confirm(
+      '¿Regenerar la lista de hoy?\n\n'
+      + 'Se vuelve a calcular el reparto de hoy entre los asesores.'
+    )) return;
     this.error = null;
     this.saving = true;
     this.seguimientoService.regenerarListaDeHoy(p.id).subscribe({

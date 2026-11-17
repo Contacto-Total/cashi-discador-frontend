@@ -6,7 +6,8 @@ import { RecordatoriosService } from '../../core/services/recordatorios.service'
 import { SeguimientoService } from '../../core/services/seguimiento.service';
 import { AgentStatusService } from '../../core/services/agent-status.service';
 import { AuthService } from '../../core/services/auth.service';
-import { SipService } from '../../core/services/sip.service';
+import { SipService, CallState } from '../../core/services/sip.service';
+import { Subscription } from 'rxjs';
 import { AgentState } from '../../core/models/agent-status.model';
 import { RecordatorioPromesa } from '../../core/models/recordatorio.model';
 import { trigger, style, animate, transition, keyframes, state } from '@angular/animations';
@@ -274,6 +275,13 @@ export class SeguimientoPage implements OnInit, OnDestroy {
   estadoDialer: { recordatoriosCompletados: number; totalRecordatorios: number } | null = null;
 
   private countdownInterval: any = null;
+  /** Corta el "Llamando..." eterno cuando la llamada muere sin avisar. */
+  private watchdogLlamada: any = null;
+  private callStatusSub: Subscription | null = null;
+  /** La llamada llego a contestarse: ya no hay que devolver al cliente. */
+  private llamadaContestada = false;
+  /** Timbrado maximo antes de dar la llamada por perdida. */
+  private readonly esperaMaxLlamadaMs = 60000;
   private userId: number | null = null;
   private subPortfolioId: number | null = null;
   private isDestroying = false;
@@ -298,6 +306,8 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     this.userId = user.id;
     this.subPortfolioId = user.subPortfolioId || null;
 
+    this.escucharEstadoDeLaLlamada();
+
     // Verificar si venimos de collection-management con recordatorio en curso
     const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
     if (recordatorioEnCurso) {
@@ -315,6 +325,8 @@ export class SeguimientoPage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.isDestroying = true;
     this.limpiarIntervals();
+    this.callStatusSub?.unsubscribe();
+    this.callStatusSub = null;
 
     // Solo detener dialer si NO estamos navegando a tipificación.
     // Si hay recordatorioEnCurso, el agente va a /collection-management y el dialer debe seguir vivo.
@@ -419,17 +431,24 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     this.pageState = 'finished';
 
     if (this.userId && this.authService.isAuthenticated()) {
-      // Limpiar sesión del dialer
-      this.recordatoriosService.detenerDialer(this.userId).subscribe({
-        error: () => {}
+      const idAgente = this.userId;
+      // En SERIE, no en paralelo. detenerDialer deja al asesor DISPONIBLE y el
+      // changeStatus lo devuelve a SEGUIMIENTO: lanzados a la vez se pisaban y,
+      // según cuál llegara último, el asesor quedaba DISPONIBLE mirando
+      // "¡Terminaste!" y el predictivo le mandaba una llamada.
+      this.recordatoriosService.detenerDialer(idAgente).subscribe({
+        next: () => this.volverASeguimiento(idAgente),
+        error: () => this.volverASeguimiento(idAgente)
       });
-
-      // Si venimos de tipificación, volver a SEGUIMIENTO (no DISPONIBLE)
-      this.agentStatusService.changeStatus(this.userId, {
-        estado: AgentState.SEGUIMIENTO,
-        notas: 'Seguimiento completado, esperando confirmación'
-      }).subscribe({ error: () => {} });
     }
+  }
+
+  /** Sigue en la pantalla: SEGUIMIENTO, no DISPONIBLE, para que no entre una predictiva. */
+  private volverASeguimiento(idAgente: number): void {
+    this.agentStatusService.changeStatus(idAgente, {
+      estado: AgentState.SEGUIMIENTO,
+      notas: 'Seguimiento completado, esperando confirmación'
+    }).subscribe({ error: () => {} });
   }
 
   // ==================== FLUJO DE LLAMADAS ====================
@@ -446,7 +465,16 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     // El resultado real lo dejó collection-management al guardar la gestión.
     // Antes aquí iba 'CONTESTADO' fijo, así que la tabla decía que todas las
     // llamadas se contestaron y no había forma de medir si el seguimiento sirve.
-    const resultado = sessionStorage.getItem('seguimientoResultado') || 'CONTESTADO';
+    //
+    // Si no hay resultado, el asesor NO tipificó: volvió con el menú o le dio F5.
+    // Con el 'CONTESTADO' por defecto el cliente se cerraba como COMPLETADA y
+    // CONTESTADO sin una sola gestión, y ya no lo llamaba nadie. El único que
+    // escribe 'seguimientoResultado' es collection-management al guardar.
+    const resultado = sessionStorage.getItem('seguimientoResultado');
+    if (!resultado) {
+      this.devolverSinCompletar();
+      return;
+    }
 
     this.recordatoriosService.completarActual(agentId, resultado).subscribe({
       next: (response) => {
@@ -548,9 +576,17 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     }
 
     this.llamadaIniciada = true;
+    this.llamadaContestada = false;
 
-    // 1. Guardar datos del recordatorio en sessionStorage
+    // 1. Guardar datos del recordatorio en sessionStorage.
+    //    idItem va aquí para poder devolver el cliente a la cola si el asesor
+    //    vuelve sin tipificar: al volver, la página ya no tiene recordatorioActual.
     sessionStorage.setItem('recordatorioEnCurso', JSON.stringify({
+      idItem: this.recordatorioActual.idItem,
+      // Marca de tiempo: la ficha solo se recupera tras un F5 si el checkpoint es
+      // reciente. Sin esto, una clave que quedó sin limpiar haría que una entrada
+      // manual a la ficha reviviera un cliente de seguimiento viejo.
+      tsLlamada: Date.now(),
       idCuota: this.recordatorioActual.idCuota,
       idAgente: this.userId,
       idCliente: this.recordatorioActual.idCliente,
@@ -575,7 +611,9 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       next: (resultado) => {
         if (resultado.success) {
           console.log('[Seguimiento] Llamada directa iniciada, UUID:', resultado.callUuid);
-          // El flujo SIP normal navega a /collection-management
+          // El flujo SIP normal navega a /collection-management al contestar.
+          // Si no contesta nadie, el watchdog saca la pantalla de "Llamando...".
+          this.armarWatchdogDeLlamada();
         } else {
           this.abortarDiscado(resultado.mensaje);
         }
@@ -606,6 +644,79 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     this.recordatorioActual = null;
     this.pageState = 'initial';
     this.toast.error(motivo || 'No se pudo iniciar la llamada. Intente de nuevo.', 6000);
+  }
+
+  /**
+   * El asesor volvió a /seguimiento sin guardar la gestión. El cliente NO se cierra:
+   * vuelve a la cola -al final, para no caer otra vez en él- y la pantalla queda
+   * lista para arrancar de nuevo.
+   */
+  private devolverSinCompletar(): void {
+    const enCursoStr = sessionStorage.getItem('recordatorioEnCurso');
+    sessionStorage.removeItem('recordatorioEnCurso');
+    sessionStorage.removeItem('seguimientoResultado');
+
+    let idItem: number | null = null;
+    try {
+      idItem = enCursoStr ? (JSON.parse(enCursoStr)?.idItem ?? null) : null;
+    } catch {
+      idItem = null;
+    }
+
+    this.recordatorioActual = null;
+    this.llamadaIniciada = false;
+    this.pageState = 'initial';
+    this.toast.error('No se guardó ninguna gestión: el cliente volvió a la cola.', 6000);
+
+    // Sin idItem (sesión vieja, o la del modal de recordatorios) el reinicio del
+    // dialer suelta igual el item que estuviera tomado.
+    if (idItem && this.authService.isAuthenticated()) {
+      this.seguimientoService.soltarItem(idItem).subscribe({
+        next: () => this.iniciarDialerLimpio(),
+        error: () => this.iniciarDialerLimpio()
+      });
+      return;
+    }
+    this.iniciarDialerLimpio();
+  }
+
+  /**
+   * La llamada puede morir antes de que el softphone del asesor llegue a contestar:
+   * el originate falla, el número no existe, la troncal rechaza. El flujo normal
+   * navega a la ficha cuando el asesor contesta (CallState.ACTIVE en app.component),
+   * así que sin esto un fallo instantáneo dejaba la pantalla en "Llamando..." para
+   * siempre y el cliente tomado hasta que lo soltara el reaper.
+   *
+   * Solo aborta si la llamada NO llegó a contestarse: si contestó, la pantalla ya se
+   * fue a la ficha y no hay nada que devolver.
+   */
+  private escucharEstadoDeLaLlamada(): void {
+    this.callStatusSub = this.sipService.onCallStatus.subscribe((estado: CallState) => {
+      if (!this.llamadaIniciada) return;
+
+      if (estado === CallState.ACTIVE || estado === CallState.HELD) {
+        this.llamadaContestada = true;
+        return;
+      }
+      if (this.llamadaContestada) return;
+
+      if (estado === CallState.ENDED || estado === CallState.IDLE) {
+        this.abortarDiscado('La llamada no se conectó. El cliente volvió a la cola.');
+      }
+    });
+  }
+
+  /**
+   * Red de seguridad del caso peor: la llamada muere tan rápido que el softphone no
+   * alcanza a emitir ningún estado y el oyente de arriba nunca se entera.
+   */
+  private armarWatchdogDeLlamada(): void {
+    if (this.watchdogLlamada) clearTimeout(this.watchdogLlamada);
+    this.watchdogLlamada = setTimeout(() => {
+      this.watchdogLlamada = null;
+      if (!this.llamadaIniciada || this.llamadaContestada) return;
+      this.abortarDiscado('La llamada no llegó a conectarse. El cliente volvió a la cola.');
+    }, this.esperaMaxLlamadaMs);
   }
 
   // ==================== CANCELAR / VOLVER ====================
@@ -731,6 +842,10 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     if (this.countdownInterval) {
       clearInterval(this.countdownInterval);
       this.countdownInterval = null;
+    }
+    if (this.watchdogLlamada) {
+      clearTimeout(this.watchdogLlamada);
+      this.watchdogLlamada = null;
     }
   }
 }
