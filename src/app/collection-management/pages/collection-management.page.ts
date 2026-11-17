@@ -3947,6 +3947,45 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
   }
 
   /**
+   * El checkpoint de seguimiento, si hay uno recuperable. Lo deja /seguimiento en
+   * sessionStorage antes de originar la llamada.
+   *
+   * Se exige la marca de tiempo y que sea reciente: una clave que quedara sin
+   * limpiar no debe revivir un cliente viejo en una entrada manual a la ficha. Los
+   * payloads sin tsLlamada (el del modal de recordatorios, que está muerto) no se
+   * recuperan.
+   */
+  private recordatorioDeSeguimientoPendiente(): any | null {
+    try {
+      const raw = sessionStorage.getItem('recordatorioEnCurso');
+      const ctx = raw ? JSON.parse(raw) : null;
+      if (!ctx?.documentoCliente || !ctx?.idSubcartera || !ctx?.tsLlamada) return null;
+      const antiguedad = Date.now() - Number(ctx.tsLlamada);
+      if (!(antiguedad >= 0 && antiguedad < 2 * 60 * 60 * 1000)) return null;
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Recarga la ficha del cliente de seguimiento y vuelve a armar el bloqueo de
+   * salida. Es el mismo camino que autoLoadCustomerByPhone usa cuando la llamada
+   * conecta, pero disparado por la recarga y no por el evento SIP, que ya pasó.
+   */
+  private recuperarFichaDeSeguimiento(): void {
+    const ctx = this.recordatorioDeSeguimientoPendiente();
+    if (!ctx) return;
+    console.log('♻️ [SEGUIMIENTO] Recuperando ficha tras recarga:', ctx.documentoCliente);
+    this.isTipifying.set(true);
+    // La llamada se hizo antes del F5: sin esto hasGestionEnCurso() es false, no
+    // aparece el aviso al salir y la ficha se puede abandonar sin guardar.
+    this.llamadaRealizada.set(true);
+    this.sipService.blockIncomingCallsMode(true);
+    this.loadCustomerFromRecordatorio(ctx);
+  }
+
+  /**
    * El contexto predictivo es un checkpoint de la gestión pendiente: sobrevive a
    * una recarga para poder consultar la ficha por UUID, incluso tras el hangup.
    */
@@ -4085,6 +4124,14 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
       // Tras recargar una tipificación, SIP ya está IDLE pero la ficha sigue pendiente.
       this.isTipifying.set(true);
       this.sipService.blockIncomingCallsMode(true);
+    } else if ((initialCallState === CallState.IDLE || initialCallState === CallState.ENDED)
+               && this.recordatorioDeSeguimientoPendiente()) {
+      // Lo mismo que el checkpoint predictivo, pero para seguimiento: tras un F5 la
+      // llamada ya colgó y SIP está IDLE, mientras la ficha sigue pendiente de
+      // tipificar. Sin esto la pantalla quedaba vacía y, como llamadaRealizada se
+      // perdía con la recarga, el asesor salía sin aviso y el cliente se cerraba sin
+      // gestión.
+      this.recuperarFichaDeSeguimiento();
     }
 
     // Suscribirse a cambios de estado de llamada
