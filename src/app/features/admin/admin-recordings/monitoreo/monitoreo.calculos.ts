@@ -21,26 +21,31 @@ export interface NotasCalculadas {
   anula: boolean;
 }
 
+/** Interbank: un NA suma sus puntos completos, como un Cumple. En FOH el NA sale de la cuenta. */
+export const naSuma = (rubrica: Rubrica): boolean => rubrica === 'TIT' || rubrica === 'TER';
+
 /** La falta crítica anula la nota mientras está pendiente o confirmada. */
 export const anulaFalta = (falta: EstadoFalta | null | undefined): boolean =>
   falta === 'PENDIENTE' || falta === 'CONFIRMADA';
 
 /**
  * Notas de una llamada con los resultados que tiene la pantalla (los del speech con las correcciones sin
- * guardar). Misma cuenta que el backend y clientes/ibk/notas.calificar: puntos cumplidos entre los puntos de
- * los criterios que aplican.
+ * guardar). Misma cuenta que el backend y clientes/ibk/notas.calificar: puntos obtenidos entre los puntos
+ * posibles, con el NA según `naSuma`.
  */
 export function notas(rubrica: Rubrica, criterios: Criterio[], resultados: Record<string, Resultado | null>,
                       falta: EstadoFalta | null): NotasCalculadas {
   let c = 0, a = 0, ci = 0, ai = 0;
+  const naCumple = naSuma(rubrica);
   for (const x of criterios) {
     const r = resultados[x.codigo];
-    if (r === 'NA' || r == null) continue;
+    if (r == null || (r === 'NA' && !naCumple)) continue;
+    const suma = r === 'CUMPLE' || r === 'NA';
     a += x.puntos;
-    if (r === 'CUMPLE') c += x.puntos;
+    if (suma) c += x.puntos;
     if (PAUTAS_INTERBANK.has(x.grupo)) {
       ai += x.puntos;
-      if (r === 'CUMPLE') ci += x.puntos;
+      if (suma) ci += x.puntos;
     }
   }
   const interna = a ? (c / a) * 100 : null;
@@ -102,14 +107,15 @@ export function puntoDe(rubrica: Rubrica, c: { codigo: string; grupo: string }):
 
 export interface PuntoPerfil extends Punto { cumplidos: number; posibles: number; porcentaje: number | null; }
 
-/** El porcentaje de cada punto: puntos cumplidos entre los posibles de sus criterios, sin los NA. */
+/** El porcentaje de cada punto: puntos obtenidos entre los posibles de sus criterios, con el NA según `naSuma`. */
 export function perfil(rubrica: Rubrica, criterios: CriterioRendimiento[]): PuntoPerfil[] {
+  const na = naSuma(rubrica);
   return puntosDe(rubrica).map(p => {
     let c = 0, a = 0;
     for (const x of criterios) {
       if (puntoDe(rubrica, x) !== p.clave) continue;
-      a += (x.cumple + x.noCumple) * x.puntos;
-      c += x.cumple * x.puntos;
+      a += (x.cumple + x.noCumple + (na ? x.na : 0)) * x.puntos;
+      c += (x.cumple + (na ? x.na : 0)) * x.puntos;
     }
     return { ...p, cumplidos: c, posibles: a, porcentaje: a ? (c / a) * 100 : null };
   });

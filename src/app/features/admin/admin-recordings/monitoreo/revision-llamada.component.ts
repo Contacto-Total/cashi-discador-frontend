@@ -16,7 +16,7 @@ import { IndicadorComponent } from '../../../asistencia/ui/indicador.component';
 import { MonitoreoEstado } from './monitoreo-estado';
 import { MonitoreoService } from './monitoreo.service';
 import { Criterio, EstadoFalta, Ficha, Resultado } from './monitoreo.models';
-import { notas, pct, pts } from './monitoreo.calculos';
+import { naSuma, notas, pct, pts } from './monitoreo.calculos';
 import { estadoLlamada, oracion } from './monitoreo-lista.component';
 import { Linea, inicios, leerLineas, lineaEn, lineasDe, mmss } from './transcripcion';
 
@@ -423,7 +423,8 @@ export class RevisionLlamadaComponent implements OnDestroy {
     return claves.map(clave => {
       const todos = f.criterios.filter(c => c.grupo === clave);
       let c = 0, a = 0;
-      todos.forEach(x => { const r = b[x.codigo]; if (r === 'NA' || r == null) return; a += x.puntos; if (r === 'CUMPLE') c += x.puntos; });
+      const na = naSuma(f.rubrica);
+      todos.forEach(x => { const r = b[x.codigo]; if (r == null || (r === 'NA' && !na)) return; a += x.puntos; if (r === 'CUMPLE' || r === 'NA') c += x.puntos; });
       const titulo = clave === 'T' ? 'Tercero relacionado' : f.cliente === 'FOH' ? (PAUTA[clave] ?? oracion(clave)) : `${clave}. ${PAUTA[clave] ?? clave}`;
       return { clave, titulo, c, a, criterios: todos.filter(visible) };
     }).filter(x => x.criterios.length);
