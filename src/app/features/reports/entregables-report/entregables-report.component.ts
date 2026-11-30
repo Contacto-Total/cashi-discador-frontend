@@ -295,20 +295,25 @@ const MAX_FILAS = 500;
                 </div>
 
                 @if (cruce(); as k) {
-                  <div class="eui-entra flex flex-col gap-1.5 rounded-[10px] border border-[#e6e9ee] bg-[#fafbfc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/50">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-[13px] font-bold text-[#334155] dark:text-slate-200">
-                        {{ entero(k.resultado.marcados) }} de {{ entero(k.resultado.clientes) }} clientes de la propuesta marcados NO CASTIGAR
-                      </span>
+                  <div class="eui-entra flex flex-col gap-2.5 rounded-[10px] border border-[#e6e9ee] bg-[#fafbfc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/50">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="flex min-w-0 flex-col gap-0.5">
+                        <span [class]="ui.label">Resultado del cruce</span>
+                        <span class="text-[12px] text-[#5f6c80] [overflow-wrap:anywhere] dark:text-slate-400">{{ k.original }}</span>
+                      </div>
                       <button type="button" (click)="guardarCruce(k)" [class]="ui.chico">
                         <lucide-angular name="download" [size]="14"></lucide-angular>
                         Descargar otra vez
                       </button>
                     </div>
-                    <span class="text-[12.5px] text-[#5f6c80] [overflow-wrap:anywhere] dark:text-slate-400">
-                      Propuesta {{ k.original }} · LOTE {{ loteTexto(k.resultado.lote) }}
-                      · {{ entero(k.resultado.lista - k.resultado.fueraDePropuesta.length) }} de los {{ entero(k.resultado.lista) }} clientes de la lista están en la propuesta
-                    </span>
+                    <dl class="!m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[13px]">
+                      <dt class="font-semibold text-[#334155] dark:text-slate-300">Propuesta de FOH · LOTE {{ loteTexto(k.resultado.lote) }}</dt>
+                      <dd class="!m-0 text-right font-bold tabular-nums">{{ entero(k.resultado.clientes) }} clientes</dd>
+                      <dt class="font-semibold text-[#334155] dark:text-slate-300">Marcados NO CASTIGAR en la propuesta</dt>
+                      <dd class="!m-0 text-right text-[15px] font-extrabold tabular-nums">{{ entero(k.resultado.marcados) }}</dd>
+                      <dt class="text-[#5f6c80] dark:text-slate-400">De la lista, no están en la propuesta: FOH no los propone, no hay nada que marcar</dt>
+                      <dd class="!m-0 text-right font-semibold tabular-nums text-[#5f6c80] dark:text-slate-400">{{ entero(k.resultado.fueraDePropuesta.length) }}</dd>
+                    </dl>
                   </div>
                   @for (a of k.resultado.avisos; track a) {
                     <p [class]="'!m-0 ' + aviso(true)">{{ a }}</p>
