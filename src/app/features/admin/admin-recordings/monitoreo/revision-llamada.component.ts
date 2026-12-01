@@ -662,7 +662,9 @@ export class RevisionLlamadaComponent implements OnDestroy {
   protected pintura(tr: Tramo): string {
     if (this.lineaSonando() !== tr.i) return '';
     const pildoraAsesor = tr.corte && this.lineas()[tr.i].quien === 'ASESOR';
-    return (pildoraAsesor ? '[--pinta:var(--foreground)] [--falta:var(--ok)] ' : '[--pinta:var(--verde-txt)] [--falta:currentColor] ')
+    // Lo que falta va con su color fijo y no con currentColor: con text-transparent, currentColor ya es transparente y
+    // la parte que no suena desaparecería.
+    return (pildoraAsesor ? '[--pinta:var(--foreground)] [--falta:var(--ok)] ' : '[--pinta:var(--verde-txt)] [--falta:var(--foreground)] ')
       + 'bg-[linear-gradient(90deg,var(--pinta)_var(--k,0%),var(--falta)_var(--k,0%))] bg-clip-text text-transparent';
   }
   /** Los criterios (y la falta) cuya prueba está en alguna línea de la burbuja, una vez cada uno. */
