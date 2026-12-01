@@ -8,8 +8,14 @@ export interface Linea {
   quien: 'ASESOR' | 'CLIENTE';
   dice: string;
   inicio: number | null;
+  fin: number | null;
   parte: number;
 }
+
+/** Un tramo de una burbuja: una línea de la transcripción. `corte` si es lo que dijo el otro en medio de la frase. */
+export interface Tramo { i: number; corte: boolean; }
+/** Una burbuja: lo que dijo una persona de corrido, con las interrupciones del otro en el punto del corte. */
+export interface Turno { quien: Linea['quien']; desde: number; tramos: Tramo[]; fin: number | null; }
 
 const sinTildes = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const palabras = (s: string): string[] => sinTildes(s).match(/[a-zñ0-9]+/g) ?? [];
@@ -31,7 +37,7 @@ export function leerLineas(registros: Transcripcion[]): Linea[] {
       if (!m) return;
       const t = reg.tiempos?.lineas?.[i];
       const parte = t ? t[0] : (salida[salida.length - 1]?.parte ?? 0);
-      salida.push({ quien: m[1] as Linea['quien'], dice: m[2].trim(), inicio: t ? t[1] / 1000 : null, parte });
+      salida.push({ quien: m[1] as Linea['quien'], dice: m[2].trim(), inicio: t ? t[1] / 1000 : null, fin: t && t[2] != null ? t[2] / 1000 : null, parte });
     });
   }
   return salida;
@@ -68,6 +74,31 @@ export function inicios(lineas: Linea[], duracion: number | null): number[] {
   }
   return salida.map(x => x!);
 }
+/** Cuánto puede callar una persona en medio de su frase mientras habla el otro (cruce de voces), en segundos. */
+export const PAUSA_TURNO = 2;
+
+/**
+ * Las burbujas de la transcripción. Las líneas seguidas de una persona van en una burbuja. Cuando las voces se cruzan,
+ * Whisper parte la frase de uno con lo que dijo el otro en medio: si la misma persona sigue a menos de PAUSA_TURNO de
+ * su línea anterior y en medio solo habló el otro, su frase sigue en la misma burbuja y lo del otro entra en ella, en
+ * el punto del corte (`corte`). Sin el fin de las líneas (transcripciones viejas) solo se juntan las seguidas.
+ */
+export function armarTurnos(indices: number[], lineas: Linea[], ini: number[]): Turno[] {
+  const turnos: Turno[] = [];
+  for (const i of indices) {
+    const l = lineas[i], ultimo = turnos.at(-1), previo = turnos.at(-2);
+    if (ultimo && ultimo.quien === l.quien) { ultimo.tramos.push({ i, corte: false }); ultimo.fin = l.fin; continue; }
+    if (ultimo && previo && previo.quien === l.quien && previo.fin != null && l.fin != null && (l.inicio ?? ini[i]) - previo.fin <= PAUSA_TURNO) {
+      previo.tramos.push(...ultimo.tramos.map(t => ({ ...t, corte: true })), { i, corte: false });
+      previo.fin = l.fin;
+      turnos.pop();
+      continue;
+    }
+    turnos.push({ quien: l.quien, desde: i, tramos: [{ i, corte: false }], fin: l.fin });
+  }
+  return turnos;
+}
+
 /** La línea que suena en `pos` segundos, o -1 antes de la primera. */
 export function lineaEn(ini: number[], pos: number): number {
   let i = -1;
