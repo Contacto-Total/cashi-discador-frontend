@@ -126,7 +126,7 @@ export interface VistaPrevia {
 
 @Injectable({ providedIn: 'root' })
 export class BlacklistCashiService {
-  private readonly base = `${environment.apiUrl}/blacklist`;
+  private readonly base = `${environment.apiUrl}/admin/blacklist`; // /api/admin ya va al discador por el gateway
 
   constructor(private readonly http: HttpClient) {}
 
