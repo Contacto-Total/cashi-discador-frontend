@@ -81,6 +81,7 @@ const PORTADA: Record<string, string> = {
   CONSULTA_LINEAS: 'smartphone',
   EXTENSIONES: 'phone-forwarded',
   BLACKLIST_MAIN: 'shield-ban',
+  BLACKLIST: 'ban',
 
   // Mantenimiento
   MANTENIMIENTO: 'sliders-horizontal',

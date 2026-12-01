@@ -206,6 +206,12 @@ export const routes: Routes = [
     canActivate: [authGuard, menuAccesoGuard]
   },
   {
+    // REQ-043: Blacklist por cliente, teléfono o correo, en entidad o subcartera.
+    path: 'gestion-blacklist',
+    loadComponent: () => import('./features/blacklist-cashi/blacklist-cashi-page.component').then(m => m.BlacklistCashiPageComponent),
+    canActivate: [authGuard, menuAccesoGuard]
+  },
+  {
     path: 'blacklist-main',
     loadComponent: () => import('./features/blacklist-main/blacklist/pages/blacklist-page/blacklist-page.component').then(m => m.BlacklistMainPageComponent),
     canActivate: [authGuard, menuAccesoGuard]
@@ -345,9 +351,10 @@ export const routes: Routes = [
     canActivate: [authGuard, menuAccesoGuard]
   },
   {
+    // REQ-043: «Gestión de Blacklist» de Mantenimiento se migró a la pantalla Blacklist.
     path: 'admin/maintenance/blacklist',
-    loadComponent: () => import('./maintenance/components/blacklist-maintenance/blacklist-maintenance.component').then(m => m.BlacklistMaintenanceComponent),
-    canActivate: [authGuard, menuAccesoGuard]
+    redirectTo: 'gestion-blacklist',
+    pathMatch: 'full'
   },
   {
     path: 'admin/maintenance/typifications',
