@@ -110,7 +110,7 @@ type Filtro = 'todas' | 'ok' | 'mal';
             </thead>
             <tbody>
               @for (f of filasVisibles(); track f.fila) {
-                <tr class="align-top" [class]="f.observacion ? 'bg-rose-50/40 dark:bg-rose-950/10' : 'border-b border-slate-100 dark:border-slate-800'">
+                <tr class="align-top" [class]="f.observacion ? 'bg-rose-50/40 dark:bg-rose-950/10' : f.aviso ? '' : 'border-b border-slate-100 dark:border-slate-800'">
                   <td class="px-4 py-2 tabular-nums text-slate-400">{{ f.fila }}</td>
                   <td class="px-3 py-2 font-medium tabular-nums" [class]="marca(f, 'dni')">{{ f.dni || '—' }}</td>
                   <td class="max-w-48 truncate px-3 py-2" [class]="f.cliente ? '' : 'text-slate-400'" [title]="f.cliente || ''">{{ f.cliente || '—' }}</td>
@@ -124,6 +124,12 @@ type Filtro = 'todas' | 'ok' | 'mal';
                     <lucide-angular [name]="f.seCarga ? 'circle-check' : 'circle-alert'" [size]="16" [class]="f.seCarga ? 'text-emerald-600' : 'text-rose-600'"
                       [title]="f.seCarga ? 'Se carga' : 'No se carga'"></lucide-angular></td>
                 </tr>
+                @if (f.aviso) {
+                  <tr class="border-b border-slate-100 dark:border-slate-800">
+                    <td></td><td colspan="7" class="px-3 pb-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+                      <lucide-angular name="info" [size]="13" class="mr-1 inline align-[-2px]"></lucide-angular>{{ f.aviso }}</td>
+                  </tr>
+                }
                 @if (f.observacion) {
                   <tr class="border-b border-slate-100 bg-rose-50/40 dark:border-slate-800 dark:bg-rose-950/10">
                     <td></td><td colspan="7" class="px-3 pb-2 text-xs font-medium text-rose-600 dark:text-rose-400">{{ f.observacion }}</td>

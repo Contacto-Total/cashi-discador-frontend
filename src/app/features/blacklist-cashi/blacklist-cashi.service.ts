@@ -117,6 +117,8 @@ export interface NuevoBloqueo {
 export interface FilaCarga {
   fila: number; dni: string; cliente: string | null; tipo: string; contacto: string; motivo: string; hasta: string;
   seCarga: boolean; observacion: string | null; campoObservado: string | null;
+  /** Se carga igual, pero conviene saberlo (p. ej. el número no estaba en su ficha). */
+  aviso: string | null;
 }
 
 export interface VistaPrevia {
