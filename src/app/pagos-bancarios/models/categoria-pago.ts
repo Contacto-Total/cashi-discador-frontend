@@ -160,6 +160,12 @@ export function infoCategoria(categoria: string | null | undefined): CategoriaPa
 /**
  * Convierte una fecha del backend (yyyy-MM-dd, dd/MM/yyyy o [año, mes, día]) a yyyy-MM-dd.
  */
+/** Fecha de hoy (YYYY-MM-DD) en la hora local; toISOString usa UTC y después de las 19:00 de Lima ya es mañana. */
+export function hoyLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function aFechaIso(value: unknown): string {
   if (value === null || value === undefined || value === '') return '';
   if (Array.isArray(value) && value.length >= 3) {
