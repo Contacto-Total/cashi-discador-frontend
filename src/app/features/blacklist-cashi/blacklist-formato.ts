@@ -67,6 +67,7 @@ const SUBTIPOS: Record<string, string> = {
   whatsapp_agendamiento: 'WhatsApp',
   email: 'Correo',
   email_principal: 'Correo',
+  no_registrado: 'No está en su ficha',
 };
 
 export function subtipo(s: string | null | undefined): string {
