@@ -88,6 +88,13 @@ export interface IniciarDialerResponse {
 }
 
 export interface SiguienteRecordatorioResponse {
+  /**
+   * La ventana de horario se cerró mientras el asesor trabajaba (REQ-023 fase 5).
+   *
+   * Viene con hayMas=false, pero NO es "terminaste": quedan clientes y mañana se
+   * siguen. El backend responde 200 y no 400 porque esto se consulta en bucle.
+   */
+  fueraDeHorario?: boolean;
   recordatorio: RecordatorioPromesa | null;
   estado: EstadoDiscadoRecordatorios | null;
   hayMas: boolean;

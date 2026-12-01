@@ -7,14 +7,27 @@ import { SeguimientoService } from '../../core/services/seguimiento.service';
 import { AgentStatusService } from '../../core/services/agent-status.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SipService, CallState } from '../../core/services/sip.service';
-import { Subscription } from 'rxjs';
+import { Subscription, interval } from 'rxjs';
 import { AgentState } from '../../core/models/agent-status.model';
 import { RecordatorioPromesa } from '../../core/models/recordatorio.model';
+import { MiListaSeguimiento } from '../../core/models/seguimiento.model';
 import { trigger, style, animate, transition, keyframes, state } from '@angular/animations';
 import { AppDatePipe, AppNumberPipe, AppTimePipe } from '@/shared/pipes/format.pipes';
 import { ToastService } from '../../shared/services/toast.service';
 
-type PageState = 'initial' | 'countdown' | 'finished';
+/**
+ * 'motor' = el minidiscador esta encendido y marca por el asesor (REQ-023).
+ * El resto son los estados del flujo manual de uno en uno, que sigue vivo
+ * mientras el motor este apagado.
+ */
+type PageState = 'initial' | 'countdown' | 'finished' | 'motor';
+
+/**
+ * Por qué se dejó de pedir clientes. Sirve para no decirle "¡Terminaste!" a un
+ * asesor que todavía tiene lista (hallazgo #18 de QA): una caída breve del backend
+ * cerraba su día con una felicitación.
+ */
+type MotivoDeParada = 'terminado' | 'fuera-de-horario' | 'error';
 
 @Component({
   selector: 'app-seguimiento-page',
@@ -96,6 +109,65 @@ type PageState = 'initial' | 'countdown' | 'finished';
               {{ isLoading ? 'Cargando...' : 'Iniciar' }}
             </button>
           </div>
+        </ng-container>
+
+        <!-- ========== EL MINIDISCADOR MARCA POR EL (REQ-023) ==========
+             Aqui el asesor no aprieta nada: queda en estado Seguimiento y el motor
+             le abre las llamadas. Cuando alguien contesta, la llamada entra a su
+             anexo y la ficha le aparece como en una predictiva. -->
+        <ng-container *ngIf="pageState === 'motor'">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-14 h-14 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center shadow-lg">
+              <lucide-angular name="bell-ring" [size]="28" class="text-white"></lucide-angular>
+            </div>
+            <div>
+              <h2 class="text-xl font-bold text-slate-800 dark:text-white">Seguimiento de Promesas</h2>
+              <p class="text-sm text-slate-500 dark:text-gray-400">El sistema marca por ti</p>
+            </div>
+          </div>
+
+          <div class="bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 rounded-xl p-5 mb-5">
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div>
+                <p class="text-3xl font-bold text-orange-600 dark:text-orange-400">{{ pendientesCount }}</p>
+                <p class="text-xs text-orange-700 dark:text-orange-300">Por llamar</p>
+              </div>
+              <div>
+                <p class="text-3xl font-bold text-slate-700 dark:text-gray-200">{{ miLista?.completadas || 0 }}</p>
+                <p class="text-xs text-slate-500 dark:text-gray-400">Trabajados</p>
+              </div>
+              <div>
+                <p class="text-3xl font-bold text-slate-700 dark:text-gray-200">{{ miLista?.total || 0 }}</p>
+                <p class="text-xs text-slate-500 dark:text-gray-400">Tu lista de hoy</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3 mb-5 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500">
+            <lucide-angular name="loader-2" [size]="18" class="mt-0.5 flex-none text-blue-600 dark:text-blue-400 animate-spin"></lucide-angular>
+            <div>
+              <p class="text-sm font-semibold text-blue-800 dark:text-blue-300">Estás en seguimiento</p>
+              <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">
+                No cierres esta pestaña. Cuando un cliente contesta, la llamada entra a tu
+                anexo y se te abre su ficha. Mientras esperas no te entran predictivas.
+              </p>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-500 dark:text-gray-400 mb-4">
+            Se llama primero a las promesas vigentes, después a las rotas y al final a los
+            contactos directos. El orden y cuántas llamadas se abren a la vez los pone el
+            supervisor en la configuración del período.
+          </p>
+
+          <button
+            (click)="salirDelSeguimiento()"
+            class="w-full px-4 py-3 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-sm font-semibold rounded-lg transition-all duration-200">
+            Salir del seguimiento
+          </button>
+          <p class="text-[.6875rem] text-slate-400 mt-2 text-center">
+            Al salir dejas de recibir llamadas de seguimiento y vuelves a estar disponible.
+          </p>
         </ng-container>
 
         <!-- ========== ESTADO COUNTDOWN CON INFO DEL CLIENTE ========== -->
@@ -209,29 +281,70 @@ type PageState = 'initial' | 'countdown' | 'finished';
         </ng-container>
 
         <!-- ========== ESTADO FINALIZADO ========== -->
+<!-- ========== ESTADO FINAL ==========
+             HALLAZGO #18: antes esto era SIEMPRE "¡Terminaste!". Una caída breve del
+             backend, o el cierre de la ventana de horario, cerraban el día del asesor
+             con una felicitación y la lista a medias. Ahora hay tres finales distintos
+             y solo uno de ellos es un logro. -->
         <ng-container *ngIf="pageState === 'finished'">
           <div class="text-center py-6" [@fadeSlide]>
-            <div class="w-20 h-20 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center mx-auto mb-5 shadow-xl">
-              <lucide-angular name="check" [size]="40" class="text-white"></lucide-angular>
+            <div class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5 shadow-xl"
+                 [ngClass]="motivoParada === 'terminado'
+                   ? 'bg-gradient-to-br from-green-400 to-green-600'
+                   : 'bg-gradient-to-br from-amber-400 to-amber-600'">
+              <lucide-angular [name]="motivoParada === 'terminado' ? 'check' : 'alert-circle'"
+                              [size]="40" class="text-white"></lucide-angular>
             </div>
 
-            <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-2">¡Terminaste!</h2>
-            <p class="text-slate-600 dark:text-gray-400 mb-6">
-              Has completado todos tus recordatorios de pago por hoy.
-            </p>
-
-            <div class="bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/20 rounded-xl p-4 mb-5">
-              <div class="flex items-center justify-center gap-3">
-                <lucide-angular name="headphones" [size]="24" class="text-green-600 dark:text-green-400"></lucide-angular>
-                <p class="text-green-700 dark:text-green-300 font-medium">
-                  Ya puedes ponerte en línea para gestionar
-                </p>
+            <!-- Terminó de verdad -->
+            <ng-container *ngIf="motivoParada === 'terminado'">
+              <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-2">¡Terminaste!</h2>
+              <p class="text-slate-600 dark:text-gray-400 mb-6">
+                Has completado todos tus recordatorios de pago por hoy.
+              </p>
+              <div class="bg-green-50 dark:bg-green-500/10 border border-green-200 dark:border-green-500/20 rounded-xl p-4 mb-5">
+                <div class="flex items-center justify-center gap-3">
+                  <lucide-angular name="headphones" [size]="24" class="text-green-600 dark:text-green-400"></lucide-angular>
+                  <p class="text-green-700 dark:text-green-300 font-medium">
+                    Ya puedes ponerte en línea para gestionar
+                  </p>
+                </div>
               </div>
-            </div>
+            </ng-container>
+
+            <!-- Se cerró la ventana de horario: quedan clientes -->
+            <ng-container *ngIf="motivoParada === 'fuera-de-horario'">
+              <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-2">Se cerró el horario</h2>
+              <p class="text-slate-600 dark:text-gray-400 mb-6">
+                Terminó la franja de seguimiento de tu subcartera. Los clientes que te
+                quedan siguen ahí: se retoman en la próxima franja o mañana.
+              </p>
+            </ng-container>
+
+            <!-- Falló algo: NO es que haya terminado -->
+            <ng-container *ngIf="motivoParada === 'error'">
+              <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-2">Se interrumpió</h2>
+              <p class="text-slate-600 dark:text-gray-400 mb-3">
+                No se pudo seguir con la lista. <strong>No es que hayas terminado</strong>:
+                tus clientes siguen pendientes.
+              </p>
+              <p class="text-sm text-amber-700 dark:text-amber-400 mb-6" *ngIf="motivoError">
+                {{ motivoError }}
+              </p>
+              <button
+                (click)="reintentarDiscado()"
+                class="w-full px-4 py-3 mb-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-white font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2">
+                <lucide-angular name="refresh-cw" [size]="18"></lucide-angular>
+                Volver a intentar
+              </button>
+            </ng-container>
 
             <button
               (click)="volverAlDashboard()"
-              class="w-full px-4 py-3 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-400 hover:to-green-500 text-white font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2">
+              class="w-full px-4 py-3 font-semibold rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
+              [ngClass]="motivoParada === 'terminado'
+                ? 'bg-gradient-to-r from-green-500 to-green-600 hover:from-green-400 hover:to-green-500 text-white'
+                : 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300'">
               <lucide-angular name="arrow-right" [size]="18"></lucide-angular>
               Ir al Dashboard
             </button>
@@ -268,11 +381,26 @@ type PageState = 'initial' | 'countdown' | 'finished';
 export class SeguimientoPage implements OnInit, OnDestroy {
   pageState: PageState = 'initial';
   pendientesCount = 0;
+  /** Por qué se detuvo: cambia el texto de la pantalla final. */
+  motivoParada: MotivoDeParada = 'terminado';
+  /** El motivo técnico, cuando lo hay y sirve de algo. */
+  motivoError: string | null = null;
   isLoading = false;
   countdownNumber = 3;
   llamadaIniciada = false;
   recordatorioActual: RecordatorioPromesa | null = null;
   estadoDialer: { recordatoriosCompletados: number; totalRecordatorios: number } | null = null;
+
+  /** Su lista de hoy, para los contadores del panel del motor. */
+  miLista: MiListaSeguimiento | null = null;
+  /**
+   * El minidiscador esta encendido: esta pantalla NO abre el dialer manual.
+   *
+   * Es el interruptor que evita que las dos cosas marquen al mismo cliente:
+   * con el motor prendido el asesor solo queda en estado Seguimiento y espera.
+   */
+  private motorActivo = false;
+  private listaSub?: Subscription;
 
   private countdownInterval: any = null;
   /** Corta el "Llamando..." eterno cuando la llamada muere sin avisar. */
@@ -317,25 +445,99 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       return;
     }
 
-    // Siempre limpiar dialer stale y crear uno nuevo.
-    // iniciarDialer es el ÚNICO endpoint que cambia el estado a SEGUIMIENTO.
-    this.iniciarDialerLimpio();
+    // Con el motor encendido no se abre el dialer manual: marcarían los dos al
+    // mismo cliente. El motor solo necesita que el asesor quede en estado
+    // Seguimiento, y eso lo hace esta pantalla sin pasar por el dialer viejo.
+    this.seguimientoService.estadoMotor().subscribe(motor => {
+      if (motor?.habilitado) {
+        this.entrarEnModoMotor();
+        return;
+      }
+      // Siempre limpiar dialer stale y crear uno nuevo.
+      // iniciarDialer es el ÚNICO endpoint que cambia el estado a SEGUIMIENTO.
+      this.iniciarDialerLimpio();
+    });
   }
 
   ngOnDestroy(): void {
     this.isDestroying = true;
+    this.listaSub?.unsubscribe();
     this.limpiarIntervals();
     this.callStatusSub?.unsubscribe();
     this.callStatusSub = null;
 
     // Solo detener dialer si NO estamos navegando a tipificación.
     // Si hay recordatorioEnCurso, el agente va a /collection-management y el dialer debe seguir vivo.
+    //
+    // En modo motor no hay dialer que detener, y NO se cambia el estado aquí a
+    // propósito: la llamada que el motor acaba de conectar lleva al asesor a la
+    // pantalla de gestión, esto se destruye, y ponerlo DISPONIBLE ahí dejaría
+    // entrar una predictiva encima de la llamada que está atendiendo. Para
+    // soltarse está el botón «Salir del seguimiento».
     const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
-    if (!recordatorioEnCurso && this.userId && this.authService.isAuthenticated()) {
+    if (!this.motorActivo && !recordatorioEnCurso
+        && this.userId && this.authService.isAuthenticated()) {
       this.recordatoriosService.detenerDialer(this.userId).subscribe({
         error: () => {}
       });
     }
+  }
+
+  // ==================== MODO MOTOR (REQ-023) ====================
+
+  /**
+   * El asesor abre la sesión de seguimiento y espera.
+   *
+   * Lo único que hace falta para que el motor lo tome es que su estado sea
+   * SEGUIMIENTO: el motor recorre justamente a los que están en ese estado. No
+   * se llama a iniciarDialer, que es el flujo de uno en uno.
+   */
+  private entrarEnModoMotor(): void {
+    this.motorActivo = true;
+    this.pageState = 'motor';
+    this.isLoading = false;
+
+    if (this.userId && this.authService.isAuthenticated()) {
+      this.agentStatusService.changeStatus(this.userId, {
+        estado: AgentState.SEGUIMIENTO,
+        notas: 'Sesión de seguimiento automático'
+      }).subscribe({
+        error: err => {
+          // Sin estado SEGUIMIENTO el motor no lo ve y el asesor se queda
+          // mirando una pantalla que no va a hacer nada. Mejor devolverlo.
+          const motivo = err?.error?.mensaje || err?.error?.message;
+          this.toast.error(motivo || 'No se pudo abrir la sesión de seguimiento.', 6000);
+          this.router.navigate(['/agent-dashboard']);
+        }
+      });
+    }
+
+    this.cargarMiLista();
+    this.listaSub = interval(15000).subscribe(() => this.cargarMiLista());
+  }
+
+  private cargarMiLista(): void {
+    if (!this.userId || !this.subPortfolioId || !this.authService.isAuthenticated()) return;
+    this.seguimientoService.miLista(this.userId, this.subPortfolioId, false).subscribe(lista => {
+      this.miLista = lista;
+      this.pendientesCount = lista?.pendientes ?? 0;
+    });
+  }
+
+  /** Suelta la sesión: deja de recibir llamadas de seguimiento. */
+  salirDelSeguimiento(): void {
+    this.listaSub?.unsubscribe();
+    if (!this.userId || !this.authService.isAuthenticated()) {
+      this.router.navigate(['/agent-dashboard']);
+      return;
+    }
+    this.agentStatusService.changeStatus(this.userId, {
+      estado: AgentState.DISPONIBLE,
+      notas: 'Salió del seguimiento'
+    }).subscribe({
+      next: () => this.router.navigate(['/agent-dashboard']),
+      error: () => this.router.navigate(['/agent-dashboard'])
+    });
   }
 
   // ==================== INICIALIZACIÓN ====================
@@ -414,11 +616,24 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       recordatoriosCompletados: estado.recordatoriosCompletados,
       totalRecordatorios: estado.totalRecordatorios
     };
-    this.pendientesCount = estado.totalRecordatorios - estado.recordatoriosCompletados;
+    this.pendientesCount = this.pendientesDe(estado);
 
     if (this.pendientesCount === 0) {
       this.mostrarFinalizacion();
     }
+  }
+
+  /**
+   * Los que de verdad quedan por llamar.
+   *
+   * HALLAZGO de QA: se calculaba total menos completados, y un cliente dado de baja
+   * a media mañana no es ninguno de los dos (queda DESCARTADA). El contador decia
+   * "tienes 5 por llamar" cuando quedaban 3, y el asesor terminaba antes de llegar
+   * al numero. El backend ya manda los pendientes contados de la tabla.
+   */
+  private pendientesDe(estado: any): number {
+    if (estado?.recordatoriosPendientes != null) return estado.recordatoriosPendientes;
+    return Math.max(0, (estado?.totalRecordatorios || 0) - (estado?.recordatoriosCompletados || 0));
   }
 
   /**
@@ -427,8 +642,10 @@ export class SeguimientoPage implements OnInit, OnDestroy {
    * - Mantiene estado SEGUIMIENTO (aún estamos en la página)
    * - El cambio a DISPONIBLE ocurre al hacer click en "Ir al Dashboard"
    */
-  private mostrarFinalizacion(): void {
+  private mostrarFinalizacion(motivo: MotivoDeParada = 'terminado', detalle?: string): void {
     this.pageState = 'finished';
+    this.motivoParada = motivo;
+    this.motivoError = detalle || null;
 
     if (this.userId && this.authService.isAuthenticated()) {
       const idAgente = this.userId;
@@ -497,15 +714,20 @@ export class SeguimientoPage implements OnInit, OnDestroy {
                   recordatoriosCompletados: siguienteResp.estado.recordatoriosCompletados,
                   totalRecordatorios: siguienteResp.estado.totalRecordatorios
                 };
-                this.pendientesCount = siguienteResp.estado.totalRecordatorios - siguienteResp.estado.recordatoriosCompletados;
+                this.pendientesCount = this.pendientesDe(siguienteResp.estado);
               }
               this.iniciarCountdown();
+            } else if (siguienteResp.fueraDeHorario) {
+              this.mostrarFinalizacion('fuera-de-horario');
             } else {
               this.mostrarFinalizacion();
             }
           },
-          error: () => {
-            this.mostrarFinalizacion();
+          error: (err) => {
+            // HALLAZGO #18: aquí se mostraba "¡Terminaste!". Un 500 o una caída de
+            // red de dos segundos cerraba el día del asesor con una felicitación,
+            // con la lista a medias y sin que nadie se enterara.
+            this.mostrarFinalizacion('error', this.motivoDe(err));
           }
         });
       },
@@ -513,7 +735,7 @@ export class SeguimientoPage implements OnInit, OnDestroy {
         console.error('Error completando recordatorio:', err);
         sessionStorage.removeItem('recordatorioEnCurso');
         sessionStorage.removeItem('seguimientoResultado');
-        this.mostrarFinalizacion();
+        this.mostrarFinalizacion('error', this.motivoDe(err));
       }
     });
   }
@@ -522,6 +744,19 @@ export class SeguimientoPage implements OnInit, OnDestroy {
    * Click en "Iniciar" → obtener siguiente recordatorio y comenzar countdown.
    */
   iniciarDiscado(): void {
+    this.obtenerSiguienteYMostrar();
+  }
+
+  /**
+   * Reintenta despues de un fallo, sin mandar al asesor al tablero y de vuelta.
+   *
+   * Cierra el hallazgo #18 por el otro lado: no basta con decirle que no termino,
+   * hay que dejarle seguir desde donde estaba.
+   */
+  reintentarDiscado(): void {
+    this.motivoError = null;
+    this.motivoParada = 'terminado';
+    this.pageState = 'initial';
     this.obtenerSiguienteYMostrar();
   }
 
@@ -539,9 +774,11 @@ export class SeguimientoPage implements OnInit, OnDestroy {
               recordatoriosCompletados: response.estado.recordatoriosCompletados,
               totalRecordatorios: response.estado.totalRecordatorios
             };
-            this.pendientesCount = response.estado.totalRecordatorios - response.estado.recordatoriosCompletados;
+            this.pendientesCount = this.pendientesDe(response.estado);
           }
           this.iniciarCountdown();
+        } else if (response.fueraDeHorario) {
+          this.mostrarFinalizacion('fuera-de-horario');
         } else {
           this.mostrarFinalizacion();
         }
@@ -549,9 +786,27 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       error: (err) => {
         this.isLoading = false;
         console.error('Error obteniendo siguiente:', err);
-        this.mostrarFinalizacion();
+        this.mostrarFinalizacion('error', this.motivoDe(err));
       }
     });
+  }
+
+  /**
+   * El motivo en castellano, nunca la excepción de Java.
+   *
+   * HALLAZGO #13: el asesor veía cosas como
+   * "org.springframework.dao.InvalidDataAccessApiUsageException: ...". El backend
+   * manda el texto bueno en 'mensaje' (su rama propia) o en 'message' (cuando pasa
+   * por GlobalExceptionHandler), y hay que leer los dos. Un 5xx no trae ninguno
+   * util, asi que ahi se dice lo unico cierto: que fallo el sistema.
+   */
+  private motivoDe(err: any): string {
+    if (err?.status === 403) return 'Esta lista no es tuya.';
+    if (err?.status === 0) return 'Se perdió la conexión con el servidor.';
+    if (err?.status >= 500) return 'El sistema falló al pedir el siguiente cliente.';
+    const texto = err?.error?.mensaje || err?.error?.message;
+    if (typeof texto === 'string' && texto && !texto.includes('Exception')) return texto;
+    return 'No se pudo pedir el siguiente cliente.';
   }
 
   private iniciarCountdown(): void {

@@ -310,6 +310,15 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 /* ---------- Modal ---------- */
+/*
+ * El error dentro del modal. Arriba de la pantalla queda detrás del fondo oscuro
+ * (z-index 1000), que es justo lo que reporto QA: Guardar no hacia "nada".
+ */
+.sp-alerta-modal {
+  margin: 0 1.25rem 0.75rem;
+  border-radius: .5rem;
+}
+
 .sp-modal-fondo {
   position: fixed;
   inset: 0;
@@ -512,6 +521,57 @@ legend {
 
 :host-context(.dark) .sp-padron { border-top-color: #334155; }
 :host-context(.dark) .sp-padron-busca input { background: #0f172a; border-color: #334155; color: #e2e8f0; }
+
+/* ---------- Aviso de recalculo (REQ-023) ---------- */
+.sp-alerta-aviso {
+  background: #fffbeb;
+  border-left-color: #f59e0b;
+  color: #854d0e;
+}
+
+:host-context(.dark) .sp-alerta-aviso {
+  background: #422006;
+  color: #fde68a;
+}
+
+.sp-diagnostico {
+  margin: 0.75rem 0 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+}
+
+.sp-diagnostico li { margin-bottom: 0.5rem; }
+.sp-diagnostico .sp-ayuda { margin: 0.15rem 0 0 0; }
+
+/* ---------- Minidiscador ---------- */
+.sp-motor {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.sp-motor-estado {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 20rem;
+}
+
+.sp-motor-estado h2 { margin: 0; }
+.sp-motor-estado .sp-ayuda { margin: 0.15rem 0 0 0; }
+
+/* Apagado es el estado normal al desplegar, asi que es gris y no rojo:
+   rojo diria "algo se rompio" y lo que pasa es que nadie lo encendio. */
+.sp-punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #94a3b8;
+  flex: none;
+}
+
+.sp-punto-on { background: #22c55e; }
 
 /* ---------- Pantalla chica ---------- */
 @media (max-width: 760px) {

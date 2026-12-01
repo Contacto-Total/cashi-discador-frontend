@@ -6,12 +6,17 @@ import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
   CAMPOS_SEGMENTO,
   CoberturaSeguimiento,
+  DiagnosticoReparto,
   ESTADOS_SEGMENTO,
-  EstadoSegmento,
+  ETIQUETAS_SUBLISTA,
+  EstadoMotor,
   MOTIVOS_EXCLUSION,
+  MOTIVOS_REASIGNACION,
   PadronCliente,
+  RecalculoReparto,
   SeguimientoPeriodo
 } from '../../../core/models/seguimiento.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { CampaignAdminService, GrupoAsesor } from '../../../core/services/campaign-admin.service';
 import {
   ConfiguracionHorarioRecordatorio,
@@ -58,6 +63,8 @@ export class SeguimientoPeriodosComponent implements OnInit {
   readonly camposSegmento = CAMPOS_SEGMENTO;
   readonly estadosSegmento = ESTADOS_SEGMENTO;
   readonly motivosExclusion = MOTIVOS_EXCLUSION;
+  readonly etiquetasSublista = ETIQUETAS_SUBLISTA;
+  readonly motivosReasignacion = MOTIVOS_REASIGNACION;
 
   tab: 'periodos' | 'horarios' = 'periodos';
 
@@ -72,6 +79,21 @@ export class SeguimientoPeriodosComponent implements OnInit {
   grupos: GrupoAsesor[] = [];
   cobertura: CoberturaSeguimiento | null = null;
   periodoCobertura: number | null = null;
+
+  // ==================== CESE E INGRESO (REQ-023) ====================
+
+  /** Lo que el sistema señaló: no movió nada. Mover es el botón. */
+  diagnostico: DiagnosticoReparto | null = null;
+  vistaPrevia: RecalculoReparto | null = null;
+  recalculando = false;
+  /** Interruptor del motor en vuelo: encenderlo dos veces no es inocuo. */
+  cambiandoMotor = false;
+
+  // ==================== MINIDISCADOR ====================
+
+  motor: EstadoMotor | null = null;
+  /** El interruptor del motor es solo de ADMIN: el backend también lo exige. */
+  readonly esAdmin: boolean;
 
   loading = false;
   saving = false;
@@ -105,14 +127,21 @@ export class SeguimientoPeriodosComponent implements OnInit {
     private campaignAdminService: CampaignAdminService,
     private recordatoriosService: RecordatoriosService,
     private tenantService: TenantService,
-    private portfolioService: PortfolioService
-  ) {}
+    private portfolioService: PortfolioService,
+    private authService: AuthService
+  ) {
+    this.esAdmin = this.authService.hasAnyRole('ADMIN');
+  }
 
   ngOnInit(): void {
     this.tenantService.getAllTenants().subscribe({
       next: tenants => this.tenants = tenants,
       error: () => this.error = 'No se pudieron cargar los inquilinos'
     });
+    // El motor no depende de la subcartera: es uno para todo el backend. Se
+    // consulta al abrir la pantalla para que el supervisor sepa si está marcando
+    // antes de interpretar cualquier número.
+    this.seguimientoService.estadoMotor().subscribe(m => this.motor = m);
   }
 
   // ==================== CASCADA ====================
@@ -150,29 +179,57 @@ export class SeguimientoPeriodosComponent implements OnInit {
   onSubcarteraChange(): void {
     this.cobertura = null;
     this.periodoCobertura = null;
+    this.diagnostico = null;
+    this.vistaPrevia = null;
+    this.error = null;
     this.cerrarPadron();
     if (!this.selectedSubcartera) {
       this.periodos = [];
       this.horarios = [];
+      this.grupos = [];
       return;
     }
+    const pedida = this.selectedSubcartera;
     this.cargarPeriodos();
     this.cargarHorarios();
-    this.campaignAdminService.getGruposBySubcartera(this.selectedSubcartera).subscribe({
-      next: g => this.grupos = g,
-      error: () => this.grupos = []
+    this.campaignAdminService.getGruposBySubcartera(pedida).subscribe({
+      next: g => {
+        if (!this.esLaSubcarteraDeAhora(pedida)) return;
+        // Un grupo por defecto no filtra nada: el backend lo ignora a propósito y
+        // reparte entre todos los asesores. Ofrecerlo como opción aparte repetía
+        // «Todos los asesores» dos veces en el mismo select, y una de las dos
+        // mentía diciendo que era un grupo.
+        this.grupos = g.filter(x => !x.esDefault);
+      },
+      error: () => {
+        if (this.esLaSubcarteraDeAhora(pedida)) this.grupos = [];
+      }
     });
+  }
+
+  /**
+   * La respuesta que llega es de la subcartera que está en pantalla.
+   *
+   * HALLAZGO de QA: cambiando rápido de subcartera llegaban respuestas fuera de
+   * orden y la pantalla mostraba los períodos de una con los horarios de otra. El
+   * supervisor podía cerrar o activar el período equivocado.
+   */
+  private esLaSubcarteraDeAhora(pedida: number | null): boolean {
+    return pedida != null && pedida === this.selectedSubcartera;
   }
 
   private cargarPeriodos(): void {
     if (!this.selectedSubcartera) return;
+    const pedida = this.selectedSubcartera;
     this.loading = true;
-    this.seguimientoService.listarPeriodos(this.selectedSubcartera).subscribe({
+    this.seguimientoService.listarPeriodos(pedida).subscribe({
       next: p => {
+        if (!this.esLaSubcarteraDeAhora(pedida)) return;
         this.periodos = p;
         this.loading = false;
       },
       error: () => {
+        if (!this.esLaSubcarteraDeAhora(pedida)) return;
         this.error = 'No se pudieron cargar los períodos';
         this.loading = false;
       }
@@ -227,8 +284,35 @@ export class SeguimientoPeriodosComponent implements OnInit {
       this.error = 'Elige al menos un estado del segmento';
       return;
     }
-    if (!this.form.incluyeVencidas && !this.form.incluyeVigentes) {
-      this.error = 'El período tiene que incluir promesas vencidas, vigentes o las dos: así no entraría nadie a la lista';
+    if (!this.form.incluyeVencidas && !this.form.incluyeVigentes && !this.form.incluyeContactoDirecto) {
+      this.error = 'El período tiene que incluir al menos una sublista: así no entraría nadie a la lista';
+      return;
+    }
+    // Intensidad 0 deja esa sublista sin marcar nunca, y el supervisor lo
+    // descubriría mirando por qué nadie llama a sus vigentes. Para apagarla
+    // está el check de la sublista.
+    const intensidades: [string, number | undefined][] = [
+      ['vigentes', this.form.intensidadVigentes],
+      ['rotas', this.form.intensidadRotas],
+      ['contacto directo', this.form.intensidadContactoDirecto]
+    ];
+    for (const [nombre, valor] of intensidades) {
+      if (!valor || valor < 1) {
+        this.error = `La intensidad de ${nombre} tiene que ser 1 o más: con 0 esa sublista no se llamaría nunca.`;
+        return;
+      }
+    }
+    if (!this.form.vueltasPorCorte || this.form.vueltasPorCorte < 1) {
+      this.error = 'Las vueltas por corte horario tienen que ser 1 o más.';
+      return;
+    }
+    if (this.form.minutosEntreIntentos == null || this.form.minutosEntreIntentos < 1) {
+      this.error = 'Los minutos entre intentos tienen que ser 1 o más: con 0 el mismo cliente '
+                 + 'recibiría dos llamadas seguidas.';
+      return;
+    }
+    if (!this.form.diasContactoSinPromesa || this.form.diasContactoSinPromesa < 1) {
+      this.error = 'Los días del contador tienen que ser 1 o más.';
       return;
     }
 
@@ -268,9 +352,13 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.seguimientoService.activarPeriodo(p.id).subscribe({
       next: () => {
         this.saving = false;
-        this.aviso = 'Período activado: padrón generado y lista de hoy repartida.';
+        // HALLAZGO de QA: decía "padrón generado y lista repartida" siempre, incluso
+        // cuando la lista salía con cero clientes (pasa si el padrón no tiene a nadie
+        // con promesa en ventana). El aviso definitivo lo pone la cobertura, que es
+        // la que sabe cuántos items hay de verdad.
+        this.aviso = 'Período activado. Cargando la cobertura de hoy…';
         this.cargarPeriodos();
-        this.verCobertura(p);
+        this.verCobertura(p, true);
       },
       error: err => {
         this.saving = false;
@@ -315,8 +403,8 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.seguimientoService.regenerarListaDeHoy(p.id).subscribe({
       next: () => {
         this.saving = false;
-        this.aviso = 'Lista de hoy regenerada.';
-        this.verCobertura(p);
+        this.aviso = 'Lista de hoy regenerada. Cargando la cobertura…';
+        this.verCobertura(p, true);
       },
       error: err => {
         this.saving = false;
@@ -327,16 +415,138 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   // ==================== COBERTURA ====================
 
-  verCobertura(p: SeguimientoPeriodo): void {
+  verCobertura(p: SeguimientoPeriodo, avisarDelReparto = false): void {
     if (!p.id) return;
     if (this.periodoCobertura !== p.id) {
       // Otro período: el padrón que estaba a la vista es de otro mes.
       this.cerrarPadron();
     }
     this.periodoCobertura = p.id;
+    this.vistaPrevia = null;
     this.seguimientoService.cobertura(p.id).subscribe({
-      next: c => this.cobertura = c,
+      next: c => {
+        this.cobertura = c;
+        if (avisarDelReparto) this.aviso = this.resumenDelReparto(c);
+      },
       error: () => this.error = 'No se pudo cargar la cobertura'
+    });
+    this.cargarDiagnostico(p.id);
+  }
+
+  /** Lo que de verdad pasó al activar o regenerar, con los números a la vista. */
+  private resumenDelReparto(c: CoberturaSeguimiento | null): string {
+    const items = c?.lista?.totalItems ?? 0;
+    const asesores = c?.lista?.totalAsesores ?? 0;
+    if (items === 0) {
+      return 'Período activado, pero la lista de hoy salió VACÍA: hay padrón, y ninguno de '
+           + 'esos clientes tiene hoy promesa en ventana ni entra como contacto directo. '
+           + 'Revisa las sublistas del período y los teléfonos activos.';
+    }
+    if (asesores === 0) {
+      return `Período activado con ${items} cliente(s) en la lista de hoy, pero sin asesores: `
+           + 'nadie tiene ficha vigente en Personal para esta subcartera.';
+    }
+    return `Período activado: ${items} cliente(s) repartidos entre ${asesores} asesor(es).`;
+  }
+
+  // ==================== CESE E INGRESO (REQ-023) ====================
+
+  /**
+   * El diagnóstico solo señala. Un fallo aquí no es un error de la pantalla:
+   * la cobertura se sigue viendo y el aviso simplemente no aparece.
+   */
+  private cargarDiagnostico(idPeriodo: number): void {
+    this.diagnostico = null;
+    this.seguimientoService.diagnosticoReparto(idPeriodo).subscribe({
+      next: d => this.diagnostico = d,
+      error: () => this.diagnostico = null
+    });
+  }
+
+  verVistaPrevia(): void {
+    if (!this.periodoCobertura) return;
+    this.recalculando = true;
+    this.seguimientoService.vistaPreviaRecalculo(this.periodoCobertura).subscribe({
+      next: r => {
+        this.recalculando = false;
+        this.vistaPrevia = r;
+        if (r.movimientos.length === 0) {
+          this.aviso = 'No hay nada que mover: ningún cliente se puede reasignar sin romper una '
+                     + 'promesa o una gestión ya conectada.';
+        }
+      },
+      error: err => {
+        this.recalculando = false;
+        this.error = err?.error?.mensaje || 'No se pudo calcular la vista previa';
+      }
+    });
+  }
+
+  /**
+   * Aplica el recálculo. Se confirma porque mueve clientes de un asesor a otro
+   * en medio del mes y eso le cambia la lista a gente que está trabajando.
+   */
+  recalcular(): void {
+    if (!this.periodoCobertura || !this.vistaPrevia) return;
+    const n = this.vistaPrevia.movimientos.length;
+    if (n === 0) return;
+    if (!confirm(
+      `¿Mover ${n} cliente(s) de asesor?\n\n`
+      + 'Los asesores que los reciben los ven en su lista desde la próxima vuelta del '
+      + 'minidiscador, y les sale el aviso en su tarjeta. No se toca ningún cliente con '
+      + 'promesa en juego ni con gestión conectada este mes.'
+    )) return;
+
+    this.recalculando = true;
+    this.seguimientoService.recalcularReparto(this.periodoCobertura).subscribe({
+      next: r => {
+        this.recalculando = false;
+        this.vistaPrevia = null;
+        this.aviso = `${r.movimientos.length} cliente(s) reasignados.`;
+        const id = this.periodoCobertura!;
+        this.cargarDiagnostico(id);
+        this.verCoberturaDeNuevo();
+      },
+      error: err => {
+        this.recalculando = false;
+        this.error = err?.error?.mensaje || 'No se pudo recalcular el reparto';
+      }
+    });
+  }
+
+  // ==================== MINIDISCADOR ====================
+
+  /**
+   * Prende y apaga el minidiscador en caliente.
+   *
+   * Arranca apagado por configuración, para que subir el jar a un discador en
+   * producción no empiece a marcar solo. Apagarlo no cuelga lo que ya está en
+   * vuelo: deja de marcar más.
+   */
+  alternarMotor(): void {
+    if (!this.motor || !this.esAdmin) return;
+    const prender = !this.motor.habilitado;
+    if (prender && !confirm(
+      '¿Encender el minidiscador?\n\n'
+      + 'Desde ese momento empieza a marcar números reales a los clientes de los asesores '
+      + 'que estén en estado Seguimiento.'
+    )) return;
+
+    this.error = null;
+    this.cambiandoMotor = true;
+    this.seguimientoService.habilitarMotor(prender).subscribe({
+      next: m => {
+        this.cambiandoMotor = false;
+        this.motor = m;
+        this.aviso = prender
+          ? 'Minidiscador encendido.'
+          : 'Minidiscador apagado: no marca más. Lo que está en vuelo termina.';
+      },
+      error: err => {
+        this.cambiandoMotor = false;
+        this.error = err?.error?.mensaje || err?.error?.message
+                  || 'No se pudo cambiar el estado del motor';
+      }
     });
   }
 
@@ -566,6 +776,27 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return this.motivosExclusion[motivo] || motivo;
   }
 
+  etiquetaSublista(sublista: string): string {
+    return this.etiquetasSublista[sublista] || sublista;
+  }
+
+  etiquetaReasignacion(motivo: string): string {
+    return this.motivosReasignacion[motivo] || motivo;
+  }
+
+  /** Total de clientes que cambiaron de manos hoy. */
+  get totalReasignados(): number {
+    return (this.cobertura?.reasignaciones || []).reduce((a, r) => a + r.total, 0);
+  }
+
+  /**
+   * Hay algo que el supervisor tenga que resolver: un dueño cesado deja a sus
+   * clientes sin llamar, y un asesor nuevo entra con cero.
+   */
+  get hayQueRecalcular(): boolean {
+    return !!this.diagnostico?.requiereRecalculo;
+  }
+
   descripcionSegmento(p: SeguimientoPeriodo): string {
     const campo = this.camposSegmento.find(c => c.valor === p.segmentoCampo);
     return `${campo ? campo.etiqueta : p.segmentoCampo} = ${p.segmentoValores || '(todos)'}`;
@@ -573,12 +804,15 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   descripcionPromesas(p: SeguimientoPeriodo): string {
     const partes: string[] = [];
-    if (p.incluyeVencidas) {
-      partes.push('vencidas del mes (sin ayer)');
-    }
     if (p.incluyeVigentes) {
       const d = p.diasVigentesAdelante || 0;
       partes.push(d === 0 ? 'vigentes que vencen hoy' : `vigentes (hoy + ${d} días)`);
+    }
+    if (p.incluyeVencidas) {
+      partes.push('rotas del mes (sin ayer)');
+    }
+    if (p.incluyeContactoDirecto) {
+      partes.push('contacto directo');
     }
     return partes.length ? partes.join(' + ') : 'ninguna';
   }
@@ -600,6 +834,19 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return Math.round((a.completadas / a.asignados) * 100);
   }
 
+  /** Lo mismo para una fila del desglose por sublista. */
+  avanceSublista(d: { total: number; completadas: number }): number {
+    if (!d.total) return 0;
+    return Math.round((d.completadas / d.total) * 100);
+  }
+
+  /** Resumen de la marcación, para la fila de la tabla de períodos. */
+  descripcionMarcado(p: SeguimientoPeriodo): string {
+    return `${p.intensidadVigentes ?? '-'} / ${p.intensidadRotas ?? '-'} / `
+         + `${p.intensidadContactoDirecto ?? '-'} · ${p.vueltasPorCorte ?? '-'} vuelta(s) · `
+         + `${p.minutosEntreIntentos ?? '-'} min`;
+  }
+
   descartarAviso(): void {
     this.aviso = null;
     this.error = null;
@@ -613,8 +860,18 @@ export class SeguimientoPeriodosComponent implements OnInit {
       segmentoValores: 'PR',
       incluyeVencidas: true,
       incluyeVigentes: true,
+      incluyeContactoDirecto: true,
       diasVigentesAdelante: 0,
       idGrupoAsesores: null,
+      // Los mismos valores por defecto que la base: así el formulario no los
+      // cambia por el hecho de abrirse.
+      intensidadVigentes: 2,
+      intensidadRotas: 3,
+      intensidadContactoDirecto: 5,
+      vueltasPorCorte: 2,
+      minutosEntreIntentos: 30,
+      diasContactoSinPromesa: 3,
+      diasLiberarHuerfanos: 3,
       bajaPorPagoCumplido: true,
       bajaPorCuotasMes: true
     };
