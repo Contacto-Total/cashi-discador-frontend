@@ -12,10 +12,8 @@ export interface Linea {
   parte: number;
 }
 
-/** Un tramo de una burbuja: una línea de la transcripción. `corte` si es lo que dijo el otro en medio de la frase. */
-export interface Tramo { i: number; corte: boolean; }
-/** Una burbuja: lo que dijo una persona de corrido, con las interrupciones del otro en el punto del corte. */
-export interface Turno { quien: Linea['quien']; desde: number; tramos: Tramo[]; fin: number | null; }
+/** Las líneas seguidas de una misma persona, bajo su nombre. Cada línea es su burbuja. */
+export interface Grupo { quien: Linea['quien']; lineas: number[]; }
 
 const sinTildes = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const palabras = (s: string): string[] => sinTildes(s).match(/[a-zñ0-9]+/g) ?? [];
@@ -74,29 +72,15 @@ export function inicios(lineas: Linea[], duracion: number | null): number[] {
   }
   return salida.map(x => x!);
 }
-/** Cuánto puede callar una persona en medio de su frase mientras habla el otro (cruce de voces), en segundos. */
-export const PAUSA_TURNO = 2;
-
-/**
- * Las burbujas de la transcripción. Las líneas seguidas de una persona van en una burbuja. Cuando las voces se cruzan,
- * Whisper parte la frase de uno con lo que dijo el otro en medio: si la misma persona sigue a menos de PAUSA_TURNO de
- * su línea anterior y en medio solo habló el otro, su frase sigue en la misma burbuja y lo del otro entra en ella, en
- * el punto del corte (`corte`). Sin el fin de las líneas (transcripciones viejas) solo se juntan las seguidas.
- */
-export function armarTurnos(indices: number[], lineas: Linea[], ini: number[]): Turno[] {
-  const turnos: Turno[] = [];
+/** Las líneas en el orden en que se dijeron, agrupadas mientras habla la misma persona. */
+export function agrupar(indices: number[], lineas: Linea[]): Grupo[] {
+  const grupos: Grupo[] = [];
   for (const i of indices) {
-    const l = lineas[i], ultimo = turnos.at(-1), previo = turnos.at(-2);
-    if (ultimo && ultimo.quien === l.quien) { ultimo.tramos.push({ i, corte: false }); ultimo.fin = l.fin; continue; }
-    if (ultimo && previo && previo.quien === l.quien && previo.fin != null && l.fin != null && (l.inicio ?? ini[i]) - previo.fin <= PAUSA_TURNO) {
-      previo.tramos.push(...ultimo.tramos.map(t => ({ ...t, corte: true })), { i, corte: false });
-      previo.fin = l.fin;
-      turnos.pop();
-      continue;
-    }
-    turnos.push({ quien: l.quien, desde: i, tramos: [{ i, corte: false }], fin: l.fin });
+    const ultimo = grupos.at(-1);
+    if (ultimo && ultimo.quien === lineas[i].quien) ultimo.lineas.push(i);
+    else grupos.push({ quien: lineas[i].quien, lineas: [i] });
   }
-  return turnos;
+  return grupos;
 }
 
 /** La línea que suena en `pos` segundos, o -1 antes de la primera. */
