@@ -277,7 +277,7 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
                 }
               </div>
               @if (sonando() && !sigue()) {
-                <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI + ' sticky bottom-2 z-[1] mx-auto mt-[.75rem] flex shadow-[0_4px_12px_rgb(0_0_0/.12)]'" (click)="seguir()">
+                <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI + ' sticky bottom-2 z-[1] mx-auto mt-[.75rem] flex shrink-0 shadow-[0_4px_12px_rgb(0_0_0/.12)]'" (click)="seguir()">
                   <lucide-angular name="arrow-down" [size]="16" class="flex"></lucide-angular>Seguir el audio
                 </button>
               }
@@ -645,7 +645,12 @@ export class RevisionLlamadaComponent implements OnDestroy {
   protected tramo(tr: Tramo): string {
     const ver = this.ver().includes(tr.i);
     let c = 'cursor-pointer [-webkit-box-decoration-break:clone] [box-decoration-break:clone] ';
-    if (!tr.corte) return c + (ver ? 'rounded-[.25rem] bg-(--am-bg) shadow-[0_0_0_1px_var(--am-pt)] ' : '');
+    if (!tr.corte) {
+      // En una burbuja con cortes cada tramo se escucha por separado: al pasar el mouse se subraya el que sonaría.
+      const t = this.turnoDe().get(tr.i);
+      if (t && this.conCortes(t)) c += 'hover:underline hover:decoration-[color-mix(in_srgb,var(--foreground)_30%,transparent)] hover:underline-offset-[.1875rem] ';
+      return c + (ver ? 'rounded-[.25rem] bg-(--am-bg) shadow-[0_0_0_1px_var(--am-pt)] ' : '');
+    }
     c += 'mx-[.3125rem] rounded-full border border-solid px-2 py-[.125rem] text-[.75rem] leading-[1.7] transition-shadow duration-200 hover:shadow-[0_0_0_2px_color-mix(in_srgb,var(--foreground)_10%,transparent)] ';
     if (ver) return c + 'border-(--am-pt) bg-(--am-bg) text-(--am) ';
     return c + (this.lineas()[tr.i].quien === 'ASESOR' ? 'border-(--ok-ln) bg-(--ok-bg) text-(--ok) ' : 'border-border bg-card text-foreground ');
@@ -655,17 +660,28 @@ export class RevisionLlamadaComponent implements OnDestroy {
     if (!tr.corte) return 'E' + desde;
     return (this.lineas()[tr.i].quien === 'ASESOR' ? 'Asesor' : tercero ? 'Tercero' : 'Cliente') + ', a la vez · e' + desde;
   }
+  /** La burbuja de cada línea, para saber qué tramos de la burbuja que suena ya se dijeron. */
+  private readonly turnoDe = computed(() => {
+    const m = new Map<number, Turno>();
+    this.turnos().forEach(t => t.tramos.forEach(x => m.set(x.i, t)));
+    return m;
+  });
   /**
    * Al sonar, la letra se pinta en verde de izquierda a derecha hasta `--k` (lo que va del audio en esa línea, ver
-   * `pintar`); lo que falta queda en su color. En la píldora del asesor, de su verde al color del texto.
+   * `pintar`); lo que falta queda en su color. Los tramos de la misma burbuja que ya sonaron quedan pintados enteros. En
+   * la píldora del asesor, de su verde al color del texto.
    */
   protected pintura(tr: Tramo): string {
-    if (this.lineaSonando() !== tr.i) return '';
+    const sonando = this.lineaSonando(), turno = this.turnoDe().get(sonando);
+    if (!turno || this.turnoDe().get(tr.i) !== turno) return '';
+    const yo = turno.tramos.findIndex(x => x.i === tr.i), actual = turno.tramos.findIndex(x => x.i === sonando);
+    if (yo > actual) return '';
     const pildoraAsesor = tr.corte && this.lineas()[tr.i].quien === 'ASESOR';
     // Lo que falta va con su color fijo y no con currentColor: con text-transparent, currentColor ya es transparente y
     // la parte que no suena desaparecería.
     return (pildoraAsesor ? '[--pinta:var(--foreground)] [--falta:var(--ok)] ' : '[--pinta:var(--verde-txt)] [--falta:var(--foreground)] ')
-      + 'bg-[linear-gradient(90deg,var(--pinta)_var(--k,0%),var(--falta)_var(--k,0%))] bg-clip-text text-transparent';
+      + 'bg-[linear-gradient(90deg,var(--pinta)_var(--k,0%),var(--falta)_var(--k,0%))] bg-clip-text text-transparent'
+      + (yo < actual ? ' [--k:100%]' : '');
   }
   /** Los criterios (y la falta) cuya prueba está en alguna línea de la burbuja, una vez cada uno. */
   protected marcasTurno(t: Turno): string[] | null {
