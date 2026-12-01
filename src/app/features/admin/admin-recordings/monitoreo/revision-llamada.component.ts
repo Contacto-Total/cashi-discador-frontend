@@ -16,9 +16,9 @@ import { IndicadorComponent } from '../../../asistencia/ui/indicador.component';
 import { MonitoreoEstado } from './monitoreo-estado';
 import { MonitoreoService } from './monitoreo.service';
 import { Criterio, EstadoFalta, Ficha, Resultado } from './monitoreo.models';
-import { notas, pct, pts } from './monitoreo.calculos';
+import { naSuma, notas, pct, pts } from './monitoreo.calculos';
 import { estadoLlamada, oracion } from './monitoreo-lista.component';
-import { Linea, inicios, leerLineas, lineaEn, lineasDe, mmss } from './transcripcion';
+import { Linea, Tramo, Turno, armarTurnos, inicios, leerLineas, lineaEn, lineasDe, mmss } from './transcripcion';
 
 const ORDEN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'T', 'PRESENTACION', 'NEGOCIACION', 'CIERRE'];
 const PAUTA: Record<string, string> = {
@@ -209,7 +209,8 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
           <dl class="m-0 grid flex-none grid-cols-[minmax(0,1.35fr)_minmax(0,.75fr)_minmax(0,.9fr)] gap-x-3 gap-y-[.625rem] [@media(max-height:700px)]:gap-y-[.375rem]">
             <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Fecha</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ fechaCorta(f.fecha) }} {{ f.hora }}</dd></div>
             <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Duración</dt><dd class="m-0 text-[.8125rem] font-semibold">{{ duracionLlamada() ? mmss(duracionLlamada()) : '—' }}</dd></div>
-            <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Cliente</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ f.titular || '—' }}</dd></div>
+            <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Cliente</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]" [title]="f.titular || ''">{{ f.titularCorto || f.titular || '—' }}</dd></div>
+            <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">DNI</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ f.documento || '—' }}</dd></div>
             @if (f.cliente === 'IBK' && f.rubrica === 'TIT') {
               <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">CJ</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ f.cj || '—' }}</dd></div>
             }
@@ -258,24 +259,26 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
                 @for (t of turnos(); track t.desde) {
                   <div class="flex flex-col gap-1" [class]="t.quien === 'ASESOR' ? 'items-end' : 'items-start'">
                     <span class="px-[.375rem] text-[.75rem] font-semibold" [class]="t.quien === 'ASESOR' ? 'text-(--verde-txt)' : 'text-muted-foreground'">{{ t.quien === 'ASESOR' ? 'Asesor' : f.rubrica === 'TER' ? 'Tercero' : 'Cliente' }}</span>
-                    @for (i of t.indices; track i; let ultimo = $last) {
-                      <div [id]="'ln-' + i" [class]="burbuja(t.quien, i, ultimo)" [title]="'Escuchar desde ' + mmss(ini()[i] || 0)" (click)="oir(i)">
-                        <p class="m-0 text-[.8125rem] leading-[1.5] text-foreground" [innerHTML]="resaltado(i)"></p>
-                        @if (marcasDe()[i]; as ms) {
-                          <span class="flex flex-wrap justify-end gap-1">
-                            @for (m of ms; track m) {
-                              <button type="button" class="cursor-pointer rounded-full border border-solid border-border bg-card px-[.4375rem] text-[.6875rem] leading-[1.125rem] font-semibold text-muted-foreground transition-colors duration-150 hover:border-(--campo-ln) hover:text-foreground"
-                                      [title]="m === 'FALTA' ? 'Ver la falta crítica' : 'Ver el criterio ' + m" (click)="irCriterio(m); $event.stopPropagation()">{{ m === 'FALTA' ? 'Falta' : m }}</button>
-                            }
-                          </span>
+                    <div [class]="burbuja(t)" [title]="'Escuchar desde ' + mmss(ini()[t.tramos[0].i] || 0)" (click)="oir(t.tramos[0].i)">
+                      <p class="m-0 text-[.8125rem] text-foreground" [class]="conCortes(t) ? 'leading-[2]' : 'leading-[1.5]'">
+                        @for (tr of t.tramos; track tr.i; let ultimoTr = $last) {
+                          <span [id]="'ln-' + tr.i" [class]="tramo(tr)" [title]="tituloTramo(tr, f.rubrica === 'TER')" (click)="oir(tr.i); $event.stopPropagation()"><span [class]="pintura(tr)" [innerHTML]="resaltado(tr.i)"></span></span>@if (!ultimoTr) {{{ ' ' }}}
                         }
-                      </div>
-                    }
+                      </p>
+                      @if (marcasTurno(t); as ms) {
+                        <span class="flex flex-wrap justify-end gap-1">
+                          @for (m of ms; track m) {
+                            <button type="button" class="cursor-pointer rounded-full border border-solid border-border bg-card px-[.4375rem] text-[.6875rem] leading-[1.125rem] font-semibold text-muted-foreground transition-colors duration-150 hover:border-(--campo-ln) hover:text-foreground"
+                                    [title]="m === 'FALTA' ? 'Ver la falta crítica' : 'Ver el criterio ' + m" (click)="irCriterio(m); $event.stopPropagation()">{{ m === 'FALTA' ? 'Falta' : m }}</button>
+                          }
+                        </span>
+                      }
+                    </div>
                   </div>
                 }
               </div>
               @if (sonando() && !sigue()) {
-                <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI + ' sticky bottom-2 z-[1] mx-auto mt-[.75rem] flex shadow-[0_4px_12px_rgb(0_0_0/.12)]'" (click)="seguir()">
+                <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI + ' sticky bottom-2 z-[1] mx-auto mt-[.75rem] flex shrink-0 shadow-[0_4px_12px_rgb(0_0_0/.12)]'" (click)="seguir()">
                   <lucide-angular name="arrow-down" [size]="16" class="flex"></lucide-angular>Seguir el audio
                 </button>
               }
@@ -367,6 +370,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
   readonly sigue = signal(true);
   readonly velocidad = signal(1);
   readonly lineaSonando = signal(-1);
+  private cuadro = 0;
 
   @ViewChild('zonaCriterios') private zonaCriterios?: ElementRef<HTMLElement>;
   @ViewChild('zonaTr') private zonaTr?: ElementRef<HTMLElement>;
@@ -423,7 +427,8 @@ export class RevisionLlamadaComponent implements OnDestroy {
     return claves.map(clave => {
       const todos = f.criterios.filter(c => c.grupo === clave);
       let c = 0, a = 0;
-      todos.forEach(x => { const r = b[x.codigo]; if (r === 'NA' || r == null) return; a += x.puntos; if (r === 'CUMPLE') c += x.puntos; });
+      const na = naSuma(f.rubrica);
+      todos.forEach(x => { const r = b[x.codigo]; if (r == null || (r === 'NA' && !na)) return; a += x.puntos; if (r === 'CUMPLE' || r === 'NA') c += x.puntos; });
       const titulo = clave === 'T' ? 'Tercero relacionado' : f.cliente === 'FOH' ? (PAUTA[clave] ?? oracion(clave)) : `${clave}. ${PAUTA[clave] ?? clave}`;
       return { clave, titulo, c, a, criterios: todos.filter(visible) };
     }).filter(x => x.criterios.length);
@@ -473,14 +478,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
     this.lineasFalta().forEach(i => (por[i] ||= []).push('FALTA'));
     return por;
   });
-  readonly turnos = computed(() => {
-    const salida: { quien: Linea['quien']; desde: number; indices: number[] }[] = [];
-    this.visibles().forEach(i => {
-      const l = this.lineas()[i], ultimo = salida[salida.length - 1];
-      if (ultimo && ultimo.quien === l.quien) ultimo.indices.push(i); else salida.push({ quien: l.quien, desde: i, indices: [i] });
-    });
-    return salida;
-  });
+  readonly turnos = computed(() => armarTurnos(this.visibles(), this.lineas(), this.ini()));
 
   readonly posicion = computed(() => this.e.visibles().findIndex(l => l.idx === this.idx()));
   readonly siguientePorRevisar = computed(() => this.e.visibles().find(l => l.idx !== this.idx() && l.estado === 'POR_REVISAR') ?? null);
@@ -633,14 +631,63 @@ export class RevisionLlamadaComponent implements OnDestroy {
       setTimeout(() => this.brilla.set(null), 1600);
     }, { injector: this.injector });
   }
-  protected burbuja(quien: Linea['quien'], i: number, ultimo: boolean): string {
-    const a = quien === 'ASESOR';
+  protected conCortes(t: Turno): boolean { return t.tramos.some(x => x.corte); }
+  /** La burbuja de un turno. Sin cortes, al sonar marca su borde; con cortes solo se pinta la letra (ver `pintura`). */
+  protected burbuja(t: Turno): string {
+    const a = t.quien === 'ASESOR';
     let c = 'flex max-w-[88%] cursor-pointer flex-col gap-1 rounded-[.875rem] border border-solid px-3 py-[.4375rem] transition-[background-color,border-color] duration-300 hover:border-(--campo-ln) ';
-    c += a ? 'border-(--ok-ln) bg-(--ok-bg) ' : 'border-(--line2) bg-muted ';
-    if (ultimo) c += a ? 'rounded-br-[.25rem] ' : 'rounded-bl-[.25rem] ';
-    if (this.ver().includes(i)) c += 'border-(--am-pt)! bg-(--am-bg)! ';
-    if (this.lineaSonando() === i) c += a ? 'border-(--verde-txt)! shadow-[0_0_0_1px_var(--verde-txt)] ' : 'border-muted-foreground! shadow-[0_0_0_1px_var(--muted-foreground)] ';
+    c += a ? 'border-(--ok-ln) bg-(--ok-bg) rounded-br-[.25rem] ' : 'border-(--line2) bg-muted rounded-bl-[.25rem] ';
+    if (!this.conCortes(t) && t.tramos.some(x => x.i === this.lineaSonando())) {
+      c += a ? 'border-(--verde-txt)! shadow-[0_0_0_1px_var(--verde-txt)] ' : 'border-muted-foreground! shadow-[0_0_0_1px_var(--muted-foreground)] ';
+    }
     return c;
+  }
+  /** Un tramo: una línea de la burbuja, o lo que dijo el otro en el corte, como píldora en el color de su burbuja. */
+  protected tramo(tr: Tramo): string {
+    const ver = this.ver().includes(tr.i);
+    let c = 'cursor-pointer [-webkit-box-decoration-break:clone] [box-decoration-break:clone] ';
+    if (!tr.corte) {
+      // En una burbuja con cortes cada tramo se escucha por separado: al pasar el mouse se subraya el que sonaría.
+      const t = this.turnoDe().get(tr.i);
+      if (t && this.conCortes(t)) c += 'hover:underline hover:decoration-[color-mix(in_srgb,var(--foreground)_30%,transparent)] hover:underline-offset-[.1875rem] ';
+      return c + (ver ? 'rounded-[.25rem] bg-(--am-bg) shadow-[0_0_0_1px_var(--am-pt)] ' : '');
+    }
+    c += 'mx-[.3125rem] rounded-full border border-solid px-2 py-[.125rem] text-[.75rem] leading-[1.7] transition-shadow duration-200 hover:shadow-[0_0_0_2px_color-mix(in_srgb,var(--foreground)_10%,transparent)] ';
+    if (ver) return c + 'border-(--am-pt) bg-(--am-bg) text-(--am) ';
+    return c + (this.lineas()[tr.i].quien === 'ASESOR' ? 'border-(--ok-ln) bg-(--ok-bg) text-(--ok) ' : 'border-border bg-card text-foreground ');
+  }
+  protected tituloTramo(tr: Tramo, tercero: boolean): string {
+    const desde = 'scuchar desde ' + mmss(this.ini()[tr.i] || 0);
+    if (!tr.corte) return 'E' + desde;
+    return (this.lineas()[tr.i].quien === 'ASESOR' ? 'Asesor' : tercero ? 'Tercero' : 'Cliente') + ', a la vez · e' + desde;
+  }
+  /** La burbuja de cada línea, para saber qué tramos de la burbuja que suena ya se dijeron. */
+  private readonly turnoDe = computed(() => {
+    const m = new Map<number, Turno>();
+    this.turnos().forEach(t => t.tramos.forEach(x => m.set(x.i, t)));
+    return m;
+  });
+  /**
+   * Al sonar, la letra se pinta en verde de izquierda a derecha hasta `--k` (lo que va del audio en esa línea, ver
+   * `pintar`); lo que falta queda en su color. Los tramos de la misma burbuja que ya sonaron quedan pintados enteros. En
+   * la píldora del asesor, de su verde al color del texto.
+   */
+  protected pintura(tr: Tramo): string {
+    const sonando = this.lineaSonando(), turno = this.turnoDe().get(sonando);
+    if (!turno || this.turnoDe().get(tr.i) !== turno) return '';
+    const yo = turno.tramos.findIndex(x => x.i === tr.i), actual = turno.tramos.findIndex(x => x.i === sonando);
+    if (yo > actual) return '';
+    const pildoraAsesor = tr.corte && this.lineas()[tr.i].quien === 'ASESOR';
+    // Lo que falta va con su color fijo y no con currentColor: con text-transparent, currentColor ya es transparente y
+    // la parte que no suena desaparecería.
+    return (pildoraAsesor ? '[--pinta:var(--foreground)] [--falta:var(--ok)] ' : '[--pinta:var(--verde-txt)] [--falta:var(--foreground)] ')
+      + 'bg-[linear-gradient(90deg,var(--pinta)_var(--k,0%),var(--falta)_var(--k,0%))] bg-clip-text text-transparent'
+      + (yo < actual ? ' [--k:100%]' : '');
+  }
+  /** Los criterios (y la falta) cuya prueba está en alguna línea de la burbuja, una vez cada uno. */
+  protected marcasTurno(t: Turno): string[] | null {
+    const ms = [...new Set(t.tramos.flatMap(x => this.marcasDe()[x.i] ?? []))];
+    return ms.length ? ms : null;
   }
   /** El texto de la línea con las coincidencias de la búsqueda marcadas. */
   protected resaltado(i: number): string {
@@ -732,9 +779,9 @@ export class RevisionLlamadaComponent implements OnDestroy {
         this.url = URL.createObjectURL(blob);
         const a = new Audio(this.url);
         a.playbackRate = this.velocidad();
-        a.addEventListener('play', () => this.sonando.set(true));
-        a.addEventListener('pause', () => this.sonando.set(false));
-        a.addEventListener('ended', () => this.sonando.set(false));
+        a.addEventListener('play', () => { this.sonando.set(true); this.pintarMientrasSuena(a); });
+        a.addEventListener('pause', () => { this.sonando.set(false); cancelAnimationFrame(this.cuadro); });
+        a.addEventListener('ended', () => { this.sonando.set(false); cancelAnimationFrame(this.cuadro); });
         a.addEventListener('timeupdate', () => this.alAvanzar(a.currentTime));
         a.addEventListener('loadedmetadata', () => { if (Number.isFinite(a.duration) && a.duration > 0) this.duracionAudio.set(a.duration); });
         this.audio = a;
@@ -749,6 +796,22 @@ export class RevisionLlamadaComponent implements OnDestroy {
       }
     });
   }
+  /** Mientras suena, en cada fotograma, cuánto va de la línea que suena (`--k` de su tramo, ver `pintura`). */
+  private pintarMientrasSuena(a: HTMLAudioElement): void {
+    cancelAnimationFrame(this.cuadro);
+    const paso = (): void => {
+      this.pintar(a.currentTime);
+      if (!a.paused) this.cuadro = requestAnimationFrame(paso);
+    };
+    this.cuadro = requestAnimationFrame(paso);
+  }
+  private pintar(t: number): void {
+    const i = this.lineaSonando();
+    if (i < 0) return;
+    const ini = this.ini()[i], vis = this.visibles(), sig = vis[vis.indexOf(i) + 1];
+    const fin = this.lineas()[i].fin ?? (sig != null ? this.ini()[sig] : this.duracion());
+    document.getElementById('ln-' + i)?.style.setProperty('--k', Math.max(0, Math.min(1, (t - ini) / ((fin - ini) || 1))) * 100 + '%');
+  }
   private alAvanzar(t: number): void {
     this.posicion_.set(t);
     const k = lineaEn(this.iniVisibles(), t), i = k >= 0 ? this.visibles()[k] : -1;
@@ -760,6 +823,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
   /** Con `soltarArchivo` (otra llamada o salir de la pantalla) cancela la descarga y libera el reproductor. */
   private pararAudio(soltarArchivo: boolean): void {
     this.audio?.pause();
+    cancelAnimationFrame(this.cuadro);
     if (soltarArchivo) {
       this.descarga?.unsubscribe();
       this.descarga = undefined; this.pendientes_ = [];

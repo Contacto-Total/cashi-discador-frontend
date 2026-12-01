@@ -29,7 +29,7 @@ import {
   ResumenConciliacionCliente
 } from '../../models/bcp-archivo.model';
 import { DetallePagoBancario } from '../../models/reporte-pagos-bancarios.model';
-import { ALERTAS_PREVALIDACION, MOTIVOS_CORTOS, aFechaIso, esClienteInterbank, fechaCorta, infoCategoria, mesDeFecha, nombreMes } from '../../models/categoria-pago';
+import { ALERTAS_PREVALIDACION, MOTIVOS_CORTOS, aFechaIso, esClienteInterbank, fechaCorta, hoyLocal, infoCategoria, mesDeFecha, nombreMes } from '../../models/categoria-pago';
 import { ContextoIbk, PagoIbkPorResolver, PagoIbkResolverWidget } from '../../widgets/pago-ibk-resolver.widget';
 import { CorreccionIbkWidget } from '../../widgets/correccion-ibk.widget';
 import { FichaPagoLadoWidget } from '../../widgets/ficha-pago-lado.widget';
@@ -602,7 +602,7 @@ export class PagosInterbankPage implements OnInit, AfterViewChecked, OnDestroy {
   cargando = signal(false);
   error = signal<string | null>(null);
   reevaluando = signal(false);
-  mes = signal(new Date().toISOString().slice(0, 7));
+  mes = signal(hoyLocal().slice(0, 7));
   filtro = signal<Filtro>('pend');
   busqueda = signal('');
   paginaLista = computed(() => this.cortar(this.filasLista(), this.paginaActualLista(), this.tamLista()));
@@ -656,7 +656,7 @@ export class PagosInterbankPage implements OnInit, AfterViewChecked, OnDestroy {
   meses = computed(() => {
     const hoy = new Date();
     const previo = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
-    const fijos = [hoy.toISOString().slice(0, 7), `${previo.getFullYear()}-${String(previo.getMonth() + 1).padStart(2, '0')}`];
+    const fijos = [hoyLocal().slice(0, 7), `${previo.getFullYear()}-${String(previo.getMonth() + 1).padStart(2, '0')}`];
     const conPagos = this.pendientes().map(p => mesDeFecha(p.fechaBanco)).filter(Boolean);
     return [...new Set([...fijos, ...conPagos, this.mes()])].sort().reverse();
   });

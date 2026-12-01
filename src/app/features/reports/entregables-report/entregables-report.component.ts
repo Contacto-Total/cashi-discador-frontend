@@ -8,6 +8,7 @@ import { ToastService } from '../../../shared/services/toast.service';
 import {
   ColumnaReporte,
   ConsultaReporte,
+  CruceReporte,
   DatosReporte,
   Entregable,
   EntregablesReportService,
@@ -229,8 +230,9 @@ const MAX_FILAS = 500;
 
                   <div class="flex flex-wrap items-center gap-2.5">
                     <span class="w-[60px] shrink-0 text-[12.5px] font-bold text-[#5f6c80] dark:text-slate-400">Archivo</span>
-                    <code [class]="ui.codigoCaja">{{ nombres().archivo }}</code>
-                    <button type="button" (click)="copiar(nombres().archivo, 'archivo')" [class]="ui.chico + ' min-w-[96px]'">
+                    <code [class]="ui.codigoCaja">{{ nombres().archivo || 'Lleva la fecha del LOTE: sale al subir la propuesta' }}</code>
+                    <button type="button" (click)="copiar(nombres().archivo, 'archivo')" [class]="ui.chico + ' min-w-[96px]'"
+                            [disabled]="!nombres().archivo">
                       <lucide-angular [name]="copiado() === 'archivo' ? 'check' : 'copy'" [size]="14"></lucide-angular>
                       {{ copiado() === 'archivo' ? 'Copiado' : 'Copiar' }}
                     </button>
@@ -249,16 +251,30 @@ const MAX_FILAS = 500;
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <button type="button" (click)="descargar()" [class]="ui.primario"
-                          [disabled]="descargando() || cargandoDatos() || periodo().invalido || !datos() || !!errorDatos()">
-                    @if (descargando()) {
-                      <lucide-angular name="loader-2" [size]="15" class="animate-spin"></lucide-angular>
-                      Generando
-                    } @else {
-                      <lucide-angular name="download" [size]="15"></lucide-angular>
-                      Descargar Excel
-                    }
-                  </button>
+                  @if (esCruce()) {
+                    <input #propuesta type="file" accept=".xlsx" class="hidden" (change)="subirPropuesta(propuesta)"/>
+                    <button type="button" (click)="propuesta.click()" [class]="ui.primario"
+                            [disabled]="cruzando() || cargandoDatos() || periodo().invalido || !datos() || !!errorDatos()">
+                      @if (cruzando()) {
+                        <lucide-angular name="loader-2" [size]="15" class="animate-spin"></lucide-angular>
+                        Cruzando
+                      } @else {
+                        <lucide-angular name="upload" [size]="15"></lucide-angular>
+                        Subir propuesta
+                      }
+                    </button>
+                  } @else {
+                    <button type="button" (click)="descargar()" [class]="ui.primario"
+                            [disabled]="descargando() || cargandoDatos() || periodo().invalido || !datos() || !!errorDatos()">
+                      @if (descargando()) {
+                        <lucide-angular name="loader-2" [size]="15" class="animate-spin"></lucide-angular>
+                        Generando
+                      } @else {
+                        <lucide-angular name="download" [size]="15"></lucide-angular>
+                        Descargar Excel
+                      }
+                    </button>
+                  }
                   <button type="button" (click)="consultar()" [class]="ui.secundario"
                           [disabled]="cargandoDatos() || periodo().invalido">
                     <lucide-angular name="refresh-cw" [size]="15" [class]="cargandoDatos() ? 'animate-spin' : ''"></lucide-angular>
@@ -266,7 +282,7 @@ const MAX_FILAS = 500;
                   </button>
                   <button type="button" (click)="confirmando.set(true)" [class]="ui.secundario"
                           [disabled]="!puedeMarcar() || confirmando()"
-                          [attr.title]="puedeMarcar() ? null : 'Primero descarga el Excel'">
+                          [attr.title]="puedeMarcar() ? null : (esCruce() ? 'Primero sube la propuesta' : 'Primero descarga el Excel')">
                     <lucide-angular name="check" [size]="15"></lucide-angular>
                     Marcar como enviado
                   </button>
@@ -277,6 +293,32 @@ const MAX_FILAS = 500;
                     </span>
                   }
                 </div>
+
+                @if (cruce(); as k) {
+                  <div class="eui-entra flex flex-col gap-2.5 rounded-[10px] border border-[#e6e9ee] bg-[#fafbfc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/50">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="flex min-w-0 flex-col gap-0.5">
+                        <span [class]="ui.label">Resultado del cruce</span>
+                        <span class="text-[12px] text-[#5f6c80] [overflow-wrap:anywhere] dark:text-slate-400">{{ k.original }}</span>
+                      </div>
+                      <button type="button" (click)="guardarCruce(k)" [class]="ui.chico">
+                        <lucide-angular name="download" [size]="14"></lucide-angular>
+                        Descargar otra vez
+                      </button>
+                    </div>
+                    <dl class="!m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[13px]">
+                      <dt class="font-semibold text-[#334155] dark:text-slate-300">Propuesta de FOH · LOTE {{ loteTexto(k.resultado.lote) }}</dt>
+                      <dd class="!m-0 text-right font-bold tabular-nums">{{ entero(k.resultado.clientes) }} clientes</dd>
+                      <dt class="font-semibold text-[#334155] dark:text-slate-300">Marcados NO CASTIGAR en la propuesta</dt>
+                      <dd class="!m-0 text-right text-[15px] font-extrabold tabular-nums">{{ entero(k.resultado.marcados) }}</dd>
+                      <dt class="text-[#5f6c80] dark:text-slate-400">De la lista, no están en la propuesta: FOH no los propone, no hay nada que marcar</dt>
+                      <dd class="!m-0 text-right font-semibold tabular-nums text-[#5f6c80] dark:text-slate-400">{{ entero(k.resultado.fueraDePropuesta.length) }}</dd>
+                    </dl>
+                  </div>
+                  @for (a of k.resultado.avisos; track a) {
+                    <p [class]="'!m-0 ' + aviso(true)">{{ a }}</p>
+                  }
+                }
 
                 @if (confirmando()) {
                   <div class="eui-entra flex flex-col gap-2.5 rounded-[10px] border border-[#d5dbe3] bg-[#f8fafc] px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/60">
@@ -302,7 +344,9 @@ const MAX_FILAS = 500;
                 }
 
                 @if (faltaDescargar()) {
-                  <p class="!m-0 text-[12.5px] text-[#5f6c80] dark:text-slate-400">Para marcarlo como enviado, primero descarga el Excel.</p>
+                  <p class="!m-0 text-[12.5px] text-[#5f6c80] dark:text-slate-400">
+                    {{ esCruce() ? 'Para marcarlo como enviado, primero sube la propuesta.' : 'Para marcarlo como enviado, primero descarga el Excel.' }}
+                  </p>
                 }
 
                 @if (envioDelPeriodo(); as v) {
@@ -445,7 +489,10 @@ export class EntregablesReportComponent {
   confirmando = signal(false);
   marcando = signal(false);
   /** El último Excel descargado en esta visita: es lo que se marca como enviado. */
-  descarga = signal<{ idEntregable: number; archivo: string; datos: DatosReporte } | null>(null);
+  descarga = signal<{ idEntregable: number; archivo: string; datos: DatosReporte; resumen?: string } | null>(null);
+  /** La propuesta cruzada en esta visita; original es el nombre del archivo que se subió. */
+  cruce = signal<{ idEntregable: number; original: string; nombre: string; resultado: CruceReporte } | null>(null);
+  cruzando = signal(false);
 
   /** Para descartar la respuesta de una consulta que ya no es la que se está mirando. */
   private turno = 0;
@@ -505,6 +552,9 @@ export class EntregablesReportComponent {
     return { resumen: resumenRepeticion(e), detalle, toca };
   });
 
+  /** El reporte se arma subiendo la propuesta de castigo de FOH. */
+  esCruce = computed(() => this.consultaSel()?.cruceArchivo === 'PROPUESTA_CASTIGO');
+
   periodo = computed<PeriodoVista>(() => {
     const e = this.sel();
     const c = this.consultaSel();
@@ -533,7 +583,14 @@ export class EntregablesReportComponent {
     const e = this.sel();
     if (!e) return { archivo: '', asunto: '' };
     const fecha = fechaDelNombre(e.fechaNombre, this.periodo().hasta, this.hoy);
-    return { archivo: resolverPatron(e.patronArchivo, fecha), asunto: resolverPatron(e.patronAsunto, fecha) };
+    const asunto = resolverPatron(e.patronAsunto, fecha);
+    if (this.esCruce()) {
+      // El nombre del final lleva la fecha del LOTE de la propuesta.
+      const k = this.cruce();
+      const lote = k && k.idEntregable === e.id ? deIso(k.resultado.lote) : null;
+      return { archivo: lote ? resolverPatron(e.patronArchivo, lote) : '', asunto };
+    }
+    return { archivo: resolverPatron(e.patronArchivo, fecha), asunto };
   });
 
   avisos = computed<{ texto: string; cuidado: boolean }[]>(() => {
@@ -639,6 +696,7 @@ export class EntregablesReportComponent {
 
   /** Lo que se marcaría: las filas del Excel descargado, o cada hoja con las suyas si son varias. */
   resumenDescarga = computed(() => {
+    if (this.descarga()?.resumen) return this.descarga()!.resumen!;
     const d = this.descarga()?.datos;
     if (d?.hojas && d.hojas.length > 1) return d.hojas.map(h => `${h.nombre} (${this.entero(h.filas.length)})`).join(' · ');
     return this.filasTexto(this.filasDe(d));
@@ -800,6 +858,68 @@ export class EntregablesReportComponent {
     });
   }
 
+  /** Sube la propuesta de castigo, descarga el final y deja la lista cruzada lista para marcar. */
+  subirPropuesta(input: HTMLInputElement): void {
+    const archivo = input.files?.[0];
+    input.value = '';
+    const e = this.sel();
+    const p = this.periodo();
+    if (!archivo || !e || p.invalido || this.cruzando()) return;
+
+    this.cruzando.set(true);
+    this.cruce.set(null);
+    this.descarga.set(null);
+    this.descargadoComo.set(null);
+    const turno = this.turno;
+    this.service.cruzar(e.id, archivo, p.hasta ? aIso(p.hasta) : null).subscribe({
+      next: (resultado) => {
+        this.cruzando.set(false);
+        if (turno !== this.turno || this.idSel() !== e.id) return;
+        const lote = deIso(resultado.lote);
+        const nombre = lote ? resolverPatron(e.patronArchivo, lote) : archivo.name;
+        const k = { idEntregable: e.id, original: archivo.name, nombre, resultado };
+        // La vista previa pasa a ser la lista con que se cruzó: es lo que se marca como enviado.
+        this.datos.set(resultado.datos);
+        this.cruce.set(k);
+        this.guardarCruce(k);
+        this.descarga.set({
+          idEntregable: e.id, archivo: nombre, datos: resultado.datos,
+          resumen: `${this.entero(resultado.marcados)} de ${this.entero(resultado.clientes)} clientes marcados NO CASTIGAR`
+        });
+        this.toast.success(`Final generado: ${this.entero(resultado.marcados)} NO CASTIGAR`);
+      },
+      error: (err) => {
+        console.error('Error cruzando la propuesta:', err);
+        this.cruzando.set(false);
+        this.toast.error(this.mensaje(err, 'No se pudo cruzar la propuesta'));
+      }
+    });
+  }
+
+  /** Descarga el Excel final que devolvió el cruce. */
+  guardarCruce(k: { nombre: string; resultado: CruceReporte }): void {
+    const binario = atob(k.resultado.archivo);
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+    const url = window.URL.createObjectURL(new Blob([bytes], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = k.nombre;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    this.descargadoComo.set(k.nombre);
+  }
+
+  /** 2026-11-10 → 10/11/2026 */
+  loteTexto(iso: string): string {
+    const d = deIso(iso);
+    return d ? dmy(d) : iso;
+  }
+
   marcarEnviado(): void {
     const e = this.sel();
     const d = this.descarga();
@@ -890,7 +1010,7 @@ export class EntregablesReportComponent {
     return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  private entero(n: number): string {
+  entero(n: number): string {
     return n.toLocaleString('en-US');
   }
 
@@ -903,6 +1023,7 @@ export class EntregablesReportComponent {
     this.hoja.set(0);
     this.confirmando.set(false);
     this.descarga.set(null);
+    this.cruce.set(null);
   }
 
   private mensaje(err: any, porDefecto: string): string {

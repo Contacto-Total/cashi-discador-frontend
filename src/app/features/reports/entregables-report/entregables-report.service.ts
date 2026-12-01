@@ -30,6 +30,8 @@ export interface ConsultaReporte {
   conPlantilla: boolean;
   /** Al marcarla como enviada registra lo enviado, y eso no vuelve a salir en el siguiente envío. */
   registraEnvio: boolean;
+  /** Archivo que se sube para cruzarlo con la consulta: PROPUESTA_CASTIGO, o null si no se sube nada. */
+  cruceArchivo: string | null;
   nota: string | null;
   avisoCortePasado: string | null;
   avisoCruzaMes: string | null;
@@ -97,6 +99,21 @@ export interface DatosReporte {
   generadoEn: string;
 }
 
+/**
+ * La propuesta de castigo cruzada con la lista. archivo es el Excel final en base64; lote, la fecha
+ * del LOTE (yyyy-MM-dd) que va en el nombre; datos, la lista con que se cruzó.
+ */
+export interface CruceReporte {
+  archivo: string;
+  lote: string;
+  clientes: number;
+  marcados: number;
+  lista: number;
+  fueraDePropuesta: string[];
+  avisos: string[];
+  datos: DatosReporte;
+}
+
 /** Un entregable marcado como enviado. fechaRegistro es hora de Lima (yyyy-MM-ddTHH:mm:ss). */
 export interface EnvioEntregable {
   id: number;
@@ -145,6 +162,15 @@ export class EntregablesReportService {
   /** El Excel con los datos que ya tiene la pantalla, sin volver a consultar. */
   exportarExcel(id: number, datos: DatosReporte): Observable<Blob> {
     return this.http.post(`${this.baseUrl}/${id}/excel`, datos, { responseType: 'blob' });
+  }
+
+  /** Sube el archivo y lo cruza con lo que devuelve la consulta ese día. */
+  cruzar(id: number, archivo: File, hasta: string | null): Observable<CruceReporte> {
+    const form = new FormData();
+    form.append('archivo', archivo, archivo.name);
+    let params = new HttpParams();
+    if (hasta) params = params.set('hasta', hasta);
+    return this.http.post<CruceReporte>(`${this.baseUrl}/${id}/cruce`, form, { params });
   }
 
   /** Los últimos envíos marcados del entregable, el más reciente primero. */

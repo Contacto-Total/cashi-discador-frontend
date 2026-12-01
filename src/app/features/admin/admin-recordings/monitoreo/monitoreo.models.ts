@@ -106,6 +106,7 @@ export interface Ficha {
   hora: string;
   asesor: string;
   titular: string;
+  documento: string | null;
   nivel1: string;
   nivel2: string;
   duracion: number | null;
@@ -121,6 +122,8 @@ export interface Ficha {
   audios: AudioParte[];
   revisiones: RevisionResumen[];
   editable: boolean;
+  /** Primer nombre y primer apellido, de la ficha de contacto; sin ella, se muestra `titular`. */
+  titularCorto: string | null;
 }
 
 export interface Cambio {
