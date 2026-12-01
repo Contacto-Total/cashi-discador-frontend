@@ -209,7 +209,8 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
           <dl class="m-0 grid flex-none grid-cols-[minmax(0,1.35fr)_minmax(0,.75fr)_minmax(0,.9fr)] gap-x-3 gap-y-[.625rem] [@media(max-height:700px)]:gap-y-[.375rem]">
             <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Fecha</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ fechaCorta(f.fecha) }} {{ f.hora }}</dd></div>
             <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Duración</dt><dd class="m-0 text-[.8125rem] font-semibold">{{ duracionLlamada() ? mmss(duracionLlamada()) : '—' }}</dd></div>
-            <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Cliente</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ f.titular || '—' }}</dd></div>
+            <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">Cliente</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]" [title]="f.titular || ''">{{ f.titularCorto || f.titular || '—' }}</dd></div>
+            <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">DNI</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ f.documento || '—' }}</dd></div>
             @if (f.cliente === 'IBK' && f.rubrica === 'TIT') {
               <div class="min-w-0"><dt class="text-[.75rem] text-muted-foreground">CJ</dt><dd class="m-0 text-[.8125rem] font-semibold [overflow-wrap:anywhere]">{{ f.cj || '—' }}</dd></div>
             }
