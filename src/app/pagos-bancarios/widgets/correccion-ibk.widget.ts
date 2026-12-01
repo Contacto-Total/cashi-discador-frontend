@@ -17,7 +17,7 @@ import {
   VistaPreviaAjuste
 } from '../models/ajuste-conciliacion.model';
 import { CuotaResumenConciliacion, PromesaResumenConciliacion, ResumenConciliacionCliente } from '../models/bcp-archivo.model';
-import { aFechaIso, fechaCorta, infoCategoria } from '../models/categoria-pago';
+import { aFechaIso, fechaCorta, hoyLocal, infoCategoria } from '../models/categoria-pago';
 import { CuotaValidaTipificar } from '../models/correccion-pagos.model';
 import { DIAS_AMPLIACION } from '../models/resolver-pago';
 import { AjusteConciliacionService } from '../services/ajuste-conciliacion.service';
@@ -589,7 +589,7 @@ export class CorreccionIbkWidget implements OnChanges {
     this.cerrar();
     this.abierta.set(clave);
     if (clave === 'voluntario') {
-      this.fechaForm = new Date().toISOString().slice(0, 10);
+      this.fechaForm = hoyLocal();
       return;
     }
     if (fila) {
