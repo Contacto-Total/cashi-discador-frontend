@@ -3973,6 +3973,20 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
    * salida. Es el mismo camino que autoLoadCustomerByPhone usa cuando la llamada
    * conecta, pero disparado por la recarga y no por el evento SIP, que ya pasó.
    */
+  /**
+   * Dos telefonos son el mismo numero.
+   *
+   * Se comparan los ultimos 9 digitos porque el checkpoint guarda el numero como
+   * esta en la base y la llamada llega con el prefijo del gateway delante.
+   */
+  private mismoTelefono(a: string | null | undefined, b: string | null | undefined): boolean {
+    const limpio = (x: string | null | undefined) => (x || '').replace(/\D/g, '');
+    const x = limpio(a), y = limpio(b);
+    if (!x || !y) return false;
+    const corte = Math.min(9, x.length, y.length);
+    return x.slice(-corte) === y.slice(-corte);
+  }
+
   private recuperarFichaDeSeguimiento(): void {
     const ctx = this.recordatorioDeSeguimientoPendiente();
     if (!ctx) return;
@@ -4318,22 +4332,26 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
     this.isLoadingCustomer.set(true);
     console.log('🔍 [AUTO-LOAD] Buscando cliente por teléfono:', phoneNumber);
 
-    // PRIORIDAD 1: Verificar si hay un recordatorio en curso con datos del cliente
-    const recordatorioEnCursoStr = sessionStorage.getItem('recordatorioEnCurso');
-    if (recordatorioEnCursoStr) {
-      try {
-        const recordatorioEnCurso = JSON.parse(recordatorioEnCursoStr);
-        console.log('📝 [AUTO-LOAD] Recordatorio en curso detectado:', recordatorioEnCurso);
-
-        // Si tiene datos del cliente del recordatorio, usarlos
-        if (recordatorioEnCurso.documentoCliente && recordatorioEnCurso.idSubcartera) {
-          console.log('✅ [AUTO-LOAD] Usando datos del recordatorio en curso');
-          this.loadCustomerFromRecordatorio(recordatorioEnCurso);
-          return;
-        }
-      } catch (e) {
-        console.warn('⚠️ [AUTO-LOAD] Error parseando recordatorioEnCurso:', e);
+    // PRIORIDAD 1: el cliente del seguimiento, si el checkpoint es de ESTA llamada.
+    //
+    // HALLAZGO #22: antes se creia cualquier recordatorioEnCurso que hubiera en
+    // sessionStorage, sin mirar la antiguedad ni a quien se esta llamando. Una clave
+    // que quedo sin limpiar hacia que la SIGUIENTE ficha -una manual, o una
+    // predictiva- abriera al cliente del seguimiento anterior: el asesor tipificaba
+    // a un cliente con el que no habia hablado.
+    //
+    // recordatorioDeSeguimientoPendiente ya exige documento, subcartera y una marca
+    // de tiempo de menos de 2 horas. Aqui se suma lo que falta: que el telefono del
+    // checkpoint sea el que esta sonando.
+    const ctxSeguimiento = this.recordatorioDeSeguimientoPendiente();
+    if (ctxSeguimiento) {
+      if (this.mismoTelefono(ctxSeguimiento.telefono, phoneNumber)) {
+        console.log('✅ [AUTO-LOAD] Usando datos del recordatorio en curso');
+        this.loadCustomerFromRecordatorio(ctxSeguimiento);
+        return;
       }
+      console.warn('⚠️ [AUTO-LOAD] Hay un recordatorio en curso de otro telefono '
+        + '(checkpoint vs llamada): se ignora y se busca por el numero real.');
     }
 
     // PRIORIDAD 2: Buscar por teléfono en todos los tenants

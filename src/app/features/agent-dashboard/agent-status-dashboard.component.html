@@ -77,6 +77,30 @@
             <app-titulo-tarjeta titulo="Seguimiento de promesas"></app-titulo-tarjeta>
             <p class="m-0 mt-[.75rem] text-[.875rem] text-muted-foreground">Clientes con promesas de pago pendientes de cobrar.</p>
             <p *ngIf="!recordatoriosHabilitado" class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">Fuera del horario de seguimiento</p>
+
+            <!-- Aviso de reasignación (REQ-023). La lista de un asesor puede cambiar a
+                 mitad de mes sin que él haya hecho nada, y sin este aviso los clientes
+                 nuevos aparecen sin explicación. -->
+            <div *ngIf="avisoSeguimiento"
+                 class="mt-[.75rem] flex items-start gap-2 rounded-[.5rem] border border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[color-mix(in_srgb,var(--primary)_8%,transparent)] p-[.625rem]">
+              <lucide-angular name="users" [size]="15" class="mt-[.125rem] flex-none text-[var(--primary)]"></lucide-angular>
+              <div class="min-w-0">
+                <p class="m-0 text-[.8125rem] font-semibold">
+                  Tienes {{ avisoSeguimiento.recibidos }} cliente(s) nuevo(s)
+                </p>
+                <p class="m-0 mt-[.125rem] text-[.75rem] text-muted-foreground">
+                  <ng-container *ngIf="avisoSeguimiento.porContador > 0">
+                    {{ avisoSeguimiento.porContador }} llegaron de otro asesor que no logró
+                    sacarles promesa.
+                  </ng-container>
+                  <ng-container *ngIf="!avisoSeguimiento.porContador">
+                    Se reasignaron a tu nombre y se quedan contigo.
+                  </ng-container>
+                </p>
+                <button type="button" class="mt-[.375rem] bg-transparent p-0 text-[.75rem] font-medium text-[var(--primary)] underline"
+                        (click)="descartarAvisoSeguimiento()">Entendido</button>
+              </div>
+            </div>
           </div>
           <button type="button" appBoton appBotonAlto="grande" class="mt-[.75rem] w-full"
                   [disabled]="!recordatoriosHabilitado || loading || enEstadoDeSistema" (click)="enterSeguimiento()">

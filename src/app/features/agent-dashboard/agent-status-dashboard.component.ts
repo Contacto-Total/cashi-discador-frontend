@@ -9,6 +9,7 @@ import { CampaignService } from '../../core/services/campaign.service';
 import { SipService } from '../../core/services/sip.service';
 import { RecordatoriosService } from '../../core/services/recordatorios.service';
 import { SeguimientoService } from '../../core/services/seguimiento.service';
+import { AvisoReasignacion } from '../../core/models/seguimiento.model';
 import {
   AgentStatus,
   AgentState,
@@ -59,6 +60,16 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
    * no quitandolos.
    */
   recordatoriosConHorario: boolean = false;
+
+  /**
+   * Clientes que le cambiaron de dueño y todavía no vio (REQ-023).
+   *
+   * Hace falta porque con la propiedad pegada al cliente la lista de un asesor
+   * puede cambiar a mitad de mes sin que él haya hecho nada: alguien cesó, entró
+   * un compañero nuevo o el contador le quitó un cliente a otro. Sin el aviso,
+   * aparecen clientes de la nada.
+   */
+  avisoSeguimiento: AvisoReasignacion | null = null;
 
   private statusSubscription?: Subscription;
   private currentStatusSubscription?: Subscription;
@@ -331,6 +342,14 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
 
     const idSubcartera = this.subPortfolioId;
 
+    // El aviso va aparte de la lista: es del padrón, no del día. Un cliente
+    // reasignado hoy entra a su lista en la próxima generación, así que el aviso
+    // puede llegar antes que el cliente.
+    this.seguimientoService.miAviso(this.userId).subscribe(aviso => {
+      this.avisoSeguimiento = aviso && aviso.recibidos > 0 ? aviso : null;
+      this.cdr.markForCheck();
+    });
+
     // Sin items: el badge solo necesita los contadores y esto consulta cada 60s.
     this.seguimientoService.miLista(this.userId, idSubcartera, false).subscribe(lista => {
       if (!lista) {
@@ -364,7 +383,17 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
   }
 
   enterSeguimiento(): void {
+    // Entrar a trabajar cuenta como haberlo leído: el aviso no tiene que seguir
+    // saliendo cuando ya está delante de los clientes.
+    this.descartarAvisoSeguimiento();
     this.router.navigate(['/seguimiento']);
+  }
+
+  /** El asesor ya lo leyó. Se apaga en pantalla sin esperar al backend. */
+  descartarAvisoSeguimiento(): void {
+    if (!this.avisoSeguimiento || !this.userId) return;
+    this.avisoSeguimiento = null;
+    this.seguimientoService.marcarAvisoVisto(this.userId).subscribe();
   }
 
   changeStatus(newState: AgentState): void {
@@ -443,9 +472,14 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
     return !e ? 'var(--muted-foreground)' : this.tema.isDarkMode() ? e.oscuro ?? e.tono : e.tinta ?? e.tono;
   }
 
-  /** Hay promesas por llamar: «Llamada manual» y «Seguimiento» pasan a tarjetas aparte. */
+  /**
+   * Hay promesas por llamar: «Llamada manual» y «Seguimiento» pasan a tarjetas aparte.
+   *
+   * También con el aviso de reasignación y cero pendientes: si no, el asesor al
+   * que le acaban de mover clientes no se enteraría hasta mañana.
+   */
   get conSeguimiento(): boolean {
-    return this.recordatoriosPendientes > 0;
+    return this.recordatoriosPendientes > 0 || !!this.avisoSeguimiento;
   }
 
   /** Lo controla el sistema: no se cambia a mano. */

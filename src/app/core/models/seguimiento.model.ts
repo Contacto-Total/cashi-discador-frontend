@@ -3,14 +3,65 @@
  *
  * Tres capas con vidas distintas:
  *  - PERIODO: un mes por subcartera. Lo activa el supervisor y eso genera el padron.
- *  - PADRON:  el cliente del segmento. Estable todo el mes. NO tiene asesor.
- *  - LISTA DEL DIA: se rearma cada dia y se reparte por round robin.
+ *  - PADRON:  el cliente del segmento. Estable todo el mes. AQUI VIVE SU DUENO:
+ *    la propiedad esta pegada al cliente, no a la lista del dia (REQ-023).
+ *  - LISTA DEL DIA: se rearma cada dia, pero el dueno ya viene decidido.
  */
 
 export type EstadoPeriodo = 'BORRADOR' | 'ACTIVO' | 'CERRADO';
 export type EstadoListaDia = 'GENERANDO' | 'ABIERTA' | 'CERRADA';
-export type EstadoItem = 'PENDIENTE' | 'EN_LLAMADA' | 'COMPLETADA' | 'DESCARTADA';
-export type TipoItem = 'VENCIDA' | 'VIGENTE';
+
+/**
+ * EN_ESPERA = contesto y no habia asesor libre: esta en la cola del minidiscador.
+ * SIN_TRABAJAR = cerro el dia sin que nadie lo llamara (antes era DESCARTADA con
+ * motivo, y por eso no se podia distinguir de una baja del padron).
+ */
+export type EstadoItem = 'PENDIENTE' | 'EN_LLAMADA' | 'EN_ESPERA'
+                       | 'COMPLETADA' | 'SIN_TRABAJAR' | 'DESCARTADA';
+
+/**
+ * Las tres sublistas del REQ-023. Un cliente cae en UNA sola y el minidiscador
+ * las recorre en este orden: vigentes, rotas, contacto directo.
+ */
+export type SublistaSeguimiento = 'VIGENTE' | 'ROTA' | 'CONTACTO_DIRECTO';
+
+export const SUBLISTAS: { valor: SublistaSeguimiento; etiqueta: string; detalle: string }[] = [
+  {
+    valor: 'VIGENTE',
+    etiqueta: 'Promesas vigentes',
+    detalle: 'El dueno es el asesor que saco la promesa.'
+  },
+  {
+    valor: 'ROTA',
+    etiqueta: 'Promesas rotas',
+    detalle: 'Reparto equitativo la primera vez; despues se queda fijo, salvo que el contador lo mueva.'
+  },
+  {
+    valor: 'CONTACTO_DIRECTO',
+    etiqueta: 'Contacto directo',
+    detalle: 'Clientes sin promesa. Reparto equitativo la primera vez y se queda con ese asesor.'
+  }
+];
+
+export const ETIQUETAS_SUBLISTA: Record<string, string> = {
+  VIGENTE: 'Promesas vigentes',
+  ROTA: 'Promesas rotas',
+  CONTACTO_DIRECTO: 'Contacto directo',
+  SIN_SUBLISTA: 'Sin sublista'
+};
+
+/** Por que un cliente cambio de dueno. Es lo que explica el movimiento. */
+export const MOTIVOS_REASIGNACION: Record<string, string> = {
+  GENERACION: 'Reparto del dia',
+  CONTADOR: 'El contador se lo quito al asesor anterior',
+  CESE: 'Su asesor ceso en Personal',
+  INGRESO: 'Entro un asesor nuevo',
+  RECALCULO: 'Recalculo del supervisor',
+  HUERFANO: 'Liberado por el piso automatico',
+  MANUAL: 'Movido a mano',
+  CASCADA: 'Cambio de sublista',
+  SIN_MOTIVO: 'Sin motivo registrado'
+};
 
 /** Valores de estado_cliente_calculado. Menor prioridad = mejor. */
 export type EstadoSegmento = 'CD' | 'CI' | 'PR' | 'NC';
@@ -46,6 +97,8 @@ export interface SeguimientoPeriodo {
   // Promesas: que entra a la lista de cada dia
   incluyeVencidas?: boolean;
   incluyeVigentes?: boolean;
+  /** Tercera sublista: clientes del segmento que no tienen ninguna promesa. */
+  incluyeContactoDirecto?: boolean;
   /**
    * SIN USO. Las vencidas entran por mes: las que cayeron dentro del mes en
    * curso hasta T-2 (ayer es periodo de gracia). Se deja porque el backend
@@ -57,6 +110,20 @@ export interface SeguimientoPeriodo {
 
   /** null = grupo por defecto de la subcartera (todos sus asesores) */
   idGrupoAsesores?: number | null;
+
+  // ===== Marcacion automatica (REQ-023) =====
+  /** Llamadas a la vez por asesor en cada sublista. */
+  intensidadVigentes?: number;
+  intensidadRotas?: number;
+  intensidadContactoDirecto?: number;
+  /** Veces que se puede intentar el mismo cliente dentro de un corte horario. */
+  vueltasPorCorte?: number;
+  /** Minimo de minutos entre dos intentos al mismo cliente. Manda sobre las vueltas. */
+  minutosEntreIntentos?: number;
+  /** Dias con contacto y sin promesa antes de que una ROTA cambie de asesor. */
+  diasContactoSinPromesa?: number;
+  /** Dias que un cliente puede quedar huerfano antes de que el sistema lo libere solo. */
+  diasLiberarHuerfanos?: number;
 
   // Bajas
   bajaPorPagoCumplido?: boolean;
@@ -81,7 +148,7 @@ export interface SeguimientoListaItem {
 
   idGestion?: number | null;
   idCuota?: number | null;
-  tipo: TipoItem;
+  sublista: SublistaSeguimiento;
   fechaPromesa?: string | null;
   montoPromesa?: number | null;
   diasVencida?: number | null;
@@ -91,6 +158,10 @@ export interface SeguimientoListaItem {
   estado: EstadoItem;
   motivoDescarte?: string | null;
   intentos: number;
+  /** Vuelta consumida dentro del corte horario de `idCorteHorario`. */
+  vuelta?: number;
+  ultimoIntentoEn?: string | null;
+  idCorteHorario?: number | null;
   claimedBy?: string | null;
   claimedAt?: string | null;
 
@@ -136,9 +207,32 @@ export interface CoberturaAsesor {
   asesor: string;
   asignados: number;
   pendientes: number;
+  enEspera: number;
   enLlamada: number;
   completadas: number;
+  sinTrabajar: number;
   descartadas: number;
+  /** Clientes que le llegaron hoy por una reasignacion. */
+  recibidosHoy: number;
+}
+
+/** Una fila del desglose por sublista del dia. */
+export interface DesgloseSublista {
+  sublista: string;
+  /** Llamadas a la vez que permite esa sublista. Explica por que una avanza mas rapido. */
+  intensidad: number | null;
+  total: number;
+  pendientes: number;
+  enEspera: number;
+  enLlamada: number;
+  completadas: number;
+  sinTrabajar: number;
+  descartadas: number;
+}
+
+export interface ReasignacionResumen {
+  motivo: string;
+  total: number;
 }
 
 export interface ExclusionPadron {
@@ -152,6 +246,8 @@ export interface CoberturaSeguimiento {
   padronActivo: number;
   padronExcluido: number;
   exclusiones: ExclusionPadron[];
+  /** Clientes que cambiaron de dueno ese dia, agrupados por motivo. */
+  reasignaciones: ReasignacionResumen[];
   lista: {
     idLista: number;
     estado: EstadoListaDia;
@@ -159,7 +255,73 @@ export interface CoberturaSeguimiento {
     totalAsesores: number;
     generadaEn: string | null;
   } | null;
+  /** Vacio mientras no haya lista del dia. */
+  desglose?: DesgloseSublista[];
   asesores: CoberturaAsesor[];
+}
+
+// ==================== CESE E INGRESO (REQ-023) ====================
+
+/** Un asesor y su carga frente a lo que le tocaria. */
+export interface CargaAsesor {
+  idAsesor: number;
+  nombre: string;
+  clientes: number;
+  justo: number;
+  /** Cuantos de sus clientes se pueden mover sin romper nada. */
+  movibles: number;
+}
+
+/**
+ * Lo que el sistema SENALA a las 08:00. No mueve nada: mover es el boton del
+ * supervisor, y esa fue decision suya.
+ */
+export interface DiagnosticoReparto {
+  idPeriodo: number;
+  clientesConDueno: number;
+  asesoresVigentes: number;
+  justoPorAsesor: number;
+  /** Duenos que ya no estan vigentes en Personal: sus clientes no se llaman. */
+  cesados: CargaAsesor[];
+  porDebajo: CargaAsesor[];
+  porEncima: CargaAsesor[];
+  /** Con rol de asesor en la subcartera pero sin ficha vigente en Personal. */
+  sinFichaEnPersonal: number[];
+  requiereRecalculo: boolean;
+}
+
+export interface MovimientoReparto {
+  idPadron: number;
+  documento: string;
+  sublista: SublistaSeguimiento;
+  de: number | null;
+  a: number;
+}
+
+export interface RecalculoReparto {
+  idPeriodo: number;
+  /** false = vista previa: no se movio nada. */
+  aplicado: boolean;
+  movimientos: MovimientoReparto[];
+  antes: DiagnosticoReparto;
+}
+
+// ==================== MINIDISCADOR ====================
+
+export interface EstadoMotor {
+  /** Arranca APAGADO por configuracion: subir el jar no empieza a marcar. */
+  habilitado: boolean;
+  asesoresConSesion: number;
+  llamadasEnVuelo: number;
+  clientesEnCola: number;
+}
+
+/** Lo que el asesor todavia no vio en su tarjeta. */
+export interface AvisoReasignacion {
+  recibidos: number;
+  /** Cuantos de esos llegaron porque el contador se los quito a otro asesor. */
+  porContador: number;
+  ultimo: string | null;
 }
 
 /** Etiquetas de los motivos por los que un cliente sale del padron. */

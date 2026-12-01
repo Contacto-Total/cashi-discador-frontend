@@ -4,9 +4,13 @@ import { Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
+  AvisoReasignacion,
   CoberturaSeguimiento,
+  DiagnosticoReparto,
+  EstadoMotor,
   MiListaSeguimiento,
   PadronCliente,
+  RecalculoReparto,
   SeguimientoPeriodo
 } from '../models/seguimiento.model';
 
@@ -99,6 +103,50 @@ export class SeguimientoService {
     return this.http.post(`${this.baseUrl}/periodos/${id}/baja-manual`, { documentos });
   }
 
+  // ==================== REPARTO: CESE E INGRESO ====================
+
+  /**
+   * Quien ceso, quien entro y quien esta fuera de la tolerancia. SOLO SENALA:
+   * este endpoint no mueve ni un cliente.
+   */
+  diagnosticoReparto(idPeriodo: number): Observable<DiagnosticoReparto> {
+    return this.http.get<DiagnosticoReparto>(
+      `${this.baseUrl}/periodos/${idPeriodo}/reparto/diagnostico`
+    );
+  }
+
+  /** Quien entrega y quien recibe, sin aplicar nada. */
+  vistaPreviaRecalculo(idPeriodo: number): Observable<RecalculoReparto> {
+    return this.http.get<RecalculoReparto>(
+      `${this.baseUrl}/periodos/${idPeriodo}/reparto/vista-previa`
+    );
+  }
+
+  /** El boton. Mueve de verdad. */
+  recalcularReparto(idPeriodo: number): Observable<RecalculoReparto> {
+    return this.http.post<RecalculoReparto>(
+      `${this.baseUrl}/periodos/${idPeriodo}/reparto/recalcular`, {}
+    );
+  }
+
+  // ==================== MINIDISCADOR ====================
+
+  estadoMotor(): Observable<EstadoMotor | null> {
+    // Un asesor no tiene permiso para verlo: la tarjeta no debe reventar por eso.
+    return this.http.get<EstadoMotor>(`${this.baseUrl}/motor`).pipe(
+      catchError(() => of(null))
+    );
+  }
+
+  /**
+   * Prende o apaga el minidiscador en caliente. Solo ADMIN.
+   *
+   * Apagarlo no cuelga lo que ya esta en vuelo: deja de marcar mas.
+   */
+  habilitarMotor(habilitado: boolean): Observable<EstadoMotor> {
+    return this.http.post<EstadoMotor>(`${this.baseUrl}/motor/habilitar`, { habilitado });
+  }
+
   // ==================== LISTA DEL ASESOR ====================
 
   /**
@@ -124,5 +172,24 @@ export class SeguimientoService {
    */
   soltarItem(idItem: number): Observable<any> {
     return this.http.post(`${this.baseUrl}/items/${idItem}/soltar`, {});
+  }
+
+  /**
+   * Clientes que le cambiaron de manos al asesor y todavia no vio.
+   *
+   * Devuelve null si falla: el aviso es informativo y no puede tumbar la
+   * tarjeta del dashboard, que es la que le deja entrar a trabajar.
+   */
+  miAviso(idAsesor: number): Observable<AvisoReasignacion | null> {
+    return this.http.get<AvisoReasignacion>(`${this.baseUrl}/mi-aviso/${idAsesor}`).pipe(
+      catchError(() => of(null))
+    );
+  }
+
+  /** El asesor ya lo leyo: deja de salir. */
+  marcarAvisoVisto(idAsesor: number): Observable<any> {
+    return this.http.post(`${this.baseUrl}/mi-aviso/${idAsesor}/visto`, {}).pipe(
+      catchError(() => of(null))
+    );
   }
 }
