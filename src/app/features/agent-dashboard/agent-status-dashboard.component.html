@@ -86,6 +86,19 @@
                class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
               No tienes clientes asignados hoy
             </p>
+            <!-- HALLAZGO A8: entre dos cortes todos sus clientes quedan EN_ESPERA.
+                 Antes eso contaba como 0 pendientes, la tarjeta se apagaba y el
+                 asesor no sabía si había terminado el día o si faltaba. -->
+            <p *ngIf="seguimientoEnEspera > 0 && seguimientoEnEspera === recordatoriosPendientes"
+               class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
+              Terminaste esta vuelta.
+              <ng-container *ngIf="seguimientoProximoCorte">
+                Esperando el próximo corte {{ seguimientoProximoCorte }}.
+              </ng-container>
+              <ng-container *ngIf="!seguimientoProximoCorte">
+                No queda otro corte hoy.
+              </ng-container>
+            </p>
 
             <!-- Aviso de reasignación (REQ-023). La lista de un asesor puede cambiar a
                  mitad de mes sin que él haya hecho nada, y sin este aviso los clientes

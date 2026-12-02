@@ -54,6 +54,10 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
   // Seguimiento/Recordatorios
   recordatoriosPendientes: number = 0;
   recordatoriosHabilitado: boolean = false;
+  /** De los pendientes, los que esperan el próximo corte (REQ-023, hallazgo A8). */
+  seguimientoEnEspera: number = 0;
+  /** "HH:MM" del próximo corte, para decirle al asesor cuándo vuelve a marcarse. */
+  seguimientoProximoCorte: string | null = null;
   /**
    * La subcartera tiene al menos un horario activo. Sin horarios la tarjeta de
    * seguimiento no se muestra: la ventana de atencion se abre poniendo horarios,
@@ -356,10 +360,17 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
         this.recordatoriosPendientes = 0;
         this.recordatoriosHabilitado = false;
         this.recordatoriosConHorario = false;
+        this.seguimientoEnEspera = 0;
+        this.seguimientoProximoCorte = null;
         return;
       }
 
       this.recordatoriosPendientes = lista.pendientes;
+      // Cuántos de esos están solo esperando el próximo corte, y a qué hora vuelve
+      // (hallazgo A8). Sin esto, entre dos cortes la tarjeta marcaba 0, se apagaba y
+      // el asesor no tenía forma de saber si había terminado o si faltaba.
+      this.seguimientoEnEspera = lista.enEspera ?? 0;
+      this.seguimientoProximoCorte = lista.proximoCorte ?? null;
 
       // El horario sigue mandando: la ventana la define la subcartera y el
       // período no la reemplaza. Dos cosas distintas, y la tarjeta las muestra

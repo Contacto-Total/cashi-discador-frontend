@@ -566,11 +566,15 @@
         <div class="sp-fila">
           <label>
             <span>Año</span>
-            <input type="number" [(ngModel)]="form.anio" min="2024" max="2100">
+            <!-- Con el período ACTIVO el back los ignora, así que la pantalla no
+                 puede ofrecerlos: decía "actualizado" y el mes seguía siendo el
+                 mismo (hallazgo A6). -->
+            <input type="number" [(ngModel)]="form.anio" min="2024" max="2100"
+                   [disabled]="soloMarcado">
           </label>
           <label>
             <span>Mes</span>
-            <select [(ngModel)]="form.mes">
+            <select [(ngModel)]="form.mes" [disabled]="soloMarcado">
               <option *ngFor="let m of [1,2,3,4,5,6,7,8,9,10,11,12]" [ngValue]="m">
                 {{ nombreMes(m) }}
               </option>
@@ -693,6 +697,11 @@
               <input type="number" [(ngModel)]="form.minutosEntreIntentos" min="0" max="120">
               <small class="sp-ayuda">0 a 120 · al mismo cliente</small>
             </label>
+            <label>
+              <span>Días de contacto sin promesa para reasignar</span>
+              <input type="number" [(ngModel)]="form.diasContactoSinPromesa" min="1" max="10">
+              <small class="sp-ayuda">1 a 10 · el cliente pasa a otro asesor</small>
+            </label>
           </div>
           <p class="sp-ayuda">
             Los minutos mandan sobre las vueltas: con 20 minutos, un cliente no recibe
@@ -722,14 +731,15 @@
             dueño de un cliente ya no cambia cada mañana: se queda con él.
           </p>
 
+          <!-- "Días con contacto y sin promesa" YA NO VIVE AQUÍ (hallazgo A6): en el
+               Word es parte del bloque MARCADO, va de 1 a 10 y se puede cambiar con
+               el período ACTIVO. Aquí quedaba bloqueado junto con el resto del
+               reparto, que es justo lo contrario. -->
           <div class="sp-fila">
             <label>
-              <span>Días con contacto y sin promesa</span>
-              <input type="number" [(ngModel)]="form.diasContactoSinPromesa" min="1" max="30">
-            </label>
-            <label>
               <span>Días para liberar huérfanos</span>
-              <input type="number" [(ngModel)]="form.diasLiberarHuerfanos" min="1" max="30">
+              <input type="number" [(ngModel)]="form.diasLiberarHuerfanos" min="1" max="10">
+              <small class="sp-ayuda">1 a 10</small>
             </label>
           </div>
           <p class="sp-ayuda">
@@ -773,8 +783,14 @@
       </div>
       <footer>
         <button type="button" class="sp-btn" (click)="cerrarModal()">Cancelar</button>
-        <button type="button" class="sp-btn sp-btn-primario" [disabled]="saving" (click)="guardar()">
+        <!-- "Crear en BORRADOR" se queda: deja preparar el período del mes que viene
+             sin encenderlo. El botón del Word es el de al lado (hallazgo A5). -->
+        <button type="button" class="sp-btn" [disabled]="saving" (click)="guardar()">
           {{ saving ? 'Guardando…' : (editMode ? 'Guardar' : 'Crear en BORRADOR') }}
+        </button>
+        <button type="button" class="sp-btn sp-btn-primario" *ngIf="!soloMarcado"
+                [disabled]="saving" (click)="guardarYActivar()">
+          {{ saving ? 'Guardando…' : 'Guardar y activar' }}
         </button>
       </footer>
     </div>
