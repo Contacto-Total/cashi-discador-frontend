@@ -872,7 +872,7 @@ export class ExcepcionesComponent implements OnInit {
 
   private importeCastigo(valor: string | number | null | undefined): string {
     const n = this.numeroCastigo(valor);
-    if (n === null) return '';
+    if (n === null) return '0,00';
     const [entero, decimales] = n.toFixed(2).split('.');
     return `${entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${decimales}`;
   }
@@ -913,10 +913,10 @@ export class ExcepcionesComponent implements OnInit {
       { etiqueta: 'LTD PLUS', valor: this.importeCastigo(d['ltd_plus']) },
       { etiqueta: 'NUEVO LTD', valor: this.importeCastigo(nuevoLtd) },
       { etiqueta: 'PROPUESTA', valor: this.importeCastigo(e.montoPromesa), resaltar: true },
-      { etiqueta: '% capital pagado', valor: capital ? `${Math.round(Number(e.montoPromesa || 0) / capital * 100)}%` : '' },
-      { etiqueta: 'Entidades reportantes', valor: this.enteroCastigo(d['n_entidades_sbs']) },
+      { etiqueta: '% capital pagado', valor: capital ? `${Math.round(Number(e.montoPromesa || 0) / capital * 100)}%` : '0%' },
+      { etiqueta: 'Entidades reportantes', valor: this.enteroCastigo(d['n_entidades_sbs']) || '0' },
       { etiqueta: 'Tipo de actividad', valor: this.textoCastigo(d['tipo_actividad']) },
-      { etiqueta: 'EDAD', valor: this.enteroCastigo(d['edad']) }
+      { etiqueta: 'EDAD', valor: this.enteroCastigo(d['edad']) || '0' }
     ];
     const contorno = 'border:1px solid #000000;border-style:solid;border-width:1px;border-color:#000000;';
     const etiquetaCelda = `background-color:#ff4b4b;color:#ffffff;font-size:11px;text-align:right;padding:3px 6px;width:130px;${contorno}`;
