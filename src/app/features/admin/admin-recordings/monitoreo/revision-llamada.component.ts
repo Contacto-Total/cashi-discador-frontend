@@ -267,8 +267,8 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
                 @for (g of hablan(); track g.lineas[0]) {
                   <div class="flex flex-col gap-1" [class]="g.quien === 'ASESOR' ? 'items-end' : 'items-start'">
                     <span class="px-[.375rem] text-[.75rem] font-semibold" [class]="g.quien === 'ASESOR' ? 'text-(--verde-txt)' : 'text-muted-foreground'">{{ g.quien === 'ASESOR' ? 'Asesor' : f.rubrica === 'TER' ? 'Tercero' : 'Cliente' }}</span>
-                    @for (i of g.lineas; track i) {
-                      <div [id]="'ln-' + i" [class]="burbuja(i)" [title]="'Escuchar desde ' + mmss(ini()[i] || 0)" (click)="oir(i)">
+                    @for (i of g.lineas; track i; let ultimaDelGrupo = $last) {
+                      <div [id]="'ln-' + i" [class]="burbuja(i, ultimaDelGrupo)" [title]="'Escuchar desde ' + mmss(ini()[i] || 0)" (click)="oir(i)">
                         <p class="m-0 text-[.8125rem] leading-[1.5] text-foreground"><span [class]="pintura(i)" [innerHTML]="resaltado(i)"></span></p>
                         @if (marcasDe()[i]; as ms) {
                           <span class="flex flex-wrap justify-end gap-1">
@@ -379,6 +379,8 @@ export class RevisionLlamadaComponent implements OnDestroy {
   readonly lineaSonando = signal(-1);
   /** Las líneas que suenan ahora, entre su inicio y su fin: dos si las voces se pisan. */
   readonly activas = signal<number[]>([]);
+  /** Las que ya se dijeron y siguen en el tramo: pintadas enteras, sin borde, hasta que empieza la siguiente burbuja. */
+  readonly dichas = signal<number[]>([]);
   private cuadro = 0;
 
   @ViewChild('zonaCriterios') private zonaCriterios?: ElementRef<HTMLElement>;
@@ -655,11 +657,15 @@ export class RevisionLlamadaComponent implements OnDestroy {
     }
     return null;
   }
-  /** La burbuja de una línea: al sonar marca su borde; la prueba de un criterio elegido, en ámbar. */
-  protected burbuja(i: number): string {
+  /**
+   * La burbuja de una línea: al sonar marca su borde; la prueba de un criterio elegido, en ámbar. La última de cada grupo
+   * lleva la esquina de abajo hacia su lado, como el chat de WhatsApp.
+   */
+  protected burbuja(i: number, ultima: boolean): string {
     const a = this.lineas()[i].quien === 'ASESOR';
     let c = 'flex max-w-[88%] cursor-pointer flex-col gap-1 rounded-[.875rem] border border-solid px-3 py-[.4375rem] transition-[background-color,border-color] duration-300 hover:border-(--campo-ln) ';
     c += a ? 'border-(--ok-ln) bg-(--ok-bg) ' : 'border-(--line2) bg-muted ';
+    if (ultima) c += a ? 'rounded-br-[.25rem] ' : 'rounded-bl-[.25rem] ';
     if (this.ver().includes(i)) c += 'border-(--am-pt)! bg-(--am-bg)! ';
     if (this.activas().includes(i)) {
       c += a ? 'border-(--verde-txt)! shadow-[0_0_0_1px_var(--verde-txt)] ' : 'border-muted-foreground! shadow-[0_0_0_1px_var(--muted-foreground)] ';
@@ -671,6 +677,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
    * línea, ver `pintar`); lo que falta queda en su color.
    */
   protected pintura(i: number): string {
+    if (this.dichas().includes(i)) return 'text-(--verde-txt)';
     if (!this.activas().includes(i)) return '';
     // Lo que falta va con su color fijo y no con currentColor: con text-transparent, currentColor ya es transparente y
     // la parte que no suena desaparecería.
@@ -798,6 +805,15 @@ export class RevisionLlamadaComponent implements OnDestroy {
     const vis = this.visibles(), sig = vis[vis.indexOf(i) + 1];
     return this.lineas()[i].fin ?? (sig != null ? this.ini()[sig] : this.duracion());
   }
+  /**
+   * Hasta cuándo queda pintada una línea que ya se dijo: hasta que empieza la siguiente burbuja, la primera que arranca
+   * después de su fin. Una interrupción corta queda pintada mientras sigue la frase del otro.
+   */
+  private hastaDe(i: number): number {
+    const fin = this.finDe(i), vis = this.visibles();
+    const sig = vis.slice(vis.indexOf(i) + 1).find(k => this.ini()[k] >= fin - 0.05);
+    return sig != null ? this.ini()[sig] : this.duracion();
+  }
   private pintar(t: number): void {
     for (const i of this.activas()) {
       const ini = this.ini()[i];
@@ -806,12 +822,14 @@ export class RevisionLlamadaComponent implements OnDestroy {
   }
   /**
    * Suenan las líneas entre su inicio y su fin: si el otro habla encima, las dos. La pantalla sigue la que empezó
-   * primero, para no saltar a una interjección corta y volver.
+   * primero, para no saltar a una interjección corta y volver. La que termina queda pintada hasta la siguiente burbuja.
    */
   private alAvanzar(t: number): void {
     this.posicion_.set(t);
     const ahora = this.visibles().filter(i => this.ini()[i] <= t + 0.05 && t < this.finDe(i));
     if (ahora.join() !== this.activas().join()) this.activas.set(ahora);
+    const dichas = this.visibles().filter(i => this.finDe(i) <= t && t < this.hastaDe(i));
+    if (dichas.join() !== this.dichas().join()) this.dichas.set(dichas);
     const i = ahora[0] ?? -1;
     if (i !== this.lineaSonando()) {
       this.lineaSonando.set(i);
@@ -828,7 +846,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
       if (this.audio) { this.audio.removeAttribute('src'); this.audio.load(); }
       if (this.url) URL.revokeObjectURL(this.url);
       this.audio = undefined; this.url = undefined;
-      this.sonando.set(false); this.posicion_.set(0); this.lineaSonando.set(-1); this.activas.set([]); this.duracionAudio.set(0);
+      this.sonando.set(false); this.posicion_.set(0); this.lineaSonando.set(-1); this.activas.set([]); this.dichas.set([]); this.duracionAudio.set(0);
     }
   }
 }
