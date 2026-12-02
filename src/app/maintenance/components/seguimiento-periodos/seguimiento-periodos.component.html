@@ -284,7 +284,7 @@
       <li *ngIf="diagnostico.sinFichaEnPersonal.length > 0">
         <strong>{{ diagnostico.sinFichaEnPersonal.length }} usuario(s) con rol de asesor
         sin ficha vigente en Personal</strong>
-        <span class="sp-tenue">(id {{ diagnostico.sinFichaEnPersonal.join(', ') }})</span>
+        <span class="sp-tenue">({{ nombresDeAsesores(diagnostico.sinFichaEnPersonal) }})</span>
         <p class="sp-ayuda">
           No entran al reparto. Se arregla en Personal, no aquí.
         </p>
@@ -327,8 +327,8 @@
           <tr *ngFor="let m of vistaPrevia.movimientos">
             <td>{{ m.documento }}</td>
             <td class="sp-tenue">{{ etiquetaSublista(m.sublista) }}</td>
-            <td class="sp-tenue">{{ m.de ? ('id ' + m.de) : 'sin dueño' }}</td>
-            <td class="sp-tenue">id {{ m.a }}</td>
+            <td class="sp-tenue">{{ m.de ? nombreAsesor(m.de) : 'sin dueño' }}</td>
+            <td class="sp-tenue">{{ nombreAsesor(m.a) }}</td>
           </tr>
         </tbody>
       </table>
@@ -342,7 +342,7 @@
     <div class="sp-metricas">
       <div class="sp-metrica">
         <span class="sp-metrica-valor">{{ cobertura.padronActivo }}</span>
-        <span class="sp-metrica-label">En el padrón</span>
+        <span class="sp-metrica-label">En la lista</span>
       </div>
       <div class="sp-metrica">
         <span class="sp-metrica-valor">{{ cobertura.padronExcluido }}</span>
@@ -356,7 +356,10 @@
         <span class="sp-metrica-valor">{{ cobertura.lista.totalAsesores }}</span>
         <span class="sp-metrica-label">Asesores</span>
       </div>
-      <div class="sp-metrica" *ngIf="totalReasignados > 0">
+      <!-- Se muestra SIEMPRE, aunque esté en 0 (hallazgo 5.7): el prototipo la
+           tiene fija y un 0 también es información. Antes desaparecía y el
+           supervisor no sabía si no hubo reasignaciones o si la tarjeta no existía. -->
+      <div class="sp-metrica">
         <span class="sp-metrica-valor">{{ totalReasignados }}</span>
         <span class="sp-metrica-label">Cambiaron de dueño hoy</span>
       </div>
@@ -378,7 +381,7 @@
             <th title="Llamadas a la vez por asesor">Intens.</th>
             <th>En la lista</th>
             <th>Por llamar</th>
-            <th>En cola</th>
+            <th title="Se le acabaron las vueltas de este corte; vuelve en el siguiente">En espera</th>
             <th>En llamada</th>
             <th>Trabajados</th>
             <th>Sin trabajar</th>
@@ -426,14 +429,18 @@
 
     <table class="sp-tabla" *ngIf="cobertura.asesores.length > 0">
       <thead>
+        <!-- Las tres columnas por sublista son el "DETALLE POR ASESOR" del
+             prototipo (image3): cuántas vigentes, rotas y de contacto directo le
+             tocaron hoy a cada uno (hallazgo 5.7). -->
         <tr>
           <th>Asesor</th>
-          <th>Asignados</th>
-          <th>Por llamar</th>
-          <th title="Contestó y esperó a que se liberara un asesor">En cola</th>
-          <th>En llamada</th>
+          <th title="Promesas vigentes que le tocaron hoy">Vigentes</th>
+          <th title="Promesas rotas que le tocaron hoy">Rotas</th>
+          <th title="Clientes ya contactados este mes, sin promesa por trabajar">Contacto directo</th>
           <th>Trabajados</th>
-          <th title="Cerró el día sin que nadie los llamara">Sin trabajar</th>
+          <th title="Lo que todavía no se tocó hoy: por llamar, en espera y en llamada">Sin trabajar</th>
+          <th title="Se le acabaron las vueltas de este corte; vuelve en el siguiente">En espera</th>
+          <th title="Cerró el día sin que nadie los llamara">Quedó sin llamar</th>
           <th title="Salieron del padrón">Bajas</th>
           <th title="Clientes que le llegaron hoy por una reasignación">Recibidos hoy</th>
           <th>Avance</th>
@@ -442,11 +449,12 @@
       <tbody>
         <tr *ngFor="let a of cobertura.asesores">
           <td>{{ a.asesor }}</td>
-          <td>{{ a.asignados }}</td>
-          <td>{{ a.pendientes }}</td>
-          <td>{{ a.enEspera }}</td>
-          <td>{{ a.enLlamada }}</td>
+          <td>{{ a.vigentes ?? 0 }}</td>
+          <td>{{ a.rotas ?? 0 }}</td>
+          <td>{{ a.contactoDirecto ?? 0 }}</td>
           <td>{{ a.completadas }}</td>
+          <td class="sp-tenue">{{ a.porTrabajar ?? 0 }}</td>
+          <td>{{ a.enEspera }}</td>
           <td>{{ a.sinTrabajar }}</td>
           <td>{{ a.descartadas }}</td>
           <td>
@@ -462,6 +470,11 @@
         </tr>
       </tbody>
     </table>
+
+    <p class="sp-tenue" *ngIf="cobertura.asesores.length > 0" style="margin-top:.5rem">
+      Las listas quedan desparejas a propósito: el asesor que genera más promesas acumula
+      más vigentes y recibe menos contacto directo.
+    </p>
 
     <!-- Baja manual (Word 4.8). Vive aquí porque se decide mirando el avance del día. -->
     <div class="sp-padron">
@@ -565,7 +578,7 @@
           </label>
         </div>
 
-        <fieldset>
+        <fieldset [disabled]="soloMarcado">
           <legend>Segmento: qué clientes forman el padrón</legend>
           <p class="sp-ayuda">
             Sale de <code>estado_cliente_calculado</code>. Estos clientes se mantienen todo
@@ -586,7 +599,16 @@
           </div>
         </fieldset>
 
-        <fieldset>
+        <!-- CON EL PERÍODO ACTIVO SOLO SE EDITA EL MARCADO (REQ-023, hallazgo 4.1).
+             El padrón se armó con esta regla: cambiarla dejaría un padrón que no se
+             corresponde con su propia configuración y el histórico mentiría. -->
+        <p class="sp-aviso" *ngIf="soloMarcado">
+          El período está <strong>ACTIVO</strong>: solo se puede cambiar el bloque de
+          <strong>Marcación automática</strong>. El segmento, las sublistas, el grupo y el
+          mes quedan como están, porque el padrón ya se armó con ellos.
+        </p>
+
+        <fieldset [disabled]="soloMarcado">
           <legend>Sublistas: qué entra a la lista de cada día</legend>
           <p class="sp-ayuda">
             Un cliente cae en <strong>una sola</strong>. El minidiscador las recorre en
@@ -645,36 +667,45 @@
           <div class="sp-fila">
             <label>
               <span>Vigentes</span>
-              <input type="number" [(ngModel)]="form.intensidadVigentes" min="1" max="10">
+              <input type="number" [(ngModel)]="form.intensidadVigentes" min="1" max="5">
+              <small class="sp-ayuda">1 a 5</small>
             </label>
             <label>
               <span>Rotas</span>
-              <input type="number" [(ngModel)]="form.intensidadRotas" min="1" max="10">
+              <input type="number" [(ngModel)]="form.intensidadRotas" min="1" max="5">
+              <small class="sp-ayuda">1 a 5</small>
             </label>
             <label>
               <span>Contacto directo</span>
               <input type="number" [(ngModel)]="form.intensidadContactoDirecto" min="1" max="10">
+              <small class="sp-ayuda">1 a 10</small>
             </label>
           </div>
 
           <div class="sp-fila">
             <label>
               <span>Vueltas por corte horario</span>
-              <input type="number" [(ngModel)]="form.vueltasPorCorte" min="1" max="10">
+              <input type="number" [(ngModel)]="form.vueltasPorCorte" min="1" max="5">
+              <small class="sp-ayuda">1 a 5 · iguales para las tres sublistas</small>
             </label>
             <label>
-              <span>Minutos entre intentos</span>
-              <input type="number" [(ngModel)]="form.minutosEntreIntentos" min="1" max="480">
+              <span>Minutos mínimos entre dos intentos</span>
+              <input type="number" [(ngModel)]="form.minutosEntreIntentos" min="0" max="120">
+              <small class="sp-ayuda">0 a 120 · al mismo cliente</small>
             </label>
           </div>
           <p class="sp-ayuda">
-            Los minutos mandan sobre las vueltas: con 30 minutos, un cliente no recibe
-            dos llamadas seguidas aunque le queden vueltas. Las vueltas se reinician en
-            cada corte horario.
+            Los minutos mandan sobre las vueltas: con 20 minutos, un cliente no recibe
+            dos llamadas seguidas aunque le queden vueltas. Con 0 no hay espera. Las
+            vueltas se reinician en cada corte horario.
+          </p>
+          <p class="sp-ayuda" *ngIf="soloMarcado">
+            <strong>Esto sí se puede cambiar con el período activo.</strong> El motor usa
+            los valores nuevos en el siguiente tick, sin regenerar la lista ni el padrón.
           </p>
         </fieldset>
 
-        <fieldset>
+        <fieldset [disabled]="soloMarcado">
           <legend>Reparto y reasignación</legend>
           <label>
             <span>Grupo de asesores</span>
@@ -714,7 +745,7 @@
           </p>
         </fieldset>
 
-        <fieldset>
+        <fieldset [disabled]="soloMarcado">
           <legend>Bajas: cuándo sale un cliente del padrón</legend>
           <label class="sp-check">
             <input type="checkbox" [(ngModel)]="form.bajaPorCuotasMes"
