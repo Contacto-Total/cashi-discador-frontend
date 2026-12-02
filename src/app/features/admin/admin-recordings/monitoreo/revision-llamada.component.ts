@@ -18,7 +18,7 @@ import { MonitoreoService } from './monitoreo.service';
 import { Criterio, EstadoFalta, Ficha, Resultado } from './monitoreo.models';
 import { naSuma, notas, pct, pts } from './monitoreo.calculos';
 import { estadoLlamada, oracion } from './monitoreo-lista.component';
-import { Linea, agrupar, inicios, leerLineas, lineaEn, lineasDe, mmss } from './transcripcion';
+import { Linea, agrupar, inicios, leerLineas, lineasDe, mmss } from './transcripcion';
 
 const ORDEN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'T', 'PRESENTACION', 'NEGOCIACION', 'CIERRE'];
 const PAUTA: Record<string, string> = {
@@ -136,6 +136,9 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
                                 (click)="verLinea(c.codigo, lineasDeCriterio()[c.codigo] || [])">{{ c.frase }}</button>
                       }
                       @if (c.motivo) { <p class="m-0 mt-[.25rem] text-[.75rem] leading-[1.45] text-muted-foreground">{{ c.motivo }}</p> }
+                      @if (registrado(f, c.codigo); as r) {
+                        <p class="m-0 mt-[.25rem] text-[.75rem] leading-[1.45] text-muted-foreground"><span class="font-medium text-(--ink2)">{{ r[0] }}:</span> {{ r[1] }}</p>
+                      }
                     </div>
                     <div class="flex items-center gap-[.375rem]">
                       @if (cambio) {
@@ -175,18 +178,23 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
                       <!-- Todo el ancho, cuatro columnas iguales y cada dato centrado en la suya; con poco ancho el veredicto pasa a su propia línea. -->
                       <div class="col-[2/-1] min-w-0 @container">
                         <div class="grid grid-cols-[repeat(4,minmax(max-content,1fr))] gap-x-[1rem] rounded-[.625rem] border border-solid border-border bg-card px-[.75rem] @max-[32.5rem]:grid-cols-[repeat(3,minmax(max-content,1fr))]">
-                          <div class="col-[1/-1] grid grid-cols-subgrid items-baseline justify-items-center pt-[.5rem] text-[.6875rem] leading-[1.3] text-muted-foreground">
+                          <!-- Con un CJ el veredicto va en su columna, centrado en el alto del recuadro; con varios, en la fila de cada CJ. -->
+                          <div class="col-[1/4] grid grid-cols-subgrid items-baseline justify-items-center pt-[.5rem] text-[.6875rem] leading-[1.3] text-muted-foreground @max-[32.5rem]:col-[1/-1]">
                             <span>CJ</span><span>Óptimo</span><span>Acordado</span>
                           </div>
                           @for (k of f.cuentas; track k.cj; let primero = $first) {
-                            <div class="col-[1/-1] grid grid-cols-subgrid items-baseline justify-items-center pt-[.375rem] pb-[.5rem] text-[.8125rem] whitespace-nowrap" [class]="primero ? '' : 'border-0 border-t border-solid border-(--line2)'">
+                            <div class="grid grid-cols-subgrid items-baseline justify-items-center pt-[.375rem] pb-[.5rem] text-[.8125rem] whitespace-nowrap"
+                                 [class]="(f.cuentas.length === 1 ? 'col-[1/4] row-start-2 @max-[32.5rem]:col-[1/-1]' : 'col-[1/-1]') + (primero ? '' : ' border-0 border-t border-solid border-(--line2)')">
                               <span class="font-semibold tabular-nums">{{ k.cj }}</span>
                               <span class="font-semibold tabular-nums">{{ soles(k.optimo) }}</span>
                               <span><span class="font-semibold tabular-nums">{{ soles(k.acordado) }}</span>@if (k.acordado != null && k.pagos) {<span class="ml-[.375rem] text-[.75rem] text-muted-foreground">en {{ k.pagos }} {{ k.pagos === 1 ? 'pago' : 'pagos' }}</span>}</span>
-                              @if (k.llegaAlOptimo != null) {
-                                <span [class]="PILL[k.llegaAlOptimo ? 'ok' : 'ro'] + ' @max-[32.5rem]:col-[1/-1] @max-[32.5rem]:mt-[.375rem]'">{{ k.llegaAlOptimo ? 'Llega al óptimo' : 'Por debajo del óptimo' }}</span>
+                              @if (k.llegaAlOptimo != null && f.cuentas.length > 1) {
+                                <span [class]="PILL[k.llegaAlOptimo ? 'ok' : 'ro'] + ' self-center @max-[32.5rem]:col-[1/-1] @max-[32.5rem]:mt-[.375rem] @max-[32.5rem]:self-auto'">{{ k.llegaAlOptimo ? 'Llega al óptimo' : 'Por debajo del óptimo' }}</span>
                               }
                             </div>
+                            @if (k.llegaAlOptimo != null && f.cuentas.length === 1) {
+                              <span [class]="PILL[k.llegaAlOptimo ? 'ok' : 'ro'] + ' col-start-4 row-[1/3] self-center justify-self-center @max-[32.5rem]:col-[1/-1] @max-[32.5rem]:row-start-3 @max-[32.5rem]:mb-[.5rem]'">{{ k.llegaAlOptimo ? 'Llega al óptimo' : 'Por debajo del óptimo' }}</span>
+                            }
                           }
                         </div>
                       </div>
@@ -367,7 +375,10 @@ export class RevisionLlamadaComponent implements OnDestroy {
   readonly posicion_ = signal(0);
   readonly sigue = signal(true);
   readonly velocidad = signal(1);
+  /** La línea que sigue la pantalla: la que empezó primero entre las que suenan (ver `activas`). */
   readonly lineaSonando = signal(-1);
+  /** Las líneas que suenan ahora, entre su inicio y su fin: dos si las voces se pisan. */
+  readonly activas = signal<number[]>([]);
   private cuadro = 0;
 
   @ViewChild('zonaCriterios') private zonaCriterios?: ElementRef<HTMLElement>;
@@ -629,13 +640,28 @@ export class RevisionLlamadaComponent implements OnDestroy {
       setTimeout(() => this.brilla.set(null), 1600);
     }, { injector: this.injector });
   }
+  /**
+   * Lo registrado con lo que se califica el criterio (titular de Interbank): el motivo de no pago que ya estaba (2.3: si
+   * había, es NA), el que registró en esta llamada (7.2) y la gestión con su acuerdo (7.1). El 3.4 lleva su recuadro.
+   */
+  protected registrado(f: Ficha, codigo: string): [string, string] | null {
+    if (f.cliente !== 'IBK' || f.rubrica !== 'TIT') return null;
+    if (codigo === '2.3') return ['Motivo de no pago registrado antes', f.motivoAntes || 'ninguno'];
+    if (codigo === '7.2') return ['Motivo registrado en esta llamada', f.motivoEnLlamada || 'ninguno'];
+    if (codigo === '7.1') {
+      const acuerdos = f.cuentas.filter(k => k.acordado != null)
+        .map(k => this.soles(k.acordado) + (k.pagos ? ` en ${k.pagos} ${k.pagos === 1 ? 'pago' : 'pagos'}` : '') + (f.cuentas.length > 1 ? ` (CJ ${k.cj})` : ''));
+      return ['Registró', [this.oracion(f.nivel2), ...acuerdos].join(' · ')];
+    }
+    return null;
+  }
   /** La burbuja de una línea: al sonar marca su borde; la prueba de un criterio elegido, en ámbar. */
   protected burbuja(i: number): string {
     const a = this.lineas()[i].quien === 'ASESOR';
     let c = 'flex max-w-[88%] cursor-pointer flex-col gap-1 rounded-[.875rem] border border-solid px-3 py-[.4375rem] transition-[background-color,border-color] duration-300 hover:border-(--campo-ln) ';
     c += a ? 'border-(--ok-ln) bg-(--ok-bg) ' : 'border-(--line2) bg-muted ';
     if (this.ver().includes(i)) c += 'border-(--am-pt)! bg-(--am-bg)! ';
-    if (i === this.lineaSonando()) {
+    if (this.activas().includes(i)) {
       c += a ? 'border-(--verde-txt)! shadow-[0_0_0_1px_var(--verde-txt)] ' : 'border-muted-foreground! shadow-[0_0_0_1px_var(--muted-foreground)] ';
     }
     return c;
@@ -645,7 +671,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
    * línea, ver `pintar`); lo que falta queda en su color.
    */
   protected pintura(i: number): string {
-    if (i !== this.lineaSonando()) return '';
+    if (!this.activas().includes(i)) return '';
     // Lo que falta va con su color fijo y no con currentColor: con text-transparent, currentColor ya es transparente y
     // la parte que no suena desaparecería.
     return '[--pinta:var(--verde-txt)] [--falta:var(--foreground)] '
@@ -767,16 +793,26 @@ export class RevisionLlamadaComponent implements OnDestroy {
     };
     this.cuadro = requestAnimationFrame(paso);
   }
-  private pintar(t: number): void {
-    const i = this.lineaSonando();
-    if (i < 0) return;
-    const ini = this.ini()[i], vis = this.visibles(), sig = vis[vis.indexOf(i) + 1];
-    const fin = this.lineas()[i].fin ?? (sig != null ? this.ini()[sig] : this.duracion());
-    document.getElementById('ln-' + i)?.style.setProperty('--k', Math.max(0, Math.min(1, (t - ini) / ((fin - ini) || 1))) * 100 + '%');
+  /** Dónde termina una línea: su fin guardado o, en las transcripciones sin él, donde empieza la siguiente. */
+  private finDe(i: number): number {
+    const vis = this.visibles(), sig = vis[vis.indexOf(i) + 1];
+    return this.lineas()[i].fin ?? (sig != null ? this.ini()[sig] : this.duracion());
   }
+  private pintar(t: number): void {
+    for (const i of this.activas()) {
+      const ini = this.ini()[i];
+      document.getElementById('ln-' + i)?.style.setProperty('--k', Math.max(0, Math.min(1, (t - ini) / ((this.finDe(i) - ini) || 1))) * 100 + '%');
+    }
+  }
+  /**
+   * Suenan las líneas entre su inicio y su fin: si el otro habla encima, las dos. La pantalla sigue la que empezó
+   * primero, para no saltar a una interjección corta y volver.
+   */
   private alAvanzar(t: number): void {
     this.posicion_.set(t);
-    const k = lineaEn(this.iniVisibles(), t), i = k >= 0 ? this.visibles()[k] : -1;
+    const ahora = this.visibles().filter(i => this.ini()[i] <= t + 0.05 && t < this.finDe(i));
+    if (ahora.join() !== this.activas().join()) this.activas.set(ahora);
+    const i = ahora[0] ?? -1;
     if (i !== this.lineaSonando()) {
       this.lineaSonando.set(i);
       if (this.sigue() && i >= 0) this.centrar(document.getElementById('ln-' + i), this.zonaTr?.nativeElement);
@@ -792,7 +828,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
       if (this.audio) { this.audio.removeAttribute('src'); this.audio.load(); }
       if (this.url) URL.revokeObjectURL(this.url);
       this.audio = undefined; this.url = undefined;
-      this.sonando.set(false); this.posicion_.set(0); this.lineaSonando.set(-1); this.duracionAudio.set(0);
+      this.sonando.set(false); this.posicion_.set(0); this.lineaSonando.set(-1); this.activas.set([]); this.duracionAudio.set(0);
     }
   }
 }
