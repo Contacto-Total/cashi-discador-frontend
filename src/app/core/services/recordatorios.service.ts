@@ -151,15 +151,25 @@ export class RecordatoriosService {
   /**
    * Marca el recordatorio actual como completado
    */
+  /**
+   * @param idItem el cliente que se esta tipificando (REQ-023, hallazgo 1.5).
+   *
+   *        Con el minidiscador el asesor puede tener DOS clientes en llamada a la
+   *        vez, asi que "cierra el actual" no alcanza: el backend cerraba el
+   *        primero que encontrara EN_LLAMADA y la gestion podia quedar pegada al
+   *        cliente equivocado.
+   */
   completarActual(
     idAgente: number,
     resultado?: string,
     uuidLlamada?: string,
-    observaciones?: string
+    observaciones?: string,
+    idItem?: number | null
   ): Observable<CompletarRecordatorioResponse> {
     let params = '';
     const queryParams: string[] = [];
 
+    if (idItem != null) queryParams.push(`idItem=${idItem}`);
     // Encodeado porque ya no es un codigo fijo: es la etiqueta de la
     // tipificacion, con espacios y acentos.
     if (resultado) queryParams.push(`resultado=${encodeURIComponent(resultado)}`);

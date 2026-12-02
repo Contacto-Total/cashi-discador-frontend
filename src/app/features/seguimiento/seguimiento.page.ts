@@ -10,7 +10,7 @@ import { SipService, CallState } from '../../core/services/sip.service';
 import { Subscription, interval } from 'rxjs';
 import { AgentState } from '../../core/models/agent-status.model';
 import { RecordatorioPromesa } from '../../core/models/recordatorio.model';
-import { MiListaSeguimiento } from '../../core/models/seguimiento.model';
+import { MiEstadoSeguimiento, MiListaSeguimiento } from '../../core/models/seguimiento.model';
 import { trigger, style, animate, transition, keyframes, state } from '@angular/animations';
 import { AppDatePipe, AppNumberPipe, AppTimePipe } from '@/shared/pipes/format.pipes';
 import { ToastService } from '../../shared/services/toast.service';
@@ -20,7 +20,7 @@ import { ToastService } from '../../shared/services/toast.service';
  * El resto son los estados del flujo manual de uno en uno, que sigue vivo
  * mientras el motor este apagado.
  */
-type PageState = 'initial' | 'countdown' | 'finished' | 'motor';
+type PageState = 'initial' | 'countdown' | 'finished' | 'motor' | 'motor-error';
 
 /**
  * Por qué se dejó de pedir clientes. Sirve para no decirle "¡Terminaste!" a un
@@ -111,54 +111,232 @@ type MotivoDeParada = 'terminado' | 'fuera-de-horario' | 'error';
           </div>
         </ng-container>
 
-        <!-- ========== EL MINIDISCADOR MARCA POR EL (REQ-023) ==========
+        <!-- ========== EL MINIDISCADOR MARCA POR EL (REQ-023, pantalla 2) ==========
              Aqui el asesor no aprieta nada: queda en estado Seguimiento y el motor
              le abre las llamadas. Cuando alguien contesta, la llamada entra a su
-             anexo y la ficha le aparece como en una predictiva. -->
+             anexo y la ficha le aparece como en una predictiva.
+
+             El layout es el de la pantalla 2 del Word: encabezado con el corte y la
+             vuelta, tres tarjetas por sublista, EN CURSO, ULTIMO RESULTADO y la
+             tabla MI LISTA DE HOY. -->
         <ng-container *ngIf="pageState === 'motor'">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-14 h-14 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center shadow-lg">
-              <lucide-angular name="bell-ring" [size]="28" class="text-white"></lucide-angular>
+
+          <!-- ---------- ENCABEZADO ---------- -->
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-5">
+            <div class="flex items-baseline gap-2">
+              <h2 class="text-2xl font-bold text-slate-800 dark:text-white">Seguimiento de promesas</h2>
+              <span class="text-sm text-slate-500 dark:text-gray-400">
+                {{ nombreAsesor }}<span *ngIf="subPortfolioId"> · Subcartera {{ subPortfolioId }}</span>
+              </span>
             </div>
-            <div>
-              <h2 class="text-xl font-bold text-slate-800 dark:text-white">Seguimiento de Promesas</h2>
-              <p class="text-sm text-slate-500 dark:text-gray-400">El sistema marca por ti</p>
-            </div>
+            <span class="text-sm text-slate-500 dark:text-gray-400" *ngIf="miEstado">
+              <ng-container *ngIf="!miEstado.fueraDeHorario">
+                Corte horario {{ hora(miEstado.corteInicio) }} – {{ hora(miEstado.corteFin) }}
+                · vuelta {{ miEstado.vuelta }} de {{ miEstado.vueltasTotal }}
+              </ng-container>
+              <ng-container *ngIf="miEstado.fueraDeHorario">
+                <span class="text-amber-600 dark:text-amber-400 font-medium">Fuera del horario de seguimiento</span>
+              </ng-container>
+            </span>
           </div>
 
-          <div class="bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 rounded-xl p-5 mb-5">
-            <div class="grid grid-cols-3 gap-3 text-center">
-              <div>
-                <p class="text-3xl font-bold text-orange-600 dark:text-orange-400">{{ pendientesCount }}</p>
-                <p class="text-xs text-orange-700 dark:text-orange-300">Por llamar</p>
-              </div>
-              <div>
-                <p class="text-3xl font-bold text-slate-700 dark:text-gray-200">{{ miLista?.completadas || 0 }}</p>
-                <p class="text-xs text-slate-500 dark:text-gray-400">Trabajados</p>
-              </div>
-              <div>
-                <p class="text-3xl font-bold text-slate-700 dark:text-gray-200">{{ miLista?.total || 0 }}</p>
-                <p class="text-xs text-slate-500 dark:text-gray-400">Tu lista de hoy</p>
-              </div>
-            </div>
+          <!-- ---------- SIN LISTA ---------- -->
+          <div *ngIf="miEstado && !miEstado.tieneLista"
+               class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-6 text-center mb-5">
+            <lucide-angular name="inbox" [size]="40" class="mx-auto text-slate-300 dark:text-slate-600"></lucide-angular>
+            <p class="mt-3 text-sm font-semibold text-slate-700 dark:text-gray-200">
+              No tienes clientes asignados hoy
+            </p>
+            <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">
+              El reparto de hoy no te asignó ninguno. No es un error: puedes volver al tablero.
+            </p>
           </div>
 
-          <div class="flex items-start gap-3 mb-5 p-3 rounded-lg bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500">
-            <lucide-angular name="loader-2" [size]="18" class="mt-0.5 flex-none text-blue-600 dark:text-blue-400 animate-spin"></lucide-angular>
-            <div>
-              <p class="text-sm font-semibold text-blue-800 dark:text-blue-300">Estás en seguimiento</p>
-              <p class="text-xs text-blue-700 dark:text-blue-400 mt-0.5">
-                No cierres esta pestaña. Cuando un cliente contesta, la llamada entra a tu
-                anexo y se te abre su ficha. Mientras esperas no te entran predictivas.
+          <!-- ---------- LAS TRES TARJETAS ---------- -->
+          <div *ngIf="miEstado?.tieneLista" class="grid gap-3 mb-5 md:grid-cols-3">
+            <div *ngFor="let s of miEstado?.sublistas"
+                 class="rounded-xl border bg-white dark:bg-slate-800 p-4 transition-colors"
+                 [class.border-blue-500]="s.estado === 'MARCANDO'"
+                 [class.ring-1]="s.estado === 'MARCANDO'"
+                 [class.ring-blue-500]="s.estado === 'MARCANDO'"
+                 [class.border-slate-200]="s.estado !== 'MARCANDO'"
+                 [class.dark:border-slate-700]="s.estado !== 'MARCANDO'">
+              <div class="flex items-start justify-between gap-2">
+                <p class="text-sm font-semibold text-slate-800 dark:text-white">
+                  {{ etiquetaSublista(s.sublista) }}
+                </p>
+                <span class="text-[.625rem] font-bold uppercase tracking-wide px-2 py-1 rounded"
+                      [ngClass]="{
+                        'bg-blue-600 text-white': s.estado === 'MARCANDO',
+                        'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-gray-300': s.estado === 'EN_ESPERA',
+                        'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300': s.estado === 'TERMINADA'
+                      }">
+                  {{ s.estado === 'MARCANDO' ? 'Marcando' : s.estado === 'TERMINADA' ? 'Terminada' : 'En espera' }}
+                </span>
+              </div>
+              <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                {{ s.estado === 'MARCANDO' ? 'Marca' : 'Marcará' }} {{ s.intensidad }} a la vez
+              </p>
+              <div class="mt-3 h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500"
+                     [class.bg-blue-600]="s.estado === 'MARCANDO'"
+                     [class.bg-emerald-500]="s.estado === 'TERMINADA'"
+                     [class.bg-slate-300]="s.estado === 'EN_ESPERA'"
+                     [style.width.%]="porcentaje(s.trabajados, s.total)"></div>
+              </div>
+              <p class="mt-2 text-xs text-slate-600 dark:text-gray-300">
+                <span class="font-bold text-slate-800 dark:text-white">{{ s.trabajados }}</span>
+                de {{ s.total }} trabajados
               </p>
             </div>
           </div>
 
-          <p class="text-xs text-slate-500 dark:text-gray-400 mb-4">
-            Se llama primero a las promesas vigentes, después a las rotas y al final a los
-            contactos directos. El orden y cuántas llamadas se abren a la vez los pone el
-            supervisor en la configuración del período.
-          </p>
+          <!-- ---------- PANEL IZQUIERDO + EN CURSO ---------- -->
+          <div *ngIf="miEstado?.tieneLista"
+               class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 mb-5">
+            <div class="grid md:grid-cols-[minmax(0,18rem)_1fr] divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-700">
+
+              <!-- Izquierda: que esta pasando -->
+              <div class="p-6 text-center">
+                <lucide-angular name="phone-call" [size]="44"
+                                class="mx-auto text-blue-500"
+                                [class.animate-pulse]="!miEstado?.pausado && enCursoCount > 0"></lucide-angular>
+                <p class="mt-3 text-lg font-semibold text-slate-800 dark:text-white">
+                  <ng-container *ngIf="miEstado?.pausado">Seguimiento pausado</ng-container>
+                  <ng-container *ngIf="!miEstado?.pausado">
+                    {{ enCursoCount > 0 ? 'Marcando ' + enCursoCount + ' cliente' + (enCursoCount === 1 ? '' : 's')
+                                        : 'Buscando a quién marcar' }}
+                  </ng-container>
+                </p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                  <ng-container *ngIf="miEstado?.pausado">
+                    No se te está marcando a nadie. Sigues en seguimiento, así que tampoco te
+                    entran predictivas.
+                  </ng-container>
+                  <ng-container *ngIf="!miEstado?.pausado">
+                    Espera. Te paso solo las llamadas en las que contesta una persona.
+                  </ng-container>
+                </p>
+                <button
+                  (click)="alternarPausa()"
+                  [disabled]="pausando"
+                  class="mt-4 w-full px-4 py-2.5 text-sm font-semibold rounded-lg border transition-all duration-200 disabled:opacity-50"
+                  [ngClass]="miEstado?.pausado
+                    ? 'bg-blue-600 hover:bg-blue-500 text-white border-blue-600'
+                    : 'bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-gray-200 border-slate-300 dark:border-slate-600'">
+                  {{ miEstado?.pausado ? 'Reanudar' : 'Pausar seguimiento' }}
+                </button>
+              </div>
+
+              <!-- Derecha: en curso, siguiente y ultimo resultado -->
+              <div class="p-5">
+                <p class="text-[.6875rem] font-bold uppercase tracking-wider text-slate-400 mb-2">En curso</p>
+
+                <div *ngFor="let c of miEstado?.enCurso"
+                     class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 px-4 py-3 mb-2">
+                  <span class="text-sm font-medium text-slate-800 dark:text-white truncate">
+                    {{ c.nombreCliente || 'Cliente' }}
+                  </span>
+                  <span class="flex items-center gap-3 flex-none">
+                    <span class="text-xs text-slate-400 tabular-nums">{{ c.telefono }}</span>
+                    <span class="text-[.6875rem] font-semibold px-2 py-1 rounded"
+                          [ngClass]="{
+                            'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': c.estado === 'TIMBRANDO',
+                            'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': c.estado === 'REVISANDO_BUZON',
+                            'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300': c.estado === 'ESPERANDO_ASESOR',
+                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300': c.estado === 'CONECTADO'
+                          }">
+                      {{ etiquetaEnCurso(c.estado) }}
+                    </span>
+                  </span>
+                </div>
+
+                <!-- Siguiente de la vuelta -->
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-4 py-3">
+                  <span class="text-sm text-slate-400">Siguiente de la vuelta</span>
+                  <span class="text-xs text-slate-400">
+                    <ng-container *ngIf="(miEstado?.siguientesEnEspera || 0) > 0">
+                      {{ miEstado?.siguientesEnEspera }} entra{{ (miEstado?.siguientesEnEspera || 0) === 1 ? '' : 'n' }}
+                      al liberarse un cupo
+                    </ng-container>
+                    <ng-container *ngIf="(miEstado?.siguientesEnEspera || 0) === 0">
+                      no queda nadie por marcar en esta vuelta
+                    </ng-container>
+                  </span>
+                </div>
+
+                <!-- Ultimo resultado -->
+                <ng-container *ngIf="miEstado?.ultimoResultado as ur">
+                  <p class="text-[.6875rem] font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">
+                    Último resultado
+                  </p>
+                  <div class="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 px-4 py-3">
+                    <span class="text-sm font-medium text-slate-800 dark:text-white truncate">
+                      {{ ur.nombreCliente || 'Cliente' }}
+                    </span>
+                    <span class="flex items-center gap-3 flex-none">
+                      <span class="text-xs text-slate-500 dark:text-gray-400">
+                        {{ etiquetaSublista(ur.sublista) }}
+                        <ng-container *ngIf="ur.montoPromesa"> · S/ {{ ur.montoPromesa | number:'1.2-2' }}</ng-container>
+                      </span>
+                      <span class="text-[.6875rem] font-semibold px-2 py-1 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                        {{ ur.resultado || 'Tipificado' }}
+                      </span>
+                    </span>
+                  </div>
+                </ng-container>
+              </div>
+            </div>
+          </div>
+
+          <!-- ---------- MI LISTA DE HOY ---------- -->
+          <div *ngIf="miEstado?.tieneLista"
+               class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 mb-5">
+            <p class="text-[.6875rem] font-bold uppercase tracking-wider text-slate-400 mb-3">
+              Mi lista de hoy · {{ miEstado?.filas?.length || 0 }} clientes
+            </p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-slate-700 text-left">
+                    <th class="pb-2 font-medium text-slate-500 dark:text-gray-400">Cliente</th>
+                    <th class="pb-2 font-medium text-slate-500 dark:text-gray-400">Sublista</th>
+                    <th class="pb-2 font-medium text-slate-500 dark:text-gray-400">Promesa</th>
+                    <th class="pb-2 font-medium text-slate-500 dark:text-gray-400">Intentos</th>
+                    <th class="pb-2 font-medium text-slate-500 dark:text-gray-400">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let f of miEstado?.filas"
+                      class="border-b border-slate-100 dark:border-slate-700/50 last:border-0">
+                    <td class="py-2.5 text-slate-800 dark:text-white">{{ f.nombreCliente || '—' }}</td>
+                    <td class="py-2.5 text-slate-500 dark:text-gray-400">{{ etiquetaSublista(f.sublista) }}</td>
+                    <td class="py-2.5 text-slate-500 dark:text-gray-400">
+                      <ng-container *ngIf="f.montoPromesa">
+                        {{ f.fechaPromesa | date:'dd/MM' }} · S/ {{ f.montoPromesa | number:'1.2-2' }}
+                      </ng-container>
+                      <ng-container *ngIf="!f.montoPromesa">—</ng-container>
+                    </td>
+                    <td class="py-2.5 tabular-nums"
+                        [class.text-blue-600]="f.intentos > 0"
+                        [class.text-slate-400]="f.intentos === 0">{{ f.intentos }}</td>
+                    <td class="py-2.5">
+                      <span class="text-[.6875rem] font-semibold px-2 py-1 rounded"
+                            [ngClass]="{
+                              'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300': f.estado === 'COMPLETADA',
+                              'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': f.estado === 'EN_LLAMADA',
+                              'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': f.estado === 'EN_ESPERA',
+                              'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-gray-300': f.estado === 'PENDIENTE',
+                              'bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-gray-400': f.estado === 'SIN_TRABAJAR' || f.estado === 'DESCARTADA'
+                            }">
+                        {{ etiquetaEstadoItem(f.estado) }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
 
           <button
             (click)="salirDelSeguimiento()"
@@ -167,7 +345,42 @@ type MotivoDeParada = 'terminado' | 'fuera-de-horario' | 'error';
           </button>
           <p class="text-[.6875rem] text-slate-400 mt-2 text-center">
             Al salir dejas de recibir llamadas de seguimiento y vuelves a estar disponible.
+            Si solo quieres una pausa, usa «Pausar seguimiento».
           </p>
+        </ng-container>
+
+        <!-- ========== NO SE PUDO SABER SI EL MOTOR ESTA PRENDIDO (hallazgo 6.1) ==========
+             Antes esto se tragaba el error y se asumia "apagado", asi que se abria el
+             flujo manual y los dos marcaban a la vez al mismo cliente. -->
+        <ng-container *ngIf="pageState === 'motor-error'">
+          <div class="py-6 text-center">
+            <div class="w-14 h-14 mx-auto bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center">
+              <lucide-angular name="triangle-alert" [size]="28" class="text-amber-600 dark:text-amber-400"></lucide-angular>
+            </div>
+            <h2 class="mt-4 text-lg font-bold text-slate-800 dark:text-white">
+              No se pudo abrir el seguimiento
+            </h2>
+            <p class="mt-2 text-sm text-slate-500 dark:text-gray-400">
+              {{ motivoError || 'No se pudo consultar el estado del seguimiento automático.' }}
+            </p>
+            <p class="mt-1 text-xs text-slate-400">
+              No se abre el modo manual a propósito: si el seguimiento automático está
+              encendido, los dos llamarían al mismo cliente.
+            </p>
+            <div class="mt-5 flex gap-3">
+              <button
+                (click)="volverAlDashboard()"
+                class="flex-1 px-4 py-3 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-sm font-semibold rounded-lg">
+                Volver al tablero
+              </button>
+              <button
+                (click)="reintentarMotor()"
+                class="flex-1 px-4 py-3 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg flex items-center justify-center gap-2">
+                <lucide-angular name="refresh-cw" [size]="16"></lucide-angular>
+                Reintentar
+              </button>
+            </div>
+          </div>
         </ng-container>
 
         <!-- ========== ESTADO COUNTDOWN CON INFO DEL CLIENTE ========== -->
@@ -393,6 +606,26 @@ export class SeguimientoPage implements OnInit, OnDestroy {
 
   /** Su lista de hoy, para los contadores del panel del motor. */
   miLista: MiListaSeguimiento | null = null;
+
+  /**
+   * TODO lo que pinta la pantalla del asesor en modo motor (REQ-023, fase 3).
+   *
+   * Llega de un solo endpoint y se refresca cada 3 segundos: el corte y la vuelta,
+   * las tres tarjetas, lo que esta en curso, el ultimo resultado y la lista de hoy.
+   */
+  miEstado: MiEstadoSeguimiento | null = null;
+  /** El boton de pausa esta esperando la respuesta del backend. */
+  pausando = false;
+  nombreAsesor = '';
+  /**
+   * ESTA pestana fue la que abrio la sesion del dialer manual (hallazgo #15).
+   *
+   * Sin esto, una segunda pestana de /seguimiento soltaba al cerrarse el cliente
+   * que el asesor estaba trabajando en la primera.
+   */
+  private sesionAbiertaPorEstaPestana = false;
+  /** La lista termino: al salir NO se pasa a DISPONIBLE (decision 4). */
+  private listaTerminada = false;
   /**
    * El minidiscador esta encendido: esta pantalla NO abre el dialer manual.
    *
@@ -411,7 +644,8 @@ export class SeguimientoPage implements OnInit, OnDestroy {
   /** Timbrado maximo antes de dar la llamada por perdida. */
   private readonly esperaMaxLlamadaMs = 60000;
   private userId: number | null = null;
-  private subPortfolioId: number | null = null;
+  /** Publico: el encabezado de la pantalla del asesor lo muestra (fase 3.2). */
+  subPortfolioId: number | null = null;
   private isDestroying = false;
 
   constructor(
@@ -436,27 +670,58 @@ export class SeguimientoPage implements OnInit, OnDestroy {
 
     this.escucharEstadoDeLaLlamada();
 
-    // Verificar si venimos de collection-management con recordatorio en curso
-    const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
-    if (recordatorioEnCurso) {
-      // Venimos de tipificación - dialer ya activo, cargar siguiente
-      console.log('[Seguimiento] Recordatorio en curso detectado, cargando siguiente...');
-      this.cargarSiguienteDesdeRecordatorio(JSON.parse(recordatorioEnCurso));
-      return;
-    }
+    this.nombreAsesor = [user.firstName, user.lastName].filter(Boolean).join(' ')
+      || user.username || '';
 
-    // Con el motor encendido no se abre el dialer manual: marcarían los dos al
-    // mismo cliente. El motor solo necesita que el asesor quede en estado
-    // Seguimiento, y eso lo hace esta pantalla sin pasar por el dialer viejo.
-    this.seguimientoService.estadoMotor().subscribe(motor => {
-      if (motor?.habilitado) {
-        this.entrarEnModoMotor();
-        return;
+    // EL MOTOR SE CONSULTA SIEMPRE, incluso volviendo de tipificar (hallazgo 6.1).
+    //
+    // Antes, con recordatorioEnCurso en sessionStorage se entraba directo al flujo
+    // manual sin preguntar: si el supervisor prendia el motor mientras el asesor
+    // tipificaba, al volver seguia pidiendo clientes de uno en uno y los dos
+    // marcaban a la vez.
+    this.resolverModo();
+  }
+
+  /**
+   * Decide si esta pantalla trabaja en modo MOTOR o en el manual de uno en uno.
+   *
+   * Si la consulta FALLA no se asume "apagado" (hallazgo 6.1): se muestra el error
+   * y un boton de Reintentar. Asumirlo abria el flujo manual con el motor
+   * encendido, y los dos llamaban al mismo cliente.
+   */
+  private resolverModo(): void {
+    this.isLoading = true;
+    this.seguimientoService.estadoMotorEstricto().subscribe({
+      next: motor => {
+        this.isLoading = false;
+        if (motor?.habilitado) {
+          this.entrarEnModoMotor();
+          return;
+        }
+
+        // Modo manual. Si venimos de tipificar, el dialer ya esta vivo.
+        const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
+        if (recordatorioEnCurso) {
+          this.cargarSiguienteDesdeRecordatorio(JSON.parse(recordatorioEnCurso));
+          return;
+        }
+        // Siempre limpiar dialer stale y crear uno nuevo.
+        // iniciarDialer es el UNICO endpoint que cambia el estado a SEGUIMIENTO.
+        this.iniciarDialerLimpio();
+      },
+      error: err => {
+        this.isLoading = false;
+        this.motivoError = err?.error?.message || err?.error?.mensaje
+          || 'No se pudo consultar el estado del seguimiento automático.';
+        this.pageState = 'motor-error';
       }
-      // Siempre limpiar dialer stale y crear uno nuevo.
-      // iniciarDialer es el ÚNICO endpoint que cambia el estado a SEGUIMIENTO.
-      this.iniciarDialerLimpio();
     });
+  }
+
+  /** El boton Reintentar de la pantalla de error. */
+  reintentarMotor(): void {
+    this.motivoError = null;
+    this.resolverModo();
   }
 
   ngOnDestroy(): void {
@@ -474,8 +739,17 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     // pantalla de gestión, esto se destruye, y ponerlo DISPONIBLE ahí dejaría
     // entrar una predictiva encima de la llamada que está atendiendo. Para
     // soltarse está el botón «Salir del seguimiento».
+    //
+    // TAMPOCO si esta pantalla no llego a abrir la sesion (hallazgo #15, DOS
+    // PESTANAS). El asesor abre /seguimiento en una segunda pestana, la cierra, y
+    // ese ngOnDestroy llamaba a detenerDialer: soltaba el cliente que estaba
+    // trabajando en la PRIMERA pestana y lo dejaba DISPONIBLE en plena llamada.
+    //
+    // Y tampoco cuando la lista ya termino: ahi el asesor se queda en SEGUIMIENTO
+    // a proposito (decision 4) y es el quien decide volver al predictivo.
     const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
-    if (!this.motorActivo && !recordatorioEnCurso
+    if (!this.motorActivo && !recordatorioEnCurso && this.sesionAbiertaPorEstaPestana
+        && !this.listaTerminada
         && this.userId && this.authService.isAuthenticated()) {
       this.recordatoriosService.detenerDialer(this.userId).subscribe({
         error: () => {}
@@ -512,16 +786,126 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       });
     }
 
-    this.cargarMiLista();
-    this.listaSub = interval(15000).subscribe(() => this.cargarMiLista());
+    // Cada 3 segundos, como pide la fase 3.2: la pantalla tiene que mostrar el
+    // timbrado en vivo, no una foto de hace medio minuto.
+    this.cargarMiEstado();
+    this.listaSub = interval(3000).subscribe(() => this.cargarMiEstado());
   }
 
-  private cargarMiLista(): void {
-    if (!this.userId || !this.subPortfolioId || !this.authService.isAuthenticated()) return;
-    this.seguimientoService.miLista(this.userId, this.subPortfolioId, false).subscribe(lista => {
-      this.miLista = lista;
-      this.pendientesCount = lista?.pendientes ?? 0;
+  /** La foto completa de su seguimiento. Un fallo suelto no tumba la pantalla. */
+  private cargarMiEstado(): void {
+    if (!this.userId || !this.authService.isAuthenticated()) return;
+    this.seguimientoService.miEstadoDelMotor(this.userId).subscribe({
+      next: estado => {
+        this.miEstado = estado;
+        this.pendientesCount = (estado?.filas || [])
+          .filter(f => f.estado === 'PENDIENTE' || f.estado === 'EN_ESPERA').length;
+
+        // FIN DE LA LISTA (decision 4 / hallazgo 2.2). El asesor se queda en
+        // SEGUIMIENTO y se le manda al tablero con el aviso; NO se llama a
+        // detenerDialer, que lo pasaria a DISPONIBLE.
+        //
+        // Los EN_ESPERA cuentan como pendientes: entre dos cortes la lista no esta
+        // terminada, esta esperando, y el motor le volvera a marcar.
+        const terminada = estado?.tieneLista
+          && this.pendientesCount === 0
+          && (estado?.enCurso?.length || 0) === 0
+          && (estado?.filas?.length || 0) > 0;
+        if (terminada) this.terminarListaYVolverAlTablero();
+      },
+      error: () => {
+        // Se deja la ultima foto buena en pantalla: parpadear un error por un
+        // timeout suelto, con el refresco cada 3 segundos, seria peor.
+      }
     });
+  }
+
+  /**
+   * Terminó su lista: al tablero con el aviso, SIN pasar a DISPONIBLE
+   * (REQ-023, decisión 4).
+   */
+  private terminarListaYVolverAlTablero(): void {
+    this.listaSub?.unsubscribe();
+    const hayEnEspera = (this.miEstado?.filas || []).some(f => f.estado === 'EN_ESPERA');
+    this.toast.success(hayEnEspera
+      ? 'Terminaste esta vuelta. Te avisamos en el próximo corte.'
+      : 'Terminaste tu lista de hoy.', 6000);
+    this.router.navigate(['/agent-dashboard']);
+  }
+
+  /** PAUSA / REANUDAR (decisión 2). El asesor sigue en SEGUIMIENTO. */
+  alternarPausa(): void {
+    if (!this.userId || this.pausando) return;
+    const pausar = !this.miEstado?.pausado;
+    this.pausando = true;
+    this.seguimientoService.pausarSeguimiento(this.userId, pausar).subscribe({
+      next: () => {
+        this.pausando = false;
+        if (this.miEstado) this.miEstado.pausado = pausar;
+        this.toast.success(pausar
+          ? 'Seguimiento pausado. Sigues en seguimiento: no te entran predictivas.'
+          : 'Seguimiento reanudado.', 4000);
+        this.cargarMiEstado();
+      },
+      error: err => {
+        this.pausando = false;
+        this.toast.error(err?.error?.message || 'No se pudo cambiar la pausa.', 5000);
+      }
+    });
+  }
+
+  // ==================== LO QUE PINTA LA PANTALLA ====================
+
+  get enCursoCount(): number {
+    return this.miEstado?.enCurso?.length || 0;
+  }
+
+  /** 09:00:00 -> 09:00. El backend manda la hora completa. */
+  hora(valor: string | null): string {
+    if (!valor) return '--:--';
+    return valor.length >= 5 ? valor.substring(0, 5) : valor;
+  }
+
+  porcentaje(parte: number, total: number): number {
+    if (!total) return 0;
+    return Math.min(100, Math.round((parte / total) * 100));
+  }
+
+  etiquetaSublista(sublista: string | null | undefined): string {
+    switch (sublista) {
+      case 'VIGENTE': return 'Promesas vigentes';
+      case 'ROTA': return 'Promesas rotas';
+      case 'CONTACTO_DIRECTO': return 'Contacto directo';
+      default: return '—';
+    }
+  }
+
+  etiquetaEnCurso(estado: string): string {
+    switch (estado) {
+      case 'TIMBRANDO': return 'Timbrando';
+      case 'REVISANDO_BUZON': return 'Revisando buzón';
+      case 'ESPERANDO_ASESOR': return 'Esperándote';
+      case 'CONECTADO': return 'Conectado';
+      default: return estado;
+    }
+  }
+
+  /**
+   * EN_ESPERA = se le acabaron las vueltas de este corte (hallazgo 3.3).
+   *
+   * El modelo decía "contestó y espera asesor", que es otra cosa y hacía que la
+   * pantalla y Cobertura contaran distinto con la misma palabra.
+   */
+  etiquetaEstadoItem(estado: string): string {
+    switch (estado) {
+      case 'COMPLETADA': return 'Completada';
+      case 'EN_LLAMADA': return 'En llamada';
+      case 'EN_ESPERA': return 'En espera';
+      case 'PENDIENTE': return 'Pendiente';
+      case 'SIN_TRABAJAR': return 'Sin trabajar';
+      case 'DESCARTADA': return 'Dada de baja';
+      default: return estado;
+    }
   }
 
   /** Suelta la sesión: deja de recibir llamadas de seguimiento. */
@@ -565,6 +949,7 @@ export class SeguimientoPage implements OnInit, OnDestroy {
    * Crea un nuevo dialer. El backend cambia estado a SEGUIMIENTO y carga la cola.
    */
   private crearNuevoDialer(): void {
+    this.sesionAbiertaPorEstaPestana = true;
     if (!this.userId || !this.authService.isAuthenticated()) {
       this.isLoading = false;
       return;
@@ -646,17 +1031,16 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     this.pageState = 'finished';
     this.motivoParada = motivo;
     this.motivoError = detalle || null;
+    // Marca para el ngOnDestroy: la lista ya termino, asi que al salir de esta
+    // pantalla NO se pasa al asesor a DISPONIBLE (decision 4 / hallazgo 2.2).
+    this.listaTerminada = motivo === 'terminado';
 
     if (this.userId && this.authService.isAuthenticated()) {
-      const idAgente = this.userId;
-      // En SERIE, no en paralelo. detenerDialer deja al asesor DISPONIBLE y el
-      // changeStatus lo devuelve a SEGUIMIENTO: lanzados a la vez se pisaban y,
-      // según cuál llegara último, el asesor quedaba DISPONIBLE mirando
-      // "¡Terminaste!" y el predictivo le mandaba una llamada.
-      this.recordatoriosService.detenerDialer(idAgente).subscribe({
-        next: () => this.volverASeguimiento(idAgente),
-        error: () => this.volverASeguimiento(idAgente)
-      });
+      // YA NO SE LLAMA A detenerDialer (hallazgo 2.2). Ese endpoint deja al asesor
+      // DISPONIBLE y suelta su item, y aqui no hay nada que soltar: la lista
+      // termino. El asesor se queda en SEGUIMIENTO y decide el cuando volver al
+      // predictivo desde el tablero.
+      this.volverASeguimiento(this.userId);
     }
   }
 
@@ -1058,6 +1442,10 @@ export class SeguimientoPage implements OnInit, OnDestroy {
    * Limpia datos de llamada cancelada (que no llegó a tipificación).
    */
   private limpiarLlamadaCancelada(): void {
+    // HALLAZGO #22: el numero saliente se pone al llamar y nadie lo limpiaba. El
+    // softphone se quedaba con el telefono del ultimo cliente del seguimiento, asi
+    // que la siguiente llamada manual del asesor salia mostrando ese numero.
+    this.sipService.clearCurrentOutgoingNumber();
     sessionStorage.removeItem('recordatorioEnCurso');
     this.llamadaIniciada = false;
   }

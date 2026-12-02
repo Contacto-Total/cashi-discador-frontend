@@ -3969,10 +3969,43 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
   }
 
   /**
-   * Recarga la ficha del cliente de seguimiento y vuelve a armar el bloqueo de
-   * salida. Es el mismo camino que autoLoadCustomerByPhone usa cuando la llamada
-   * conecta, pero disparado por la recarga y no por el evento SIP, que ya pasó.
+   * Cierra el ítem del seguimiento que el asesor acaba de tipificar
+   * (REQ-023, hallazgo 1.6).
+   *
+   * En modo MOTOR el asesor no pasa por /seguimiento al guardar —la llamada se la
+   * conectó el minidiscador y al terminar vuelve al tablero—, así que nadie
+   * llamaba a completar y el ítem se quedaba EN_LLAMADA hasta que lo soltara el
+   * reaper de los 30 minutos, con el cliente bloqueado y sin poder recibir otra
+   * llamada.
+   *
+   * Va CON el idItem: con intensidad 2 el asesor puede tener dos clientes en
+   * llamada a la vez y "cierra el actual" cerraría una lotería.
+   *
+   * Si falla no se bloquea al asesor: la gestión ya está guardada, que es lo que
+   * importa, y el reconciliador acabará soltando el ítem. Se avisa por el log.
    */
+  private cerrarItemDeSeguimiento(ctx: any, resultado: string): void {
+    const idAgente = this.authService.getCurrentUser()?.id;
+    if (!idAgente) return;
+
+    this.recordatoriosService.completarActual(
+      idAgente,
+      resultado || 'CONTESTADO',
+      ctx.callUuid,
+      undefined,
+      ctx.idItem
+    ).subscribe({
+      next: () => {
+        console.log('🔔 [SEGUIMIENTO] Ítem', ctx.idItem, 'cerrado como', resultado);
+        sessionStorage.removeItem('recordatorioEnCurso');
+        sessionStorage.removeItem('seguimientoResultado');
+      },
+      error: err => {
+        console.error('🔔 [SEGUIMIENTO] No se pudo cerrar el ítem', ctx.idItem, err);
+      }
+    });
+  }
+
   /**
    * Dos telefonos son el mismo numero.
    *
@@ -3987,6 +4020,14 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
     return x.slice(-corte) === y.slice(-corte);
   }
 
+  /**
+   * Recarga la ficha del cliente de seguimiento y vuelve a armar el bloqueo de
+   * salida. Es el mismo camino que autoLoadCustomerByPhone usa cuando la llamada
+   * conecta, pero disparado por la recarga y no por el evento SIP, que ya paso.
+   *
+   * (HALLAZGO 6.7: este comentario estaba pegado al metodo de al lado, asi que
+   * mismoTelefono aparecia documentado como si recargara fichas.)
+   */
   private recuperarFichaDeSeguimiento(): void {
     const ctx = this.recordatorioDeSeguimientoPendiente();
     if (!ctx) return;
@@ -5673,9 +5714,21 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
    * manda es de donde vino la ficha, y eso ya lo dice dialerContactId. El detalle de si
    * fue manual, rellamada manual o rellamada del discador vive en marcador_llamadas.origen.
    */
-  private metodoContactoDeLaGestion(hayLlamada: boolean): 'GESTION_MANUAL' | 'GESTION_PROGRESIVO' {
+  private metodoContactoDeLaGestion(
+    hayLlamada: boolean
+  ): 'GESTION_MANUAL' | 'GESTION_PROGRESIVO' | 'GESTION_SEGUIMIENTO' {
     if (!hayLlamada) {
       return 'GESTION_MANUAL';
+    }
+    // REQ-023 (hallazgo 1.7): la gestion de una llamada del SEGUIMIENTO se marca
+    // como tal. El Word lo pide con todas las letras: "las llamadas del seguimiento
+    // se registran aparte y no entran en las metricas del discador predictivo".
+    // Antes caian como GESTION_PROGRESIVO y le inflaban los numeros.
+    //
+    // El backend ademas lo decide por el ORIGEN real de la llamada, asi que esto es
+    // la primera de las dos puertas, no la unica.
+    if (this.recordatorioDeSeguimientoPendiente()) {
+      return 'GESTION_SEGUIMIENTO';
     }
     return this.fichaDelDiscador() ? 'GESTION_PROGRESIVO' : 'GESTION_MANUAL';
   }
@@ -7617,14 +7670,34 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
   }
 
   private onSaveSuccess(resultadoCodigo: string, gestionCodigo: string) {
-    // Si venimos del seguimiento, dejar el resultado REAL de la tipificación para
-    // que /seguimiento lo mande al cerrar el item. Antes se mandaba 'CONTESTADO'
-    // fijo y la tabla quedaba diciendo que todas las llamadas se contestaron.
-    if (sessionStorage.getItem('recordatorioEnCurso')) {
+    // EL CONTEXTO SE VALIDA, no se cree a ciegas (REQ-023, hallazgo 6.3).
+    //
+    // recordatorioDeSeguimientoPendiente() exige documento, subcartera y una marca
+    // de tiempo de menos de dos horas, y ademas se compara el documento con el de
+    // la ficha que se acaba de guardar: un recordatorioEnCurso viejo, de otro
+    // cliente, cerraba el item equivocado con esta gestion.
+    const ctxSeg = this.recordatorioDeSeguimientoPendiente();
+    const esDeEsteCliente = !!ctxSeg
+      && String(ctxSeg.documentoCliente || '') === String(this.customerData()?.numero_documento ?? '');
+
+    if (esDeEsteCliente) {
+      // El resultado REAL de la tipificacion. Antes se mandaba 'CONTESTADO' fijo y
+      // la tabla quedaba diciendo que todas las llamadas se contestaron.
       const real = (resultadoCodigo || '').trim() || (gestionCodigo || '').trim();
       if (real && real !== '-') {
         sessionStorage.setItem('seguimientoResultado', real);
       }
+      // EL CIERRE DEL ITEM VA DESDE AQUI cuando la llamada la abrio el MOTOR
+      // (hallazgo 1.6): en modo motor el asesor no pasa por /seguimiento al
+      // guardar, asi que nadie llamaba a completar y el item se quedaba EN_LLAMADA
+      // hasta que lo soltara el reaper.
+      if (ctxSeg.origenMotor) {
+        this.cerrarItemDeSeguimiento(ctxSeg, real);
+      }
+    } else if (ctxSeg) {
+      console.warn('[SEGUIMIENTO] El recordatorioEnCurso es de otro cliente: se descarta',
+        ctxSeg.documentoCliente, 'vs', this.customerData()?.numero_documento);
+      sessionStorage.removeItem('recordatorioEnCurso');
     }
 
     // Gestión guardada: habilitar la navegación de salida (dashboard/seguimiento).
@@ -7677,12 +7750,21 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
       console.log('✅ Desbloqueando llamadas entrantes - tipificación completada');
     }, 100);
 
-    // Verificar si estamos en modo recordatorio dialer
+    // Verificar si estamos en modo recordatorio dialer.
+    //
+    // EN MODO MOTOR NO se vuelve a /seguimiento a pedir el siguiente: el motor ya
+    // esta marcando por su cuenta y pedirle el siguiente seria el flujo manual, que
+    // responde 409 (hallazgo 1.9). El asesor vuelve al tablero y el motor le
+    // conectara la proxima llamada cuando contesten.
     const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
-    if (recordatorioEnCurso) {
+    if (recordatorioEnCurso && !esDeEsteCliente) {
+      sessionStorage.removeItem('recordatorioEnCurso');
+    } else if (recordatorioEnCurso && !ctxSeg?.origenMotor) {
       console.log('🔔 Modo recordatorio dialer activo, procesando siguiente...');
       this.procesarSiguienteRecordatorio(JSON.parse(recordatorioEnCurso));
       return;
+    } else if (recordatorioEnCurso) {
+      sessionStorage.removeItem('recordatorioEnCurso');
     }
 
     // Flujo normal: navegar PRIMERO, luego cambiar a DISPONIBLE

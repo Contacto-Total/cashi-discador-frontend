@@ -663,6 +663,48 @@ export class AppComponent implements OnInit, OnDestroy {
           }
         }
 
+        // SEGUIMIENTO (REQ-023, hallazgo 1.6): el minidiscador conectó una llamada.
+        //
+        // Es un evento PROPIO y no el PREDICTIVE_CALL_CONNECTED a propósito: la
+        // pantalla de gestión tiene que saber que viene del seguimiento para abrir
+        // la ficha por documento + subcartera y, sobre todo, para guardarse el
+        // idItem y cerrar DESPUÉS el ítem correcto al tipificar. Con intensidad 2 el
+        // asesor puede tener dos clientes en vuelo: sin el idItem, al tipificar se
+        // cerraba "el primero que estuviera en llamada", que es una lotería.
+        if (message.type === 'SEGUIMIENTO_CALL_CONNECTED' && message.payload) {
+          console.log('🔔 [App] SEGUIMIENTO_CALL_CONNECTED recibido:', message.payload);
+          const p = message.payload;
+
+          // El mismo contrato que usa la pantalla de gestión para recuperar la
+          // ficha del seguimiento tras un F5: documento, subcartera y la marca de
+          // tiempo que la hace caducar a las dos horas.
+          sessionStorage.setItem('recordatorioEnCurso', JSON.stringify({
+            idItem: p.idItem,
+            idCuota: p.idCuota,
+            documentoCliente: p.documento,
+            idSubcartera: p.idSubcartera,
+            nombreCliente: p.nombreCliente,
+            telefono: p.phoneNumber,
+            callUuid: p.callUuid,
+            sublista: p.sublista,
+            origenMotor: true,
+            tsLlamada: Date.now()
+          }));
+
+          const usuario = this.authService.getCurrentUser();
+          const esAsesorDeSeguimiento = !!usuario && ['AGENT', 'ASESOR'].includes(usuario.role);
+          if (esAsesorDeSeguimiento && !this.supervisionService.isSupervisionActive()
+              && !this.router.url.startsWith('/collection-management')) {
+            if (this.navigationTimeout) {
+              clearTimeout(this.navigationTimeout);
+              this.navigationTimeout = null;
+            }
+            this.hasNavigatedToTypification = true;
+            console.log('🔔 [App] Navegando a tipificación por el seguimiento');
+            this.router.navigate(['/collection-management']);
+          }
+        }
+
         // Agenda de rellamada del bot (F1f). El backend ya emitía estos eventos,
         // pero nadie los escuchaba: llegaban al navegador y se descartaban.
         if (message.type?.startsWith('BOT_AGENDA_') && message.payload) {

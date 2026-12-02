@@ -76,7 +76,16 @@
           <div>
             <app-titulo-tarjeta titulo="Seguimiento de promesas"></app-titulo-tarjeta>
             <p class="m-0 mt-[.75rem] text-[.875rem] text-muted-foreground">Clientes con promesas de pago pendientes de cobrar.</p>
-            <p *ngIf="!recordatoriosHabilitado" class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">Fuera del horario de seguimiento</p>
+            <!-- HALLAZGO 6.7: decía "Fuera del horario" incluso cuando el motivo real
+                 era que el asesor no tiene nada asignado hoy. Son dos cosas distintas y
+                 el asesor no sabía a quién preguntarle. -->
+            <p *ngIf="!recordatoriosHabilitado" class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
+              Fuera del horario de seguimiento
+            </p>
+            <p *ngIf="recordatoriosHabilitado && recordatoriosPendientes === 0"
+               class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
+              No tienes clientes asignados hoy
+            </p>
 
             <!-- Aviso de reasignación (REQ-023). La lista de un asesor puede cambiar a
                  mitad de mes sin que él haya hecho nada, y sin este aviso los clientes
@@ -94,7 +103,12 @@
                     sacarles promesa.
                   </ng-container>
                   <ng-container *ngIf="!avisoSeguimiento.porContador">
-                    Se reasignaron a tu nombre y se quedan contigo.
+                    <!-- HALLAZGO 5.7: "se quedan contigo" no aplica a las ROTAS. En esa
+                         sublista el cliente pasa a otro asesor si lo contactas los días
+                         configurados sin sacarle promesa, así que prometerle que se queda
+                         es decirle algo que el sistema no cumple. -->
+                    Se reasignaron a tu nombre. En promesas rotas, el cliente pasa a otro
+                    asesor si lo contactas varios días sin sacarle promesa.
                   </ng-container>
                 </p>
                 <button type="button" class="mt-[.375rem] bg-transparent p-0 text-[.75rem] font-medium text-[var(--primary)] underline"

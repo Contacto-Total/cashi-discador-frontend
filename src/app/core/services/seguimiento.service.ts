@@ -8,6 +8,7 @@ import {
   CoberturaSeguimiento,
   DiagnosticoReparto,
   EstadoMotor,
+  MiEstadoSeguimiento,
   MiListaSeguimiento,
   PadronCliente,
   RecalculoReparto,
@@ -131,11 +132,48 @@ export class SeguimientoService {
 
   // ==================== MINIDISCADOR ====================
 
+  /**
+   * El estado del motor, TOLERANTE: devuelve null si falla.
+   *
+   * Lo usa la tarjeta del tablero, donde un fallo no puede tumbar la pantalla.
+   * La pantalla de seguimiento NO lo usa: ahi un null se interpretaba como
+   * "motor apagado" y abria el flujo manual, con los dos marcando a la vez al
+   * mismo cliente (hallazgo 6.1). Para eso esta estadoMotorEstricto().
+   */
   estadoMotor(): Observable<EstadoMotor | null> {
-    // Un asesor no tiene permiso para verlo: la tarjeta no debe reventar por eso.
     return this.http.get<EstadoMotor>(`${this.baseUrl}/motor`).pipe(
       catchError(() => of(null))
     );
+  }
+
+  /**
+   * El estado del motor SIN tragarse el error (hallazgo 6.1).
+   *
+   * Si la consulta falla, falla: la pantalla del asesor tiene que mostrar el
+   * mensaje y un boton de Reintentar, y NO asumir que el motor esta apagado.
+   */
+  estadoMotorEstricto(): Observable<EstadoMotor> {
+    return this.http.get<EstadoMotor>(`${this.baseUrl}/motor`);
+  }
+
+  /**
+   * TODO lo que pinta la pantalla del asesor en modo motor: el corte y la
+   * vuelta, las tres tarjetas, lo que esta en curso, el ultimo resultado y su
+   * lista de hoy. Tampoco se traga el error.
+   */
+  miEstadoDelMotor(idAsesor: number): Observable<MiEstadoSeguimiento> {
+    return this.http.get<MiEstadoSeguimiento>(`${this.baseUrl}/motor/mi-estado/${idAsesor}`);
+  }
+
+  /**
+   * Pausa o reanuda el seguimiento del asesor (decision 2).
+   *
+   * El asesor SIGUE en SEGUIMIENTO -asi que el predictivo tampoco le entra- pero
+   * el motor deja de marcarle y cuelga lo que tenga timbrando. Para irse al
+   * predictivo se pasa a DISPONIBLE a mano desde el tablero.
+   */
+  pausarSeguimiento(idAsesor: number, pausado: boolean): Observable<any> {
+    return this.http.post(`${this.baseUrl}/motor/pausa/${idAsesor}`, { pausado });
   }
 
   /**

@@ -209,7 +209,14 @@ export interface CreateManagementRequest {
   // descarta el valueOf de ManagementRecordV2Service y la gestion queda con
   // metodo_contacto en NULL. Si la llamada fue rellamada o no se ve en
   // marcador_llamadas.origen, no aca.
-  metodoContacto?: 'GESTION_MANUAL' | 'GESTION_PROGRESIVO' | 'GESTION_PREDICTIVO' | 'GESTION_AUTOMATICA';
+  /**
+   * GESTION_SEGUIMIENTO es el del modulo de seguimiento de promesas (REQ-023).
+   *
+   * Va aparte porque el Word deja esas llamadas fuera de las metricas del discador
+   * predictivo; antes caian como GESTION_PROGRESIVO y se las inflaban.
+   */
+  metodoContacto?: 'GESTION_MANUAL' | 'GESTION_PROGRESIVO' | 'GESTION_PREDICTIVO'
+                 | 'GESTION_AUTOMATICA' | 'GESTION_SEGUIMIENTO';
   // canalContacto: POR QUÉ MEDIO se contactó
   canalContacto?: 'LLAMADA_SALIENTE' | 'LLAMADA_ENTRANTE' | 'SMS' | 'WHATSAPP' | 'EMAIL';
   /** Canal por el que paga el cliente (canales_pago.id, REQ-074): solo en promesas y cancelaciones */

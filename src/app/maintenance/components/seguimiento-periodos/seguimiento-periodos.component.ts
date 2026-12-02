@@ -245,20 +245,32 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.form.idSubcartera = this.selectedSubcartera;
     this.form.anio = hoy.getFullYear();
     this.form.mes = hoy.getMonth() + 1;
-    this.valoresSeleccionados = { PR: true };
+    this.valoresSeleccionados = { CD: true, PR: true };
     this.editMode = false;
+    this.soloMarcado = false;
+    // HALLAZGO 6.7: nuevo() y editar() no limpiaban el error, así que el modal
+    // abría con el mensaje rojo del intento anterior, de otro período.
+    this.error = null;
+    this.aviso = null;
     this.showModal = true;
   }
 
+  /**
+   * Edita el período.
+   *
+   * CON EL PERÍODO ACTIVO SE ABRE IGUAL, pero solo con el bloque de MARCADO
+   * habilitado (REQ-023, hallazgo 4.1). El Word lo pide con todas las letras:
+   * "configuración de marcado por período, que se puede cambiar sin regenerar
+   * nada". El resto del formulario —segmento, sublistas, grupo, mes— sigue siendo
+   * solo de BORRADOR: el padrón se armó con esa regla.
+   */
   editar(p: SeguimientoPeriodo): void {
-    if (p.estado !== 'BORRADOR') {
-      // "Crea uno nuevo" no servía: solo cabe un período por subcartera y mes,
-      // así que el mes ya está ocupado por este. Rehacerlo es por base de datos.
-      this.error = 'Solo se puede editar un período en BORRADOR. Un período ya activado o cerrado '
-                 + 'no se reconfigura, y no se puede crear otro para el mismo mes: para rehacerlo '
-                 + 'hay que eliminarlo por base de datos.';
+    if (p.estado === 'CERRADO') {
+      this.error = 'Un período CERRADO no se reconfigura, y no se puede crear otro para el '
+                 + 'mismo mes: para rehacerlo hay que eliminarlo por base de datos.';
       return;
     }
+    this.soloMarcado = p.estado === 'ACTIVO';
     this.form = { ...p };
     this.valoresSeleccionados = {};
     (p.segmentoValores || '').split(',')
@@ -297,22 +309,32 @@ export class SeguimientoPeriodosComponent implements OnInit {
       ['contacto directo', this.form.intensidadContactoDirecto]
     ];
     for (const [nombre, valor] of intensidades) {
-      if (!valor || valor < 1) {
-        this.error = `La intensidad de ${nombre} tiene que ser 1 o más: con 0 esa sublista no se llamaría nunca.`;
+      // Los rangos del Word: 1 a 5 en las dos de promesas, 1 a 10 en contacto
+      // directo. El backend los valida igual; esto es para avisar antes.
+      const tope = nombre === 'contacto directo' ? 10 : 5;
+      if (!valor || valor < 1 || valor > tope) {
+        this.error = `La intensidad de ${nombre} va de 1 a ${tope}.`;
         return;
       }
     }
-    if (!this.form.vueltasPorCorte || this.form.vueltasPorCorte < 1) {
-      this.error = 'Las vueltas por corte horario tienen que ser 1 o más.';
+    if (!this.form.vueltasPorCorte
+        || this.form.vueltasPorCorte < 1 || this.form.vueltasPorCorte > 5) {
+      this.error = 'Las vueltas por corte horario van de 1 a 5.';
       return;
     }
-    if (this.form.minutosEntreIntentos == null || this.form.minutosEntreIntentos < 1) {
-      this.error = 'Los minutos entre intentos tienen que ser 1 o más: con 0 el mismo cliente '
-                 + 'recibiría dos llamadas seguidas.';
+    // 0 MINUTOS ES UN VALOR VÁLIDO (REQ-023, hallazgo 4.2). El Word pone el rango
+    // en "0 a 120 · al mismo cliente": 0 significa "sin espera entre dos intentos",
+    // que es justo lo que se usa para probar las vueltas en poco tiempo. Antes la
+    // pantalla lo rechazaba y no había forma de configurarlo.
+    if (this.form.minutosEntreIntentos == null
+        || this.form.minutosEntreIntentos < 0 || this.form.minutosEntreIntentos > 120) {
+      this.error = 'Los minutos mínimos entre dos intentos van de 0 a 120. '
+                 + '0 significa que no hay espera.';
       return;
     }
-    if (!this.form.diasContactoSinPromesa || this.form.diasContactoSinPromesa < 1) {
-      this.error = 'Los días del contador tienen que ser 1 o más.';
+    if (!this.form.diasContactoSinPromesa
+        || this.form.diasContactoSinPromesa < 1 || this.form.diasContactoSinPromesa > 10) {
+      this.error = 'Los días de contacto sin promesa para reasignar van de 1 a 10.';
       return;
     }
 
@@ -403,8 +425,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.seguimientoService.regenerarListaDeHoy(p.id).subscribe({
       next: () => {
         this.saving = false;
-        this.aviso = 'Lista de hoy regenerada. Cargando la cobertura…';
-        this.verCobertura(p, true);
+        // HALLAZGO 4.9: antes el aviso final lo pisaba el de verCobertura, que dice
+        // "Período activado…". Regenerar NO activa nada: rehace la lista del día de
+        // un período que ya estaba activo, y decir "activado" hacía pensar al
+        // supervisor que había vuelto a arrancar el mes.
+        this.aviso = 'Lista de hoy regenerada.';
+        this.verCobertura(p, true, 'Lista de hoy regenerada.');
       },
       error: err => {
         this.saving = false;
@@ -415,7 +441,13 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   // ==================== COBERTURA ====================
 
-  verCobertura(p: SeguimientoPeriodo, avisarDelReparto = false): void {
+  /**
+   * @param encabezado lo que de verdad pasó, cuando no fue "activar". Regenerar la
+   *        lista de un período que YA estaba activo no lo activa otra vez, y decir
+   *        "Período activado" hacía pensar que el mes había vuelto a arrancar
+   *        (hallazgo 4.9).
+   */
+  verCobertura(p: SeguimientoPeriodo, avisarDelReparto = false, encabezado?: string): void {
     if (!p.id) return;
     if (this.periodoCobertura !== p.id) {
       // Otro período: el padrón que estaba a la vista es de otro mes.
@@ -426,7 +458,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.seguimientoService.cobertura(p.id).subscribe({
       next: c => {
         this.cobertura = c;
-        if (avisarDelReparto) this.aviso = this.resumenDelReparto(c);
+        if (avisarDelReparto) {
+          const resumen = this.resumenDelReparto(c);
+          this.aviso = encabezado
+            ? encabezado + ' ' + resumen.replace(/^Período activado[,:]?\s*/, '')
+            : resumen;
+        }
       },
       error: () => this.error = 'No se pudo cargar la cobertura'
     });
@@ -686,7 +723,11 @@ export class SeguimientoPeriodosComponent implements OnInit {
       },
       error: err => {
         this.saving = false;
-        this.error = err?.error?.mensaje || 'No se pudo guardar el horario';
+        // HALLAZGO 6.5: el back manda 'message' y aqui se leia 'mensaje', asi que el
+        // motivo real del rechazo -por ejemplo "el horario se pisa con otro"- se
+        // perdia y el supervisor veia siempre el texto generico.
+        this.error = err?.error?.message || err?.error?.mensaje
+          || 'No se pudo guardar el horario';
       }
     });
   }
@@ -785,8 +826,50 @@ export class SeguimientoPeriodosComponent implements OnInit {
   }
 
   /** Total de clientes que cambiaron de manos hoy. */
+  /**
+   * Con el período ACTIVO solo se puede tocar el bloque de MARCADO (hallazgo 4.1).
+   * La pantalla deshabilita todo lo demás y lo dice.
+   */
+  soloMarcado = false;
+
+  /**
+   * El nombre del asesor por su id, para no mostrar "id 41" en pantalla
+   * (hallazgo 6.7).
+   *
+   * Sale de la cobertura, que ya trae el nombre de cada asesor con items hoy. Si
+   * no está —un cesado sin items— se cae al id, que es mejor que nada.
+   */
+  nombreAsesor(idAsesor: number | null | undefined): string {
+    if (idAsesor == null) return 'sin dueño';
+    const enCobertura = (this.cobertura?.asesores || [])
+      .find(a => a.idAsesor === idAsesor);
+    if (enCobertura?.asesor) return enCobertura.asesor;
+    const enDiagnostico = [
+      ...(this.diagnostico?.cesados || []),
+      ...(this.diagnostico?.porEncima || []),
+      ...(this.diagnostico?.porDebajo || [])
+    ].find(c => c.idAsesor === idAsesor);
+    return enDiagnostico?.nombre || ('id ' + idAsesor);
+  }
+
+  /** Varios nombres separados por coma. */
+  nombresDeAsesores(ids: number[] | null | undefined): string {
+    if (!ids || ids.length === 0) return '';
+    return ids.map(id => this.nombreAsesor(id)).join(', ');
+  }
+
+  /**
+   * La tarjeta "Reasignados" del prototipo: cambios de dueño DE VERDAD
+   * (hallazgo 5.7).
+   *
+   * Lo calcula el backend, que es el que distingue los motivos. Sumar todos los
+   * motivos contaba también GENERACION -la primera asignación del mes- y CASCADA
+   * -el cliente que pasó de una sublista a otra-, así que el día 1 la tarjeta
+   * decía "742 reasignados" cuando en realidad no se le había quitado un cliente
+   * a nadie.
+   */
   get totalReasignados(): number {
-    return (this.cobertura?.reasignaciones || []).reduce((a, r) => a + r.total, 0);
+    return this.cobertura?.reasignados ?? 0;
   }
 
   /**
@@ -869,7 +952,9 @@ export class SeguimientoPeriodosComponent implements OnInit {
       intensidadRotas: 3,
       intensidadContactoDirecto: 5,
       vueltasPorCorte: 2,
-      minutosEntreIntentos: 30,
+      // Los valores del Word (pantalla 1): 20 minutos, 2 días hacia adelante y el
+      // segmento por el mejor estado DEL MES con CD y PR.
+      minutosEntreIntentos: 20,
       diasContactoSinPromesa: 3,
       diasLiberarHuerfanos: 3,
       bajaPorPagoCumplido: true,

@@ -12,7 +12,14 @@ export type EstadoPeriodo = 'BORRADOR' | 'ACTIVO' | 'CERRADO';
 export type EstadoListaDia = 'GENERANDO' | 'ABIERTA' | 'CERRADA';
 
 /**
- * EN_ESPERA = contesto y no habia asesor libre: esta en la cola del minidiscador.
+ * EN_ESPERA = SE LE ACABARON LAS VUELTAS DE ESTE CORTE y vuelve en el siguiente.
+ *
+ * Es el significado del backend y el unico que vale (REQ-023, hallazgo 3.3).
+ * Aqui decia "contesto y no habia asesor libre", que es otra cosa: esa llamada
+ * esta en la cola del minidiscador y su item sigue EN_LLAMADA. Con dos
+ * significados, la pantalla del asesor y Cobertura contaban cosas distintas con
+ * la misma palabra.
+ *
  * SIN_TRABAJAR = cerro el dia sin que nadie lo llamara (antes era DESCARTADA con
  * motivo, y por eso no se podia distinguir de una baja del padron).
  */
@@ -51,13 +58,14 @@ export const ETIQUETAS_SUBLISTA: Record<string, string> = {
 };
 
 /** Por que un cliente cambio de dueno. Es lo que explica el movimiento. */
+/** Con tildes: son textos de pantalla, no claves (hallazgo 6.7). */
 export const MOTIVOS_REASIGNACION: Record<string, string> = {
-  GENERACION: 'Reparto del dia',
-  CONTADOR: 'El contador se lo quito al asesor anterior',
-  CESE: 'Su asesor ceso en Personal',
-  INGRESO: 'Entro un asesor nuevo',
-  RECALCULO: 'Recalculo del supervisor',
-  HUERFANO: 'Liberado por el piso automatico',
+  GENERACION: 'Reparto del día',
+  CONTADOR: 'El contador se lo quitó al asesor anterior',
+  CESE: 'Su asesor cesó en Personal',
+  INGRESO: 'Entró un asesor nuevo',
+  RECALCULO: 'Recálculo del supervisor',
+  HUERFANO: 'Liberado por el piso automático',
   MANUAL: 'Movido a mano',
   CASCADA: 'Cambio de sublista',
   SIN_MOTIVO: 'Sin motivo registrado'
@@ -214,6 +222,12 @@ export interface CoberturaAsesor {
   descartadas: number;
   /** Clientes que le llegaron hoy por una reasignacion. */
   recibidosHoy: number;
+  /** Las tres columnas del prototipo (image3), por sublista. */
+  vigentes?: number;
+  rotas?: number;
+  contactoDirecto?: number;
+  /** Lo que todavia no se toco hoy: por llamar + en espera + en llamada. */
+  porTrabajar?: number;
 }
 
 /** Una fila del desglose por sublista del dia. */
@@ -258,6 +272,15 @@ export interface CoberturaSeguimiento {
   /** Vacio mientras no haya lista del dia. */
   desglose?: DesgloseSublista[];
   asesores: CoberturaAsesor[];
+  /**
+   * Cambios de dueño de VERDAD de hoy (REQ-023, hallazgo 5.7).
+   *
+   * No cuenta GENERACION -la primera asignación del mes, donde el cliente no
+   * cambió de dueño sino que recién lo tuvo- ni CASCADA -el que pasó de una
+   * sublista a otra y lo sigue trabajando quien corresponde-. Contarlos inflaba la
+   * tarjeta con cientos de "reasignados" el día 1.
+   */
+  reasignados?: number;
 }
 
 // ==================== CESE E INGRESO (REQ-023) ====================
@@ -307,6 +330,75 @@ export interface RecalculoReparto {
 }
 
 // ==================== MINIDISCADOR ====================
+
+/** En que anda cada llamada que el motor tiene abierta para este asesor. */
+export type EstadoLlamadaEnCurso = 'TIMBRANDO' | 'REVISANDO_BUZON'
+                                 | 'ESPERANDO_ASESOR' | 'CONECTADO';
+
+/** Una de las tres tarjetas de la pantalla del asesor. */
+export interface TarjetaSublista {
+  sublista: SublistaSeguimiento;
+  /** "Marca N a la vez". */
+  intensidad: number;
+  total: number;
+  trabajados: number;
+  /** MARCANDO solo la que tiene el turno de la cascada. */
+  estado: 'MARCANDO' | 'EN_ESPERA' | 'TERMINADA';
+}
+
+export interface LlamadaEnCurso {
+  estado: EstadoLlamadaEnCurso;
+  idItem?: number;
+  nombreCliente?: string;
+  sublista?: SublistaSeguimiento;
+  /** Ya enmascarado por el backend: 51 9** *** 482. */
+  telefono?: string;
+}
+
+/** Una fila de MI LISTA DE HOY. */
+export interface FilaMiLista {
+  idItem: number;
+  sublista: SublistaSeguimiento;
+  estado: EstadoItem;
+  intentos: number;
+  vuelta: number;
+  fechaPromesa: string | null;
+  montoPromesa: number | null;
+  telefono: string | null;
+  resultado: string | null;
+  atendidoEn: string | null;
+  idCuota: number | null;
+  nombreCliente: string | null;
+  documento: string | null;
+}
+
+/**
+ * TODO lo que pinta la pantalla del asesor en modo motor.
+ *
+ * Llega de un solo endpoint (GET /motor/mi-estado/{idAsesor}) porque la pantalla
+ * refresca cada 3 segundos y la foto tiene que ser coherente consigo misma.
+ */
+export interface MiEstadoSeguimiento {
+  motorPrendido: boolean;
+  pausado: boolean;
+  tieneLista: boolean;
+  idLista?: number;
+  corteInicio: string | null;
+  corteFin: string | null;
+  fueraDeHorario: boolean;
+  vuelta: number;
+  vueltasTotal: number;
+  sublistas: TarjetaSublista[];
+  enCurso: LlamadaEnCurso[];
+  siguientesEnEspera: number;
+  ultimoResultado?: {
+    nombreCliente: string | null;
+    sublista: SublistaSeguimiento | null;
+    montoPromesa: number | null;
+    resultado: string | null;
+  };
+  filas: FilaMiLista[];
+}
 
 export interface EstadoMotor {
   /** Arranca APAGADO por configuracion: subir el jar no empieza a marcar. */
