@@ -52,6 +52,31 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
   campaignName: string | null = null;
 
   // Seguimiento/Recordatorios
+  /**
+   * El asesor puede recibir una llamada ahora: el softphone NO se bloquea.
+   *
+   * Son DOS modos distintos y separados, y cada uno tiene su estado:
+   *
+   *  - DISPONIBLE es el estado del DISCADOR. Ahí las llamadas se las manda el
+   *    predictivo.
+   *  - SEGUIMIENTO es el estado del módulo de SEGUIMIENTO. Ahí se las entra el
+   *    minidiscador, y mientras esté en él el predictivo no lo toca.
+   *
+   * Lo que tienen en común es lo único que le importa al softphone: en los dos le
+   * van a entrar llamadas que él no marcó, así que en los dos tiene que aceptarlas.
+   *
+   * REQ-023, hallazgo B7: antes se bloqueaba en todo lo que no fuera DISPONIBLE.
+   * Como después de tipificar el asesor vuelve al tablero EN SEGUIMIENTO, el bloqueo
+   * quedaba puesto y el segundo cliente que contestaba recibía un 486: se le colgaba
+   * el teléfono en la cara. QA lo veía siempre en la segunda llamada.
+   *
+   * Los demás estados siguen bloqueando, y está bien: en TIPIFICANDO está cerrando
+   * una gestión, en un break no está, y en esos el motor tampoco le reserva nada.
+   */
+  private puedeRecibirLlamadas(estado: string | null | undefined): boolean {
+    return estado === AgentState.DISPONIBLE || estado === AgentState.SEGUIMIENTO;
+  }
+
   recordatoriosPendientes: number = 0;
   recordatoriosHabilitado: boolean = false;
   /** De los pendientes, los que esperan el próximo corte (REQ-023, hallazgo A8). */
@@ -275,7 +300,7 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
           }).subscribe();
         }
 
-        this.sipService.blockIncomingCallsMode(response.estadoActual !== AgentState.DISPONIBLE);
+        this.sipService.blockIncomingCallsMode(!this.puedeRecibirLlamadas(response.estadoActual));
       },
       error: (err) => {
         console.error('Error loading agent status:', err);
@@ -296,7 +321,7 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
     // Suscribirse a cambios del estado
     this.currentStatusSubscription = this.agentStatusService.currentStatus$.subscribe(status => {
       if (status) {
-        this.sipService.blockIncomingCallsMode(status.estadoActual !== AgentState.DISPONIBLE);
+        this.sipService.blockIncomingCallsMode(!this.puedeRecibirLlamadas(status.estadoActual));
 
         this.previousState = status.estadoActual;
         this.currentStatus = status;
