@@ -8,7 +8,7 @@
       </div>
       <div>
         <h1 class="text-xl font-bold text-slate-800 dark:text-white">Campaña de contingencia</h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">Base de la subcartera como en Excel: excluir filas y ordenar la prioridad de discado</p>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Base de la subcartera como en Excel: elegir columnas, excluir y ordenar filas, y definir qué números marcar</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
@@ -71,6 +71,11 @@
       <!-- Tabla -->
       <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 min-w-0">
         <div class="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b border-slate-200 dark:border-slate-700">
+          <button type="button" (click)="abrirColumnas($event)"
+                  class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg !bg-slate-700 hover:!bg-slate-800 !text-white text-xs font-semibold">
+            <lucide-angular name="columns-3" [size]="14"></lucide-angular> Columnas
+            <span class="px-1.5 rounded-full bg-white/20 text-[11px]">{{ columnasVisibles.length }}</span>
+          </button>
           @for (f of filtros; track f.columna) {
             <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-md border border-blue-200 bg-blue-50 text-xs text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200">
               <span class="text-blue-700 dark:text-blue-300">Excluye</span>
@@ -85,7 +90,7 @@
             </span>
           }
           @if (!filtros.length) {
-            <span class="text-xs text-slate-500 dark:text-slate-400">Sin filtros. Usa el embudo de cada columna para excluir filas.</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Clic en el título de una columna para ordenarla; el embudo ordena y excluye filas.</span>
           }
           <span class="ml-auto text-sm text-slate-600 dark:text-slate-300 whitespace-nowrap">
             @if (resultado) { Quedan <strong class="text-slate-900 dark:text-white">{{ formatoNumero(resultado.quedan) }}</strong> de {{ formatoNumero(resultado.base) }} filas }
@@ -96,10 +101,23 @@
           <table class="min-w-full text-xs border-collapse">
             <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900">
               <tr>
-                @for (c of columnas; track c.columna) {
+                @for (g of tramosGrupo; track $index) {
+                  <th [attr.colspan]="g.n" class="px-2.5 py-1 text-left font-semibold uppercase tracking-wide text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 border-l-2 border-white dark:border-slate-900 first:border-l-0 whitespace-nowrap">{{ g.nombre }}</th>
+                }
+              </tr>
+              <tr>
+                @for (c of columnasVisibles; track c.columna) {
                   <th class="px-2.5 py-2 text-left font-semibold uppercase tracking-wide text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap border-b border-slate-200 dark:border-slate-700">
                     <span class="inline-flex items-center gap-1.5">
-                      {{ c.nombre }}
+                      <button type="button" (click)="alternarOrden(c)"
+                              [title]="direccionDe(c) === 'ASC' ? 'Ordenado ' + textosOrden(c)[0] + '. Clic: ' + textosOrden(c)[1]
+                                : direccionDe(c) === 'DESC' ? 'Ordenado ' + textosOrden(c)[1] + '. Clic: quitar orden' : 'Ordenar ' + textosOrden(c)[0]"
+                              class="inline-flex items-center gap-1 uppercase tracking-wide font-semibold"
+                              [ngClass]="direccionDe(c) ? 'text-blue-700 dark:text-blue-300' : ''">
+                        {{ c.corto || c.nombre }}
+                        <lucide-angular [name]="direccionDe(c) === 'ASC' ? 'arrow-up' : direccionDe(c) === 'DESC' ? 'arrow-down' : 'chevrons-up-down'" [size]="11"
+                                        [ngClass]="direccionDe(c) ? 'text-blue-600' : 'text-slate-400'"></lucide-angular>
+                      </button>
                       <button type="button" (click)="abrirFiltro(c, $event)"
                               [title]="'Filtrar ' + c.nombre"
                               class="p-1 rounded border"
@@ -116,13 +134,13 @@
             <tbody>
               @for (fila of resultado?.filas ?? []; track $index) {
                 <tr class="border-t border-slate-100 dark:border-slate-700/60 hover:bg-blue-50/60 dark:hover:bg-slate-700/40">
-                  @for (c of columnas; track c.columna) {
+                  @for (c of columnasVisibles; track c.columna) {
                     <td class="px-2.5 py-1.5 whitespace-nowrap text-slate-800 dark:text-slate-200" [class.text-right]="c.tipo === 'NUMERO'">{{ celda(fila, c) }}</td>
                   }
                 </tr>
               }
               @if (resultado && resultado.quedan === 0) {
-                <tr><td [attr.colspan]="columnas.length" class="px-3 py-8 text-center text-slate-500">Los filtros excluyen todas las filas.</td></tr>
+                <tr><td [attr.colspan]="columnasVisibles.length" class="px-3 py-8 text-center text-slate-500">Los filtros excluyen todas las filas.</td></tr>
               }
             </tbody>
           </table>
@@ -131,7 +149,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
           <span>
             @if (cargando) { Cargando... } @else if (resultado) {
-              Mostrando {{ formatoNumero(desdeFila) }}–{{ formatoNumero(hastaFila) }} de {{ formatoNumero(resultado.quedan) }}{{ prioridad.length ? ' · ordenado por la prioridad de discado' : '' }}
+              Mostrando {{ formatoNumero(desdeFila) }}–{{ formatoNumero(hastaFila) }} de {{ formatoNumero(resultado.quedan) }}{{ orden ? ' · ordenado por ' + textoOrdenActual : '' }}
             }
           </span>
           <span class="inline-flex items-center gap-1">
@@ -148,47 +166,41 @@
         </div>
       </div>
 
-      <!-- Prioridad y resumen -->
+      <!-- Teléfonos, asesores y resumen -->
       <div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-white">
-          <lucide-angular name="list-ordered" [size]="16"></lucide-angular> Prioridad de discado
+          <lucide-angular name="phone" [size]="16"></lucide-angular> Teléfonos y asesores
         </h2>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3">Orden en que se llamará a los clientes. Arrastra para cambiar el orden.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Qué números se marcan por cliente y qué asesores trabajan la campaña.</p>
 
-        <div cdkDropList (cdkDropListDropped)="moverPrioridad($event)" class="space-y-2">
-          @for (p of prioridad; track p.columna; let i = $index) {
-            <div cdkDrag class="flex items-center gap-2 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800">
-              <span cdkDragHandle class="cursor-grab text-slate-400"><lucide-angular name="grip-vertical" [size]="14"></lucide-angular></span>
-              <span class="w-5 h-5 shrink-0 rounded-full bg-violet-600 text-white text-[11px] flex items-center justify-center">{{ i + 1 }}</span>
-              <span class="flex-1 min-w-0 truncate text-xs font-semibold text-slate-800 dark:text-slate-100" [title]="nombreColumna(p.columna)">{{ nombreColumna(p.columna) }}</span>
-              <select [(ngModel)]="p.direccion" (ngModelChange)="recargarSoloOrden()"
-                      class="shrink-0 text-[11px] px-1 py-1 border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 text-slate-800 dark:text-white">
-                <option value="DESC">Mayor a menor</option>
-                <option value="ASC">Menor a mayor</option>
-              </select>
-              <button type="button" (click)="quitarPrioridad(i)" class="p-1 rounded text-slate-400 hover:text-red-600" title="Quitar">
-                <lucide-angular name="x" [size]="14"></lucide-angular>
-              </button>
-            </div>
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-300 mt-4 mb-1.5">Números por cliente</p>
+        <div class="grid grid-cols-4 rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden" role="radiogroup" aria-label="Números por cliente">
+          @for (n of OPCIONES_TELEFONOS; track n) {
+            <button type="button" role="radio" [attr.aria-checked]="maxTelefonosPorCliente === n" (click)="elegirMaxTelefonos(n)"
+                    class="py-1.5 text-sm border-l first:border-l-0 border-slate-300 dark:border-slate-600"
+                    [ngClass]="maxTelefonosPorCliente === n ? '!bg-blue-600 !text-white font-semibold' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'">
+              {{ n === 0 ? 'Todos' : n }}
+            </button>
           }
         </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">{{ descripcionTelefonos }}</p>
 
-        @if (prioridad.length < MAX_PRIORIDAD) {
-          <div class="flex gap-2 mt-2">
-            <select [(ngModel)]="columnaNuevaPrioridad"
-                    class="flex-1 min-w-0 text-xs px-2 py-1.5 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white">
-              <option value="">Agregar columna...</option>
-              @for (c of columnasParaPrioridad; track c.columna) { <option [value]="c.columna">{{ c.nombre }}</option> }
-            </select>
-            <button type="button" (click)="agregarPrioridad()" [disabled]="!columnaNuevaPrioridad"
-                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 border border-blue-200 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-950/40">
-              <lucide-angular name="plus" [size]="13"></lucide-angular> Agregar
-            </button>
-          </div>
-        }
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-          Después de estas columnas sigue el orden que ya usa el discador, igual que en Nueva campaña.
-        </p>
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-300 mt-4 mb-1.5">Tipo de teléfono</p>
+        <div class="grid grid-cols-2 gap-2">
+          @for (t of TIPOS_TELEFONO; track t.codigo) {
+            <label class="flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm cursor-pointer"
+                   [ngClass]="tiposTelefono.has(t.codigo) ? 'border-blue-300 bg-blue-50 text-blue-800 font-semibold dark:bg-blue-950/40 dark:border-blue-700 dark:text-blue-200' : 'border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200'">
+              <input type="checkbox" class="accent-blue-600" [checked]="tiposTelefono.has(t.codigo)" (change)="alternarTipoTelefono(t.codigo)"> {{ t.nombre }}
+            </label>
+          }
+        </div>
+        @if (!tiposTelefono.size) { <p class="text-xs text-red-600 mt-1.5">Elige al menos un tipo de teléfono.</p> }
+
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mt-4 mb-1.5" for="grupoAsesores">Grupo de asesores</label>
+        <select id="grupoAsesores" [(ngModel)]="idGrupoAsesores"
+                class="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white text-sm">
+          @for (g of grupos; track g.id) { <option [ngValue]="g.id">{{ textoGrupo(g) }}</option> }
+        </select>
 
         @if (resultado) {
           <dl class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-700 text-sm space-y-1.5">
@@ -201,13 +213,21 @@
             <div class="flex justify-between text-slate-600 dark:text-slate-300">
               <dt>Excluidas por filtros</dt><dd>−{{ formatoNumero(resultado.base - resultado.quedan) }}</dd>
             </div>
+            @if (resultado.sinNumero) {
+              <div class="flex justify-between text-slate-600 dark:text-slate-300">
+                <dt>Sin número del tipo elegido</dt><dd>−{{ formatoNumero(resultado.sinNumero) }}</dd>
+              </div>
+            }
             <div class="flex justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white">
               <dt>Clientes para la campaña</dt><dd>{{ formatoNumero(resultado.clientes) }}</dd>
+            </div>
+            <div class="flex justify-between text-slate-600 dark:text-slate-300">
+              <dt>Números a marcar</dt><dd>{{ formatoNumero(resultado.numeros) }}</dd>
             </div>
           </dl>
         }
 
-        <button type="button" (click)="abrirGenerar()" [disabled]="!resultado || resultado.quedan === 0 || cargando"
+        <button type="button" (click)="abrirGenerar()" [disabled]="!resultado || resultado.clientes === 0 || !tiposTelefono.size || cargando"
                 class="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold disabled:opacity-50">
           <lucide-angular name="send" [size]="16"></lucide-angular> Generar campaña
         </button>
@@ -216,12 +236,73 @@
   }
 </div>
 
+<!-- Selector de columnas por grupo -->
+@if (panelColumnas) {
+  <div class="fixed inset-0 z-40" (click)="panelColumnas = false"></div>
+  <div class="fixed z-50 w-[370px] max-h-[570px] flex flex-col rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-xl"
+       [style.top.px]="panelTop" [style.left.px]="panelLeft" (click)="$event.stopPropagation()">
+    <div class="px-4 pt-3 pb-2">
+      <p class="text-sm font-semibold text-slate-800 dark:text-white">Columnas a mostrar</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Marca las columnas de cada grupo. Se agregan a la tabla en el orden de los grupos.</p>
+    </div>
+    <div class="flex-1 overflow-auto px-2 pb-2 space-y-1.5">
+      @for (g of GRUPOS; track g.id) {
+        @if (columnasDelGrupo(g.id).length) {
+          <div class="rounded-lg border border-slate-200 dark:border-slate-600">
+            <div class="flex items-center gap-2 px-2.5 py-2">
+              <button type="button" (click)="alternarGrupoAbierto(g.id)" class="flex-1 flex items-center gap-1.5 text-left text-sm font-semibold text-slate-800 dark:text-white">
+                <lucide-angular [name]="gruposAbiertos.has(g.id) ? 'chevron-down' : 'chevron-right'" [size]="14" class="text-slate-400"></lucide-angular>
+                {{ g.nombre }}
+              </button>
+              <span class="text-[11px] text-slate-400">{{ vistasDelGrupo(g.id) }} de {{ columnasDelGrupo(g.id).length }}</span>
+              <label class="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" class="accent-blue-600" [checked]="todoElGrupo(g.id)" [indeterminate]="parteDelGrupo(g.id)" (change)="alternarGrupo(g.id)"> Todos
+              </label>
+            </div>
+            @if (gruposAbiertos.has(g.id)) {
+              <div class="pl-8 pr-2.5 pb-2">
+                @if (g.nota) { <p class="text-[11px] text-slate-400 mb-1">{{ g.nota }}</p> }
+                @for (c of columnasDelGrupo(g.id); track c.columna) {
+                  <label class="flex items-center gap-2 py-1 text-sm cursor-pointer" [class.text-slate-400]="esFija(c)" [class.text-slate-700]="!esFija(c)">
+                    <input type="checkbox" class="accent-blue-600" [checked]="visibles.has(c.columna)" [disabled]="esFija(c)" (change)="alternarColumna(c)">
+                    {{ c.corto || c.nombre }}
+                    @if (esFija(c)) { <span class="ml-auto text-[11px] text-slate-400">siempre</span> }
+                    @else if (c.cod) { <span class="ml-auto text-[11px] text-slate-400">{{ c.cod }}</span> }
+                  </label>
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+    <div class="flex items-center justify-between px-4 py-2.5 border-t border-slate-200 dark:border-slate-700">
+      <button type="button" (click)="columnasDeInicio()" class="text-xs font-semibold text-blue-700 dark:text-blue-300">Volver a las de inicio</button>
+      <button type="button" (click)="panelColumnas = false" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold">Listo</button>
+    </div>
+  </div>
+}
+
 <!-- Filtro de una columna -->
 @if (abierta; as c) {
   <div class="fixed inset-0 z-40" (click)="cerrarFiltro()"></div>
   <div class="fixed z-50 w-[300px] rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-xl p-3"
        [style.top.px]="popTop" [style.left.px]="popLeft" (click)="$event.stopPropagation()">
-    <p class="text-sm font-semibold text-slate-800 dark:text-white mb-2">Filtrar {{ c.nombre }}</p>
+    <p class="text-sm font-semibold text-slate-800 dark:text-white mb-1.5">{{ c.nombre }}</p>
+    <div class="pb-2 mb-2.5 border-b border-slate-200 dark:border-slate-700 space-y-0.5">
+      @for (d of ['ASC', 'DESC']; track d; let i = $index) {
+        <button type="button" (click)="ordenarPor(c, $any(d))"
+                class="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left"
+                [ngClass]="direccionDe(c) === d ? 'bg-blue-50 text-blue-800 font-semibold dark:bg-blue-950/40 dark:text-blue-200' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'">
+          <lucide-angular [name]="d === 'ASC' ? 'arrow-up' : 'arrow-down'" [size]="14" class="text-slate-400"></lucide-angular>
+          Ordenar {{ textosOrden(c)[i] }}
+        </button>
+      }
+      @if (direccionDe(c)) {
+        <button type="button" (click)="ordenarPor(c, null)" class="w-full px-2 py-1.5 rounded-md text-sm text-left text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">Quitar orden</button>
+      }
+    </div>
+    <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Filtrar</p>
 
     @if (c.tipo === 'NUMERO') {
       <label class="block text-xs text-slate-600 dark:text-slate-300 mb-1">Excluir las filas donde el valor es</label>
@@ -374,13 +455,9 @@
             <p><strong class="text-slate-900 dark:text-white">{{ formatoNumero(resultado?.clientes) }} clientes</strong>
               de {{ formatoNumero(resultado?.base) }} filas
               ({{ filtros.length }} {{ filtros.length === 1 ? 'filtro que excluye' : 'filtros que excluyen' }} {{ formatoNumero((resultado?.base ?? 0) - (resultado?.quedan ?? 0)) }})</p>
-            @if (prioridad.length) {
-              <p>Prioridad:
-                @for (p of prioridad; track p.columna; let i = $index; let last = $last) {
-                  {{ i + 1 }}. {{ nombreColumna(p.columna) }} {{ p.direccion === 'DESC' ? 'mayor a menor' : 'menor a mayor' }}{{ last ? '' : ' · ' }}
-                }
-              </p>
-            }
+            <p>Orden: {{ orden ? textoOrdenActual : 'el que ya usa el discador' }}</p>
+            <p>{{ formatoNumero(resultado?.numeros) }} números · {{ maxTelefonosPorCliente === 0 ? 'todos los números' : maxTelefonosPorCliente + ' por cliente' }} · {{ tiposTelefono.has('CELULAR') && tiposTelefono.has('FIJO') ? 'celulares y fijos' : tiposTelefono.has('CELULAR') ? 'solo celulares' : 'solo fijos' }}</p>
+            @if (grupoElegido; as g) { <p>Asesores: {{ textoGrupo(g) }}</p> }
             <p>Igual que en Nueva campaña, no entran quienes no tienen un teléfono válido o tienen una promesa vigente.</p>
             <p>La campaña queda marcada como
               <span class="inline-block rounded border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold tracking-wide text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">CONTINGENCIA</span>
