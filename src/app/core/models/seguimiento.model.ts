@@ -185,7 +185,12 @@ export interface MiListaSeguimiento {
   fecha: string;
   estadoLista: EstadoListaDia;
   total: number;
+  /** PENDIENTE + EN_ESPERA: entre dos cortes la lista no terminó, está esperando. */
   pendientes: number;
+  /** Cuántos de esos esperan el próximo corte (REQ-023, 3.3). */
+  enEspera?: number;
+  /** "HH:MM" del próximo corte horario, o null si ya no queda ninguno hoy. */
+  proximoCorte?: string | null;
   completadas: number;
   items: SeguimientoListaItem[];
 }

@@ -286,7 +286,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.form = this.vacio();
   }
 
-  guardar(): void {
+  /**
+   * @param despues lo que sigue cuando el guardado sale bien. Lo usa
+   *        "Guardar y activar" (hallazgo A5): activar necesita el período ya
+   *        creado, con su id.
+   */
+  guardar(despues?: (periodo: SeguimientoPeriodo) => void): void {
     this.error = null;
     const valores = this.estadosSegmento
       .map(e => e.valor)
@@ -346,11 +351,15 @@ export class SeguimientoPeriodosComponent implements OnInit {
       : this.seguimientoService.crearPeriodo(payload);
 
     req.subscribe({
-      next: () => {
+      next: (periodo: SeguimientoPeriodo) => {
         this.saving = false;
         this.showModal = false;
-        this.aviso = this.editMode ? 'Período actualizado' : 'Período creado en BORRADOR. Actívalo para generar el padrón.';
         this.cargarPeriodos();
+        if (despues) {
+          despues(periodo);
+          return;
+        }
+        this.aviso = this.editMode ? 'Período actualizado' : 'Período creado en BORRADOR. Actívalo para generar el padrón.';
       },
       error: err => {
         this.saving = false;
@@ -369,6 +378,21 @@ export class SeguimientoPeriodosComponent implements OnInit {
       + 'Se genera el padrón del segmento y se reparte la lista de hoy entre los '
       + 'asesores. Desde ese momento empiezan a ver clientes.'
     )) return;
+    this.activarSinConfirmar(p);
+  }
+
+  /**
+   * La activación en sí, sin el confirm.
+   *
+   * Aparte porque "Guardar y activar" ya preguntó al guardar: volver a preguntar
+   * dos veces por el mismo gesto es ruido (hallazgo A5).
+   *
+   * Si falla, el período se queda en BORRADOR con el motivo a la vista. Eso es lo
+   * que pide el plan 4.3: lo configurado no se pierde y se puede reintentar sin
+   * volver a llenar el formulario.
+   */
+  private activarSinConfirmar(p: SeguimientoPeriodo): void {
+    if (!p.id) return;
     this.error = null;
     this.saving = true;
     this.seguimientoService.activarPeriodo(p.id).subscribe({
@@ -384,7 +408,9 @@ export class SeguimientoPeriodosComponent implements OnInit {
       },
       error: err => {
         this.saving = false;
-        this.error = err?.error?.mensaje || 'No se pudo activar el período';
+        this.error = (err?.error?.message || err?.error?.mensaje
+          || 'No se pudo activar el período')
+          + ' El período queda en BORRADOR: corrige y vuelve a activarlo.';
       }
     });
   }
@@ -868,6 +894,21 @@ export class SeguimientoPeriodosComponent implements OnInit {
    * decía "742 reasignados" cuando en realidad no se le había quitado un cliente
    * a nadie.
    */
+  /**
+   * GUARDAR Y ACTIVAR, el botón del Word (hallazgo A5).
+   *
+   * Crea el período y lo activa en un solo gesto. Si la activación falla —el mejor
+   * estado del mes sin recalcular, un asesor sin ficha en Personal— el período
+   * queda en BORRADOR con el motivo a la vista, que es lo que pide el plan 4.3: no
+   * se pierde lo configurado y se puede reintentar.
+   */
+  guardarYActivar(): void {
+    this.guardar(periodo => {
+      if (!periodo?.id) return;
+      this.activarSinConfirmar(periodo);
+    });
+  }
+
   get totalReasignados(): number {
     return this.cobertura?.reasignados ?? 0;
   }
@@ -939,12 +980,16 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return {
       idSubcartera: 0,
       segmentoFuente: 'ESTADO_CLIENTE_CALCULADO',
-      segmentoCampo: 'mejor_estado_historico',
-      segmentoValores: 'PR',
+      // HALLAZGO A4: estos dos pisaban los valores del Word. El formulario se abría
+      // con el mejor estado HISTÓRICO y 0 días hacia adelante, así que por más que el
+      // back tuviera los defaults correctos, lo que se guardaba era lo de la
+      // pantalla. El Word pide el mejor estado DEL MES con CD y PR, y 2 días.
+      segmentoCampo: 'mejor_estado_mes',
+      segmentoValores: 'CD,PR',
       incluyeVencidas: true,
       incluyeVigentes: true,
       incluyeContactoDirecto: true,
-      diasVigentesAdelante: 0,
+      diasVigentesAdelante: 2,
       idGrupoAsesores: null,
       // Los mismos valores por defecto que la base: así el formulario no los
       // cambia por el hecho de abrirse.

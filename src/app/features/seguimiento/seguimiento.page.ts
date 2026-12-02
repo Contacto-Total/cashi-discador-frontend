@@ -61,8 +61,14 @@ type MotivoDeParada = 'terminado' | 'fuera-de-horario' | 'error';
     ])
   ],
   template: `
-    <div class="seguimiento-container">
-      <div class="seguimiento-card">
+    <!-- La tarjeta angosta (480px) es la del flujo manual, que muestra un cliente
+         a la vez. La pantalla del motor es un tablero: tres tarjetas en fila, EN
+         CURSO y la tabla de la lista del día. Con el ancho de 480 px todo eso
+         quedaba en una columna y no se parecía a image2 (hallazgo B8). -->
+    <div class="seguimiento-container"
+         [class.seguimiento-container-ancho]="pageState === 'motor'">
+      <div class="seguimiento-card"
+           [class.seguimiento-card-ancho]="pageState === 'motor'">
 
         <!-- ========== ESTADO INICIAL ========== -->
         <ng-container *ngIf="pageState === 'initial'">
@@ -585,6 +591,28 @@ type MotivoDeParada = 'terminado' | 'fuera-de-horario' | 'error';
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
     }
 
+    /* Modo motor: el tablero del prototipo (hallazgo B8). */
+    .seguimiento-container-ancho {
+      align-items: flex-start;
+      padding: 1.5rem;
+    }
+
+    .seguimiento-card-ancho {
+      max-width: 1280px;
+      padding: 1.75rem;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    :host-context(.dark) .seguimiento-card-ancho {
+      background: transparent;
+    }
+
+    @media (max-width: 640px) {
+      .seguimiento-container-ancho { padding: 1rem; }
+      .seguimiento-card-ancho { padding: 0; }
+    }
+
     :host-context(.dark) .seguimiento-card {
       background: #1e293b;
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
@@ -771,6 +799,16 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     this.pageState = 'motor';
     this.isLoading = false;
 
+    // EL SOFTPHONE TIENE QUE ACEPTAR LA LLAMADA (hallazgo B7).
+    //
+    // En modo motor el asesor no marca: la llamada se la ENTRA el minidiscador,
+    // igual que una predictiva. Si el softphone sigue en modo "bloquear entrantes"
+    // -que es como queda al venir de la pantalla de gestión, o del flujo manual-
+    // responde 486, bridgeToAgent falla y al cliente que acababa de contestar se le
+    // cuelga el teléfono. El ítem quedaba cerrado como ERROR_CONEXION y el asesor
+    // no se enteraba de nada.
+    this.sipService.blockIncomingCallsMode(false);
+
     if (this.userId && this.authService.isAuthenticated()) {
       this.agentStatusService.changeStatus(this.userId, {
         estado: AgentState.SEGUIMIENTO,
@@ -908,19 +946,39 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     }
   }
 
-  /** Suelta la sesión: deja de recibir llamadas de seguimiento. */
+  /**
+   * SALIR DEL SEGUIMIENTO (REQ-023, 2.4 / hallazgo A7).
+   *
+   * Pasa por `detenerDialer`, no por un cambio de estado suelto. Ese endpoint es el
+   * que cierra todo de verdad: le dice al motor que cuelgue lo que tiene en vuelo y
+   * vacíe la cola del asesor, suelta TODOS sus ítems tomados —no el primero— y
+   * recién entonces lo pasa a DISPONIBLE, que es lo que cierra la sesión y limpia
+   * la pausa.
+   *
+   * Antes esto solo mandaba DISPONIBLE: el motor seguía con llamadas abiertas a
+   * nombre de alguien que ya se había ido, y el cliente que contestaba se quedaba
+   * escuchando un park hasta que lo barriera el timeout.
+   */
   salirDelSeguimiento(): void {
     this.listaSub?.unsubscribe();
+    this.sipService.clearCurrentOutgoingNumber();
     if (!this.userId || !this.authService.isAuthenticated()) {
       this.router.navigate(['/agent-dashboard']);
       return;
     }
-    this.agentStatusService.changeStatus(this.userId, {
-      estado: AgentState.DISPONIBLE,
-      notas: 'Salió del seguimiento'
-    }).subscribe({
+    this.recordatoriosService.detenerDialer(this.userId).subscribe({
       next: () => this.router.navigate(['/agent-dashboard']),
-      error: () => this.router.navigate(['/agent-dashboard'])
+      error: () => {
+        // Si el cierre ordenado falla, al menos que no se quede en SEGUIMIENTO
+        // recibiendo llamadas de un módulo que ya cerró en su pantalla.
+        this.agentStatusService.changeStatus(this.userId!, {
+          estado: AgentState.DISPONIBLE,
+          notas: 'Salió del seguimiento'
+        }).subscribe({
+          next: () => this.router.navigate(['/agent-dashboard']),
+          error: () => this.router.navigate(['/agent-dashboard'])
+        });
+      }
     });
   }
 
