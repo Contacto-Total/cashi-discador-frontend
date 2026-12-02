@@ -341,7 +341,7 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
           </div>
         </div>
 
-        @if (excepcionesService.cargando()) {
+        @if (cargandoCorreos()) {
           <div class="flex justify-center items-center py-12">
             <lucide-angular name="loader" [size]="40" class="animate-spin text-blue-600"></lucide-angular>
             <span class="ml-3 text-gray-600 dark:text-gray-400">Cargando excepciones...</span>
