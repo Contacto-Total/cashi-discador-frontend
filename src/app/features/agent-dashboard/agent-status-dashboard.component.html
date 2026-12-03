@@ -79,10 +79,13 @@
             <!-- HALLAZGO 6.7: decía "Fuera del horario" incluso cuando el motivo real
                  era que el asesor no tiene nada asignado hoy. Son dos cosas distintas y
                  el asesor no sabía a quién preguntarle. -->
-            <p *ngIf="!recordatoriosHabilitado" class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
+            <!-- Tres motivos distintos para que el botón esté apagado, y cada uno
+                 dice lo suyo. Antes el primero se comía a los otros dos: con 0
+                 clientes a plena hora decía "Fuera del horario". -->
+            <p *ngIf="!dentroDeHorario" class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
               Fuera del horario de seguimiento
             </p>
-            <p *ngIf="recordatoriosHabilitado && recordatoriosPendientes === 0"
+            <p *ngIf="dentroDeHorario && recordatoriosPendientes === 0"
                class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
               No tienes clientes asignados hoy
             </p>

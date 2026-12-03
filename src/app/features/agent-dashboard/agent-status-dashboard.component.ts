@@ -79,6 +79,14 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
 
   recordatoriosPendientes: number = 0;
   recordatoriosHabilitado: boolean = false;
+  /**
+   * La ventana horaria de la subcartera está abierta AHORA.
+   *
+   * Aparte de recordatoriosHabilitado, que además exige tener clientes: son dos
+   * motivos distintos para que el botón esté apagado y el asesor necesita
+   * distinguirlos ("todavía no es la hora" contra "hoy no me tocó nadie").
+   */
+  dentroDeHorario: boolean = false;
   /** De los pendientes, los que esperan el próximo corte (REQ-023, hallazgo A8). */
   seguimientoEnEspera: number = 0;
   /** "HH:MM" del próximo corte, para decirle al asesor cuándo vuelve a marcarse. */
@@ -381,12 +389,29 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
 
     // Sin items: el badge solo necesita los contadores y esto consulta cada 60s.
     this.seguimientoService.miLista(this.userId, idSubcartera, false).subscribe(lista => {
+      // SIN LISTA LA TARJETA NO DESAPARECE: dice que hoy no le tocó nadie.
+      //
+      // Rechazo de QA del 02/12. Esconderla deja al asesor sin saber si el módulo
+      // existe, si se cayó o si simplemente no le asignaron clientes, y sin forma de
+      // preguntar. Lo único que la esconde es que la subcartera no tenga NINGÚN
+      // horario configurado, que es la restricción del Word.
       if (!lista) {
         this.recordatoriosPendientes = 0;
         this.recordatoriosHabilitado = false;
-        this.recordatoriosConHorario = false;
         this.seguimientoEnEspera = 0;
         this.seguimientoProximoCorte = null;
+        this.recordatoriosService.verificarHorario(idSubcartera).subscribe({
+          next: horario => {
+            this.recordatoriosConHorario = horario.tieneConfiguracion;
+            this.dentroDeHorario = horario.permitido;
+            this.cdr.markForCheck();
+          },
+          error: () => {
+            this.recordatoriosConHorario = false;
+            this.dentroDeHorario = false;
+            this.cdr.markForCheck();
+          }
+        });
         return;
       }
 
@@ -404,6 +429,12 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
       this.recordatoriosService.verificarHorario(idSubcartera).subscribe({
         next: horario => {
           this.recordatoriosConHorario = horario.tieneConfiguracion;
+          // DENTRO DE HORARIO y HABILITADO son dos cosas distintas, y mezclarlas era
+          // el bug: con 0 pendientes el botón se apaga (correcto) pero la pantalla
+          // decía "Fuera del horario de seguimiento" aunque fuera plena hora, y el
+          // mensaje de "no tienes clientes asignados hoy" no podía salir nunca
+          // porque colgaba de recordatoriosHabilitado, que en ese caso es false.
+          this.dentroDeHorario = horario.permitido;
           this.recordatoriosHabilitado = horario.permitido && lista.pendientes > 0;
         },
         error: () => {
@@ -412,6 +443,7 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
           // dejaba habilitada y el asesor entraba fuera de hora. La tarjeta se
           // sigue mostrando (para que vea que tiene pendientes) pero sin botón.
           this.recordatoriosConHorario = true;
+          this.dentroDeHorario = false;
           this.recordatoriosHabilitado = false;
         }
       });
