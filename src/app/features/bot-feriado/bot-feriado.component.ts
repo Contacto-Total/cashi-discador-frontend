@@ -6,7 +6,7 @@ import { CLASES } from '../bot-voz/bot-voz.component';
 import { ToastService } from '../../shared/services/toast.service';
 import {
   BotFeriadoService, FeriadoArmado, FeriadoCola, FeriadoColaRequest, FeriadoContacto,
-  FeriadoDia, FeriadoReporteFila, FeriadoSolicitud,
+  FeriadoDia, FeriadoInteraccion, FeriadoReporteFila, FeriadoSolicitud,
 } from './bot-feriado.service';
 
 type Vista = 'colas' | 'calendario' | 'solicitudes' | 'reporte';
@@ -59,6 +59,11 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   contactos: FeriadoContacto[] = [];
   cargandoContactos = false;
 
+  llamada: FeriadoInteraccion | null = null;
+  cargandoLlamada = false;
+  audioUrl: string | null = null;
+  cargandoAudio = false;
+
   colaPrueba: FeriadoCola | null = null;
   telefonoPrueba = '';
   documentoPrueba = '';
@@ -92,6 +97,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.refresco) clearInterval(this.refresco);
+    this.soltarAudio();
   }
 
   irA(v: Vista): void {
@@ -192,6 +198,56 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
       next: (c) => { this.contactos = c || []; this.cargandoContactos = false; },
       error: (e) => { this.cargandoContactos = false; if (!silencioso) this.error(e, 'No se pudieron cargar los clientes'); },
     });
+  }
+
+  verLlamada(k: FeriadoContacto): void {
+    if (!k.uuidUltimaLlamada) return;
+    this.soltarAudio();
+    this.llamada = null;
+    this.cargandoLlamada = true;
+    this.svc.getInteraccion(k.uuidUltimaLlamada).subscribe({
+      next: (i) => {
+        this.llamada = i;
+        this.cargandoLlamada = false;
+        if (i.tieneAudio) this.cargarAudio(i.uuidLlamada);
+      },
+      error: (e) => {
+        this.cargandoLlamada = false;
+        this.error(e, 'No se encontró el registro de esa llamada');
+      },
+    });
+  }
+
+  private cargarAudio(uuid: string): void {
+    this.cargandoAudio = true;
+    this.svc.getAudio(uuid).subscribe({
+      next: (b) => { this.audioUrl = URL.createObjectURL(b); this.cargandoAudio = false; },
+      error: () => { this.cargandoAudio = false; this.toast.warning('No se pudo cargar el audio de la llamada'); },
+    });
+  }
+
+  descargarAudio(): void {
+    if (!this.audioUrl || !this.llamada) return;
+    const a = document.createElement('a');
+    a.href = this.audioUrl;
+    a.download = `feriado_${this.llamada.telefono || ''}_${this.llamada.uuidLlamada}.wav`;
+    a.click();
+  }
+
+  cerrarLlamada(): void {
+    this.llamada = null;
+    this.cargandoLlamada = false;
+    this.soltarAudio();
+  }
+
+  private soltarAudio(): void {
+    if (this.audioUrl) URL.revokeObjectURL(this.audioUrl);
+    this.audioUrl = null;
+  }
+
+  segundos(s: number): string {
+    const t = Math.max(0, Math.round(s));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   }
 
   abrirPrueba(c: FeriadoCola): void {

@@ -157,6 +157,7 @@
                     <th [class]="ui.thDerecha">Intentos</th>
                     <th [class]="ui.th">Resultado</th>
                     <th [class]="ui.th">Próximo intento</th>
+                    <th [class]="ui.thDerecha">Llamada</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -168,9 +169,18 @@
                       <td [class]="ui.td + ' text-right tabular-nums'">{{ k.intentos }}/{{ k.maxIntentos }}</td>
                       <td [class]="ui.td">{{ etiquetaResultado(k.resultado) }}</td>
                       <td [class]="ui.td">{{ k.proximoIntentoAt ? (k.proximoIntentoAt | date:'dd/MM HH:mm') : '—' }}</td>
+                      <td [class]="ui.td">
+                        @if (k.uuidUltimaLlamada) {
+                          <div class="flex justify-end">
+                            <button type="button" (click)="verLlamada(k)" [class]="ui.botonSecundario">
+                              <lucide-angular name="audio-lines" [size]="13" class="block"></lucide-angular> Ver llamada
+                            </button>
+                          </div>
+                        }
+                      </td>
                     </tr>
                   } @empty {
-                    <tr><td [class]="ui.td" colspan="6"><span [class]="ui.ayuda">La cola no tiene clientes.</span></td></tr>
+                    <tr><td [class]="ui.td" colspan="7"><span [class]="ui.ayuda">La cola no tiene clientes.</span></td></tr>
                   }
                 </tbody>
               </table>
@@ -553,6 +563,65 @@
             {{ guardandoCola ? 'Creando…' : 'Crear cola' }}
           </button>
         </div>
+      </div>
+    </div>
+  }
+
+  @if (llamada || cargandoLlamada) {
+    <div [class]="ui.fondo" (click)="cerrarLlamada()"></div>
+    <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-6" role="dialog" aria-modal="true" aria-label="Detalle de la llamada">
+      <div class="flex w-full max-w-[640px] flex-col gap-3.5 rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+        <div class="flex items-center justify-between">
+          <h2 class="!m-0 text-lg font-bold">Llamada del bot</h2>
+          <button type="button" (click)="cerrarLlamada()" [class]="ui.cerrar" aria-label="Cerrar">
+            <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
+          </button>
+        </div>
+        @if (cargandoLlamada) {
+          <p [class]="ui.ayuda + ' !m-0'">Cargando…</p>
+        } @else if (llamada) {
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div [class]="ui.dato"><span [class]="ui.datoTitulo">Teléfono</span><span class="text-[13.5px] font-bold tabular-nums">{{ llamada.telefono || '—' }}</span></div>
+            <div [class]="ui.dato"><span [class]="ui.datoTitulo">Resultado</span><span class="text-[13.5px] font-bold">{{ etiquetaResultado(llamada.estado) }}</span></div>
+            <div [class]="ui.dato"><span [class]="ui.datoTitulo">Inicio</span><span class="text-[13.5px] font-bold">{{ llamada.inicio ? (llamada.inicio | date:'dd/MM HH:mm:ss') : '—' }}</span></div>
+            <div [class]="ui.dato"><span [class]="ui.datoTitulo">Duración</span><span class="text-[13.5px] font-bold tabular-nums">{{ llamada.duracionSeg != null ? segundos(llamada.duracionSeg) : '—' }}</span></div>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <span [class]="ui.etiqueta">Audio</span>
+            @if (cargandoAudio) {
+              <p [class]="ui.ayuda + ' !m-0'">Cargando audio…</p>
+            } @else if (audioUrl) {
+              <div class="flex flex-wrap items-center gap-2">
+                <audio [src]="audioUrl" controls class="h-9 min-w-[260px] flex-1"></audio>
+                <button type="button" (click)="descargarAudio()" [class]="ui.botonSecundarioAlto">
+                  <lucide-angular name="download" [size]="14" class="block"></lucide-angular> Descargar
+                </button>
+              </div>
+            } @else {
+              <p [class]="ui.ayuda + ' !m-0'">Esta llamada no tiene grabación disponible.</p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <span [class]="ui.etiqueta">Transcripción</span>
+            <div class="flex max-h-[380px] flex-col gap-2 overflow-y-auto rounded-[10px] border border-[#eef1f5] bg-[#f8fafc] p-3 dark:border-slate-800 dark:bg-slate-950/40">
+              @for (t of llamada.transcripcion; track $index) {
+                @if (t.quien === 'SISTEMA') {
+                  <div class="text-center text-[11.5px] text-[#5f6c80] dark:text-slate-400">{{ segundos(t.seg) }} · {{ t.texto }}</div>
+                } @else {
+                  <div class="flex flex-col gap-0.5" [ngClass]="t.quien === 'CLIENTE' ? 'items-end' : 'items-start'">
+                    <span class="text-[11px] font-semibold text-[#5f6c80] dark:text-slate-400">{{ t.quien === 'BOT' ? 'Bot' : 'Cliente' }} · {{ segundos(t.seg) }}</span>
+                    <span class="max-w-[85%] rounded-xl px-3 py-2 text-[13px] leading-snug"
+                          [ngClass]="t.quien === 'CLIENTE' ? 'bg-[#0f172a] text-white dark:bg-white dark:text-slate-900' : 'bg-white text-[#0f172a] border border-[#e6e9ee] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700'">{{ t.texto }}</span>
+                  </div>
+                }
+              } @empty {
+                <p [class]="ui.ayuda + ' !m-0'">Esta llamada no tiene transcripción (las anteriores a esta versión no la guardaban).</p>
+              }
+            </div>
+          </div>
+        }
       </div>
     </div>
   }
