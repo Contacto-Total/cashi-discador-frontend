@@ -685,8 +685,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return this.llamadas ? Math.max(1, Math.ceil(this.llamadas.total / this.llamadas.tamano)) : 1;
   }
 
-  opcionesDe(texto: string | null): string[] {
-    return texto ? texto.split(',').filter((x) => x) : [];
+  opcionesDe(texto: string | null): { clave: string; veces: number }[] {
+    const veces = new Map<string, number>();
+    for (const o of (texto || '').split(',')) if (o) veces.set(o, (veces.get(o) ?? 0) + 1);
+    return [...veces.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([clave, n]) => ({ clave, veces: n }));
   }
 
   muestraOpcion(o: string): string {
