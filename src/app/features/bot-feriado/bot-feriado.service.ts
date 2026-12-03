@@ -60,9 +60,30 @@ export interface FeriadoContacto {
   intentos: number;
   maxIntentos: number;
   resultado: string | null;
+  uuidUltimaLlamada: string | null;
   prueba: boolean;
   proximoIntentoAt: string | null;
   fechaActualizacion: string;
+}
+
+export interface FeriadoTurno {
+  seg: number;
+  quien: 'BOT' | 'CLIENTE' | 'SISTEMA';
+  texto: string;
+}
+
+export interface FeriadoInteraccion {
+  uuidLlamada: string;
+  telefono: string | null;
+  estado: string;
+  amdResultado: string | null;
+  identidadConfirmada: boolean;
+  opciones: string | null;
+  duracionSeg: number | null;
+  inicio: string | null;
+  fin: string | null;
+  transcripcion: FeriadoTurno[];
+  tieneAudio: boolean;
 }
 
 export interface FeriadoArmado {
@@ -144,6 +165,13 @@ export class BotFeriadoService {
   }
   llamadaPrueba(id: number, telefono: string, documento?: string | null): Observable<FeriadoContacto> {
     return this.http.post<FeriadoContacto>(`${this.api}/colas/${id}/prueba`, { telefono, documento });
+  }
+
+  getInteraccion(uuid: string): Observable<FeriadoInteraccion> {
+    return this.http.get<FeriadoInteraccion>(`${this.api}/interacciones/${encodeURIComponent(uuid)}`);
+  }
+  getAudio(uuid: string): Observable<Blob> {
+    return this.http.get(`${this.api}/interacciones/${encodeURIComponent(uuid)}/audio`, { responseType: 'blob' });
   }
 
   getReporte(desde: string, hasta: string): Observable<FeriadoReporteFila[]> {
