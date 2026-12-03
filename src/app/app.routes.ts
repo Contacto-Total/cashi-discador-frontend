@@ -591,6 +591,12 @@ export const routes: Routes = [
   },
 
   {
+    path: 'bot-feriado',
+    loadComponent: () => import('./features/bot-feriado/bot-feriado.component').then(m => m.BotFeriadoComponent),
+    canActivate: [authGuard, menuAccesoGuard]
+  },
+
+  {
     path: 'bot-agenda',
     loadComponent: () => import('./features/bot-agenda/bot-agenda.component').then(m => m.BotAgendaComponent),
     // sin adminGuard a proposito: el asesor tiene que ver SUS llamadas agendadas.
