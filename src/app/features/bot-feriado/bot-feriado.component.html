@@ -334,22 +334,263 @@
     }
 
     @if (vista === 'reporte') {
-      <div class="flex flex-wrap items-end gap-2.5">
-        <label class="flex flex-col gap-1">
-          <span [class]="ui.etiqueta">Desde</span>
-          <input type="date" [(ngModel)]="desde" [class]="ui.campo">
-        </label>
-        <label class="flex flex-col gap-1">
-          <span [class]="ui.etiqueta">Hasta</span>
-          <input type="date" [(ngModel)]="hasta" [class]="ui.campo">
-        </label>
-        <button type="button" (click)="cargarReporte()" [disabled]="cargandoReporte" [class]="ui.botonPrimario">
-          <lucide-angular name="refresh-cw" [size]="15" class="block"></lucide-angular>
-          {{ cargandoReporte ? 'Cargando…' : 'Ver reporte' }}
-        </button>
+      <div class="flex flex-col gap-3 rounded-xl border border-[#e6e9ee] bg-white px-[18px] py-3.5 dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="flex min-w-[220px] flex-col gap-1">
+            <span [class]="ui.etiqueta">Cola</span>
+            <span class="relative block">
+              <select [ngModel]="filtroCola" (ngModelChange)="cambiarCola($event)" [class]="ui.select" aria-label="Filtrar por cola">
+                <option [ngValue]="null">Todas las colas</option>
+                @for (c of colas; track c.id) {
+                  <option [ngValue]="c.id">{{ c.nombre }} · {{ c.fecha | date:'dd/MM' }}</option>
+                }
+              </select>
+              <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+            </span>
+          </label>
+          <div class="flex flex-col gap-1">
+            <span [class]="ui.etiqueta">Fechas</span>
+            <span class="flex flex-wrap items-center gap-1.5">
+              <button type="button" (click)="soloHoy()" [attr.aria-pressed]="esSoloHoy"
+                      [class]="esSoloHoy ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">Hoy</button>
+              <button type="button" (click)="rangoRapido(30)" [class]="ui.botonSecundarioAlto">Últimos 30 días</button>
+              <span class="block w-[150px]"><input type="date" [(ngModel)]="desde" (change)="cargarReporte()" aria-label="Desde" [class]="ui.campo"></span>
+              <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">a</span>
+              <span class="block w-[150px]"><input type="date" [(ngModel)]="hasta" (change)="cargarReporte()" aria-label="Hasta" [class]="ui.campo"></span>
+            </span>
+          </div>
+          <label class="flex min-w-[220px] flex-1 flex-col gap-1">
+            <span [class]="ui.etiqueta">Buscar</span>
+            <input type="search" [ngModel]="buscarLlamadas" (ngModelChange)="buscar($event)" placeholder="Teléfono o documento" [class]="ui.campo">
+          </label>
+          <button type="button" (click)="cargarReporte()" [disabled]="cargandoReporte" [class]="ui.botonSecundarioAlto" title="Actualizar">
+            <lucide-angular name="refresh-cw" [size]="15" class="block" [class.animate-spin]="cargandoReporte"></lucide-angular> Actualizar
+          </button>
+        </div>
+        @if (hayFiltrosLlamadas) {
+          <div class="flex flex-wrap items-center gap-1.5 border-t border-[#eef1f5] pt-2.5 dark:border-slate-800">
+            <span class="text-[12px] font-semibold text-[#5f6c80] dark:text-slate-400">Filtros:</span>
+            @if (filtroCola != null) {
+              <button type="button" (click)="cambiarCola(null)" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Cola: {{ nombreFiltroCola }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
+            }
+            @if (buscarLlamadas.trim()) {
+              <button type="button" (click)="buscar('')" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Búsqueda: {{ buscarLlamadas.trim() }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
+            }
+            @if (filtroEstado) {
+              <button type="button" (click)="alternarEstado(filtroEstado)" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Resultado: {{ etiquetaResultado(filtroEstado) }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
+            }
+            @if (filtroOpcion) {
+              <button type="button" (click)="alternarOpcion(filtroOpcion)" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Consultó: {{ etiquetaOpcion(filtroOpcion) }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
+            }
+            <button type="button" (click)="limpiarFiltrosLlamadas()" [class]="ui.enlace + ' ml-1'">Limpiar filtros</button>
+          </div>
+        }
       </div>
-      <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
-        <table class="w-full border-collapse">
+
+      @if (resumen; as r) {
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+          @for (k of kpis; track k.clave) {
+            <div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#e6e9ee] bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900" [title]="k.ayuda">
+              <span class="truncate text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">{{ k.etiqueta }}</span>
+              <strong class="truncate text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums" [ngClass]="k.tono">{{ k.valor }}</strong>
+              <span class="truncate text-[12px] tabular-nums text-[#5f6c80] dark:text-slate-400">{{ k.detalle }}</span>
+            </div>
+          }
+        </div>
+
+        @if (!r.total) {
+          <div class="flex min-h-[160px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#c5ccd6] bg-white px-4 text-center dark:border-slate-700 dark:bg-slate-900">
+            <lucide-angular name="phone-off" [size]="20" class="block text-[#5f6c80]"></lucide-angular>
+            <p class="!m-0 text-[13px] font-semibold">Sin llamadas del bot con esos filtros.</p>
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+            <div class="flex flex-col gap-4 rounded-xl border border-[#e6e9ee] bg-white px-[18px] py-4 dark:border-slate-800 dark:bg-slate-900">
+              <div class="flex items-baseline justify-between gap-3">
+                <h3 class="!m-0 !text-[15px] !font-bold">Del marcado al menú</h3>
+                <span class="text-[12px] text-[#5f6c80] dark:text-slate-400"><strong class="font-extrabold tabular-nums text-[#0f172a] dark:text-slate-100">{{ miles(r.total) }}</strong> marcadas</span>
+              </div>
+              <ol class="!m-0 flex list-none flex-col gap-3 !p-0">
+                @for (e of embudo; track e.clave) {
+                  <li class="grid grid-cols-[110px_1fr_170px] items-center gap-3" [title]="e.ayuda">
+                    <span class="text-[13px] font-semibold">{{ e.etiqueta }}</span>
+                    <span class="block h-7 overflow-hidden rounded-md bg-[#eef1f5] dark:bg-slate-800">
+                      <span class="block h-full rounded-md transition-[width] duration-500 ease-out" [ngClass]="e.barra" [style.width.%]="e.ancho"></span>
+                    </span>
+                    <span class="flex items-baseline justify-end gap-2 whitespace-nowrap text-right">
+                      <strong class="text-[16px] font-extrabold tabular-nums">{{ miles(e.n) }}</strong>
+                      <span class="text-[12px] tabular-nums text-[#5f6c80] dark:text-slate-400">{{ e.paso }}</span>
+                    </span>
+                  </li>
+                }
+              </ol>
+              <div class="flex flex-col gap-2 border-t border-[#eef1f5] pt-3 dark:border-slate-800">
+                <span class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">Cómo terminaron · pulsa uno para ver solo esas llamadas</span>
+                <div class="flex h-3 w-full overflow-hidden rounded-full bg-[#eef1f5] dark:bg-slate-800" role="img" aria-label="Reparto de resultados">
+                  @for (t of reparto; track t.clave) {
+                    <span class="block h-full transition-[width] duration-500 ease-out" [ngClass]="t.barra" [style.width.%]="t.ancho" [title]="t.etiqueta + ': ' + miles(t.n)"></span>
+                  }
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (t of reparto; track t.clave) {
+                    <button type="button" (click)="alternarEstado(t.clave)" [attr.aria-pressed]="filtroEstado === t.clave"
+                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] transition-colors"
+                            [ngClass]="filtroEstado === t.clave ? 'border-[#0f172a] bg-[#0f172a] text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-[#e6e9ee] bg-white hover:bg-[#f4f6f9] dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'">
+                      <span class="h-2.5 w-2.5 rounded-[3px]" [ngClass]="t.barra"></span>
+                      {{ t.etiqueta }}
+                      <strong class="font-extrabold tabular-nums">{{ miles(t.n) }}</strong>
+                      <span class="tabular-nums opacity-70">{{ t.pct }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-4 rounded-xl border border-[#e6e9ee] bg-white px-[18px] py-4 dark:border-slate-800 dark:bg-slate-900">
+              <div class="flex items-baseline justify-between gap-3">
+                <h3 class="!m-0 !text-[15px] !font-bold">Qué consultaron</h3>
+                <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">pulsa una opción para filtrar</span>
+              </div>
+              @if (totalConsultas) {
+                <div class="grid flex-1 grid-cols-[160px_1fr] items-center gap-5">
+                  <div class="relative h-[160px] w-[160px]">
+                    <svg viewBox="0 0 200 200" class="h-full w-full" role="img" aria-label="Reparto de opciones consultadas">
+                      <g transform="rotate(-90 100 100)" fill="none" stroke-width="26">
+                        <circle cx="100" cy="100" r="80" class="stroke-[#eef1f5] dark:stroke-slate-800"></circle>
+                        @for (sg of consultas; track sg.clave) {
+                          @if (sg.n) {
+                            <circle cx="100" cy="100" r="80" [attr.pathLength]="totalConsultas"
+                                    [attr.stroke-dasharray]="sg.dash" [attr.stroke-dashoffset]="sg.offset" [ngClass]="sg.trazo"></circle>
+                          }
+                        }
+                      </g>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                      <span class="text-[26px] font-extrabold leading-none tabular-nums">{{ miles(totalConsultas) }}</span>
+                      <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">consultas</span>
+                    </div>
+                  </div>
+                  <ul class="!m-0 flex list-none flex-col divide-y divide-[#eef1f5] !p-0 dark:divide-slate-800">
+                    @for (sg of consultas; track sg.clave) {
+                      <li>
+                        <button type="button" (click)="alternarOpcion(sg.clave)" [attr.aria-pressed]="filtroOpcion === sg.clave"
+                                class="grid w-full grid-cols-[12px_1fr_auto_44px] items-center gap-x-2.5 rounded-md px-1.5 py-2 text-left transition-colors"
+                                [ngClass]="filtroOpcion === sg.clave ? 'bg-[#eef2ff] dark:bg-slate-800' : 'hover:bg-[#f4f6f9] dark:hover:bg-slate-800/60'">
+                          <span class="h-3 w-3 rounded-[3px]" [ngClass]="sg.muestra"></span>
+                          <span class="whitespace-nowrap text-[13px] font-semibold">{{ sg.etiqueta }}</span>
+                          <span class="text-right text-[17px] font-extrabold leading-none tabular-nums">{{ miles(sg.n) }}</span>
+                          <span class="text-right text-[12px] tabular-nums text-[#5f6c80] dark:text-slate-400">{{ sg.pct }}</span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              } @else {
+                <div class="flex flex-1 items-center justify-center rounded-[10px] border border-dashed border-[#c5ccd6] px-4 py-10 text-center dark:border-slate-700">
+                  <p class="!m-0 text-[13px] font-semibold text-[#5f6c80] dark:text-slate-400">Nadie usó el menú todavía.</p>
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (horas.length) {
+            <div class="flex flex-col gap-3 rounded-xl border border-[#e6e9ee] bg-white px-[18px] py-4 dark:border-slate-800 dark:bg-slate-900">
+              <div class="flex flex-wrap items-baseline justify-between gap-3">
+                <h3 class="!m-0 !text-[15px] !font-bold">Llamadas por hora</h3>
+                <span class="flex items-center gap-4 text-[12px] text-[#5f6c80] dark:text-slate-400">
+                  <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-[3px] bg-[#cbd5e1] dark:bg-slate-600"></span>Marcadas</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-[3px] bg-[#d97706] dark:bg-amber-400"></span>Contestaron</span>
+                </span>
+              </div>
+              <div class="flex h-[150px] items-end gap-1.5" role="img" aria-label="Llamadas por hora">
+                @for (h of horas; track h.hora) {
+                  <div class="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" [title]="h.etiqueta + ': ' + miles(h.marcadas) + ' marcadas, ' + miles(h.contestadas) + ' contestaron'">
+                    <span class="text-[11px] font-bold tabular-nums">{{ h.marcadas ? miles(h.marcadas) : '' }}</span>
+                    <div class="relative w-full max-w-[44px] flex-1">
+                      <span class="absolute inset-x-0 bottom-0 rounded-t-[4px] bg-[#cbd5e1] transition-[height] duration-500 dark:bg-slate-600" [style.height.%]="h.alto"></span>
+                      <span class="absolute inset-x-0 bottom-0 rounded-t-[4px] bg-[#d97706] transition-[height] duration-500 dark:bg-amber-400" [style.height.%]="h.altoContestadas"></span>
+                    </div>
+                    <span class="text-[11px] tabular-nums text-[#5f6c80] dark:text-slate-400">{{ h.etiqueta }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        }
+      } @else if (cargandoReporte) {
+        <div class="flex min-h-[200px] items-center justify-center rounded-xl border border-dashed border-[#c5ccd6] bg-white dark:border-slate-700 dark:bg-slate-900">
+          <p class="!m-0 animate-pulse text-[13px] font-semibold text-[#5f6c80] dark:text-slate-400">Calculando los totales…</p>
+        </div>
+      }
+
+      <div class="overflow-hidden rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef1f5] px-[18px] py-3 dark:border-slate-800">
+          <h3 class="!m-0 !text-[15px] !font-bold">Llamadas
+            @if (llamadas) { <span class="ml-1 text-[12px] font-semibold text-[#5f6c80] dark:text-slate-400">{{ miles(llamadas.total) }}</span> }
+          </h3>
+          @if (llamadas && llamadas.total > llamadas.tamano) {
+            <div class="flex items-center gap-2 text-[12.5px]">
+              <button type="button" (click)="cargarLlamadas(paginaLlamadas - 1)" [disabled]="paginaLlamadas === 0 || cargandoLlamadas" [class]="ui.botonSecundario">Anterior</button>
+              <span class="tabular-nums text-[#5f6c80] dark:text-slate-400">Página {{ paginaLlamadas + 1 }} de {{ totalPaginas }}</span>
+              <button type="button" (click)="cargarLlamadas(paginaLlamadas + 1)" [disabled]="paginaLlamadas + 1 >= totalPaginas || cargandoLlamadas" [class]="ui.botonSecundario">Siguiente</button>
+            </div>
+          }
+        </div>
+        <div class="max-h-[70vh] overflow-auto" [class.opacity-60]="cargandoLlamadas">
+          <table class="w-full border-collapse">
+            <thead>
+              <tr>
+                <th [class]="ui.th">Fecha y hora</th>
+                <th [class]="ui.th">Teléfono</th>
+                <th [class]="ui.th">Documento</th>
+                <th [class]="ui.th">Cola</th>
+                <th [class]="ui.th">Resultado</th>
+                <th [class]="ui.th">Consultó</th>
+                <th [class]="ui.thDerecha">Duración</th>
+                <th [class]="ui.thDerecha">Llamada</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of llamadas?.filas ?? []; track l.uuidLlamada) {
+                <tr>
+                  <td [class]="ui.td + ' whitespace-nowrap tabular-nums'">{{ l.inicio ? (l.inicio | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                  <td [class]="ui.td + ' tabular-nums'">{{ l.telefono || '—' }}</td>
+                  <td [class]="ui.td + ' tabular-nums'">{{ l.documento || '—' }} @if (l.prueba) { <span [class]="ui.chipAviso">Prueba</span> }</td>
+                  <td [class]="ui.td">{{ l.cola || '—' }}</td>
+                  <td [class]="ui.td">
+                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px]">
+                      <span class="h-2.5 w-2.5 rounded-[3px]" [ngClass]="tonoEstado(l.estado)"></span>{{ etiquetaResultado(l.estado) }}
+                    </span>
+                  </td>
+                  <td [class]="ui.td">
+                    <span class="flex flex-wrap gap-1">
+                      @for (o of opcionesDe(l.opciones); track $index) {
+                        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] px-1 text-[11px] font-bold text-white" [ngClass]="muestraOpcion(o)" [title]="etiquetaOpcion(o)">{{ o }}</span>
+                      } @empty { <span [class]="ui.ayuda">—</span> }
+                    </span>
+                  </td>
+                  <td [class]="ui.td + ' text-right tabular-nums'">{{ l.duracionSeg != null ? segundos(l.duracionSeg) : '—' }}</td>
+                  <td [class]="ui.td">
+                    <div class="flex justify-end">
+                      <button type="button" (click)="abrirLlamada(l.uuidLlamada)" [class]="ui.botonSecundario">
+                        <lucide-angular name="audio-lines" [size]="13" class="block"></lucide-angular> Ver llamada
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td [class]="ui.td" colspan="8"><span [class]="ui.ayuda">{{ cargandoLlamadas ? 'Cargando llamadas…' : 'Sin llamadas con esos filtros.' }}</span></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      @if (reporte.length) {
+        <details class="rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
+          <summary class="cursor-pointer px-[18px] py-3 text-[14px] font-bold">Resumen por feriado y subcartera</summary>
+          <div class="overflow-x-auto border-t border-[#eef1f5] dark:border-slate-800">
+            <table class="w-full border-collapse">
           <thead>
             <tr>
               <th [class]="ui.th">Feriado</th>
@@ -398,7 +639,9 @@
             }
           </tbody>
         </table>
-      </div>
+          </div>
+        </details>
+      }
     }
   </div>
 

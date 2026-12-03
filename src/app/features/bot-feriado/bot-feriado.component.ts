@@ -6,7 +6,8 @@ import { CLASES } from '../bot-voz/bot-voz.component';
 import { ToastService } from '../../shared/services/toast.service';
 import {
   BotFeriadoService, FeriadoArmado, FeriadoCola, FeriadoColaRequest, FeriadoContacto,
-  FeriadoDia, FeriadoInteraccion, FeriadoReporteFila, FeriadoSolicitud,
+  FeriadoDia, FeriadoFiltroLlamadas, FeriadoInteraccion, FeriadoPaginaLlamadas, FeriadoReporteFila,
+  FeriadoResumenLlamadas, FeriadoSolicitud,
 } from './bot-feriado.service';
 
 type Vista = 'colas' | 'calendario' | 'solicitudes' | 'reporte';
@@ -16,6 +17,34 @@ interface CampoAgregado {
   etiqueta: string;
   valores: { valor: string; etiqueta?: string; n: number }[];
 }
+
+interface Kpi { clave: string; etiqueta: string; valor: string; detalle: string; tono: string; ayuda: string; }
+interface Etapa { clave: string; etiqueta: string; n: number; ancho: number; paso: string; barra: string; ayuda: string; }
+interface Tramo { clave: string; etiqueta: string; n: number; ancho: number; pct: string; barra: string; }
+interface Segmento { clave: string; etiqueta: string; n: number; pct: string; muestra: string; trazo: string; dash: string; offset: number; }
+interface Hora { hora: number; etiqueta: string; marcadas: number; contestadas: number; alto: number; altoContestadas: number; }
+
+const TONO_ESTADO: Record<string, string> = {
+  COMPLETADA: 'bg-[#15803d] dark:bg-emerald-400',
+  COLGO_CLIENTE: 'bg-[#2563eb] dark:bg-blue-400',
+  SIN_RESPUESTA: 'bg-[#d97706] dark:bg-amber-400',
+  SIN_IDENTIDAD: 'bg-[#7c3aed] dark:bg-violet-400',
+  BUZON: 'bg-[#64748b] dark:bg-slate-400',
+  NO_CONTESTA: 'bg-[#cbd5e1] dark:bg-slate-600',
+  OCUPADO: 'bg-[#94a3b8] dark:bg-slate-500',
+  NUMERO_INVALIDO: 'bg-[#f87171] dark:bg-red-300',
+  ERROR: 'bg-[#b91c1c] dark:bg-red-500',
+};
+
+const ORDEN_ESTADO = ['COMPLETADA', 'COLGO_CLIENTE', 'SIN_RESPUESTA', 'SIN_IDENTIDAD', 'BUZON', 'NO_CONTESTA',
+  'OCUPADO', 'NUMERO_INVALIDO', 'ERROR'];
+
+const OPCIONES = [
+  { clave: '1', campo: 'deuda', etiqueta: '1 · Deuda', muestra: 'bg-[#2563eb] dark:bg-blue-400', trazo: 'stroke-[#2563eb] dark:stroke-blue-400' },
+  { clave: '2', campo: 'fecha', etiqueta: '2 · Fecha de pago', muestra: 'bg-[#d97706] dark:bg-amber-400', trazo: 'stroke-[#d97706] dark:stroke-amber-400' },
+  { clave: '3', campo: 'canales', etiqueta: '3 · Dónde pagar', muestra: 'bg-[#15803d] dark:bg-emerald-400', trazo: 'stroke-[#15803d] dark:stroke-emerald-400' },
+  { clave: '4', campo: 'asesor', etiqueta: '4 · Asesor', muestra: 'bg-[#7c3aed] dark:bg-violet-400', trazo: 'stroke-[#7c3aed] dark:stroke-violet-400' },
+] as const;
 
 function hoyIso(desplazamiento = 0): string {
   const d = new Date();
@@ -82,6 +111,23 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   desde = hoyIso(-30);
   hasta = hoyIso(30);
   cargandoReporte = false;
+  readonly hoy = hoyIso();
+  filtroCola: number | null = null;
+  buscarLlamadas = '';
+  filtroEstado: string | null = null;
+  filtroOpcion: string | null = null;
+  resumen: FeriadoResumenLlamadas | null = null;
+  llamadas: FeriadoPaginaLlamadas | null = null;
+  paginaLlamadas = 0;
+  readonly tamanoPagina = 50;
+  cargandoLlamadas = false;
+  kpis: Kpi[] = [];
+  embudo: Etapa[] = [];
+  reparto: Tramo[] = [];
+  consultas: Segmento[] = [];
+  totalConsultas = 0;
+  horas: Hora[] = [];
+  private esperaBusqueda?: ReturnType<typeof setTimeout>;
 
   constructor(private svc: BotFeriadoService, private toast: ToastService) {}
 
@@ -97,6 +143,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.refresco) clearInterval(this.refresco);
+    if (this.esperaBusqueda) clearTimeout(this.esperaBusqueda);
     this.soltarAudio();
   }
 
@@ -201,11 +248,14 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   }
 
   verLlamada(k: FeriadoContacto): void {
-    if (!k.uuidUltimaLlamada) return;
+    if (k.uuidUltimaLlamada) this.abrirLlamada(k.uuidUltimaLlamada);
+  }
+
+  abrirLlamada(uuid: string): void {
     this.soltarAudio();
     this.llamada = null;
     this.cargandoLlamada = true;
-    this.svc.getInteraccion(k.uuidUltimaLlamada).subscribe({
+    this.svc.getInteraccion(uuid).subscribe({
       next: (i) => {
         this.llamada = i;
         this.cargandoLlamada = false;
@@ -545,13 +595,178 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     });
   }
 
+  private get filtroLlamadas(): FeriadoFiltroLlamadas {
+    return { idCola: this.filtroCola, desde: this.desde, hasta: this.hasta, buscar: this.buscarLlamadas,
+             estado: this.filtroEstado, opcion: this.filtroOpcion };
+  }
+
   cargarReporte(): void {
     if (!this.desde || !this.hasta) return;
+    if (this.hasta < this.desde) { this.toast.warning('La fecha «Hasta» es anterior a «Desde»'); return; }
+    if (!this.colas.length) this.cargarColas(true);
     this.cargandoReporte = true;
-    this.svc.getReporte(this.desde, this.hasta).subscribe({
-      next: (r) => { this.reporte = r || []; this.cargandoReporte = false; },
+    this.svc.getResumenLlamadas(this.filtroLlamadas).subscribe({
+      next: (r) => { this.resumen = r; this.armarGraficos(r); this.cargandoReporte = false; },
       error: (e) => { this.cargandoReporte = false; this.error(e, 'No se pudo cargar el reporte'); },
     });
+    this.svc.getReporte(this.desde, this.hasta, this.filtroCola).subscribe({
+      next: (r) => { this.reporte = r || []; },
+      error: () => { this.reporte = []; },
+    });
+    this.cargarLlamadas(0);
+  }
+
+  cargarLlamadas(pagina: number): void {
+    this.cargandoLlamadas = true;
+    this.svc.getLlamadas(this.filtroLlamadas, pagina, this.tamanoPagina).subscribe({
+      next: (p) => { this.llamadas = p; this.paginaLlamadas = p.pagina; this.cargandoLlamadas = false; },
+      error: (e) => { this.cargandoLlamadas = false; this.error(e, 'No se pudieron cargar las llamadas'); },
+    });
+  }
+
+  cambiarCola(id: number | null): void {
+    this.filtroCola = id;
+    this.cargarReporte();
+  }
+
+  rangoRapido(dias: number): void {
+    this.desde = hoyIso(-dias);
+    this.hasta = this.hoy;
+    this.cargarReporte();
+  }
+
+  soloHoy(): void {
+    this.desde = this.hoy;
+    this.hasta = this.hoy;
+    this.cargarReporte();
+  }
+
+  get esSoloHoy(): boolean {
+    return this.desde === this.hoy && this.hasta === this.hoy;
+  }
+
+  buscar(texto: string): void {
+    this.buscarLlamadas = texto;
+    if (this.esperaBusqueda) clearTimeout(this.esperaBusqueda);
+    this.esperaBusqueda = setTimeout(() => this.cargarReporte(), 400);
+  }
+
+  alternarEstado(estado: string): void {
+    this.filtroEstado = this.filtroEstado === estado ? null : estado;
+    this.cargarLlamadas(0);
+  }
+
+  alternarOpcion(opcion: string): void {
+    this.filtroOpcion = this.filtroOpcion === opcion ? null : opcion;
+    this.cargarLlamadas(0);
+  }
+
+  limpiarFiltrosLlamadas(): void {
+    this.filtroCola = null;
+    this.buscarLlamadas = '';
+    this.filtroEstado = null;
+    this.filtroOpcion = null;
+    this.cargarReporte();
+  }
+
+  get hayFiltrosLlamadas(): boolean {
+    return this.filtroCola != null || !!this.buscarLlamadas.trim() || !!this.filtroEstado || !!this.filtroOpcion;
+  }
+
+  get nombreFiltroCola(): string {
+    return this.colas.find((c) => c.id === this.filtroCola)?.nombre ?? `#${this.filtroCola}`;
+  }
+
+  etiquetaOpcion(o: string | null): string {
+    return OPCIONES.find((x) => x.clave === o)?.etiqueta ?? '';
+  }
+
+  get totalPaginas(): number {
+    return this.llamadas ? Math.max(1, Math.ceil(this.llamadas.total / this.llamadas.tamano)) : 1;
+  }
+
+  opcionesDe(texto: string | null): string[] {
+    return texto ? texto.split(',').filter((x) => x) : [];
+  }
+
+  muestraOpcion(o: string): string {
+    return OPCIONES.find((x) => x.clave === o)?.muestra ?? 'bg-[#94a3b8]';
+  }
+
+  tonoEstado(estado: string): string {
+    return TONO_ESTADO[estado] ?? 'bg-[#94a3b8] dark:bg-slate-500';
+  }
+
+  private armarGraficos(r: FeriadoResumenLlamadas): void {
+    const total = r.total;
+    this.kpis = [
+      { clave: 'marcadas', etiqueta: 'Marcadas', valor: this.miles(total), detalle: 'llamadas del bot',
+        tono: '', ayuda: 'Llamadas que hizo el bot en el rango' },
+      { clave: 'contestadas', etiqueta: 'Contestaron', valor: this.miles(r.contestadas), detalle: `${this.pct(r.contestadas, total)} de las marcadas`,
+        tono: 'text-[#92400e] dark:text-amber-300', ayuda: 'Contestó una persona (sin contar buzones)' },
+      { clave: 'identidad', etiqueta: 'Titular confirmado', valor: this.miles(r.identidad), detalle: `${this.pct(r.identidad, r.contestadas)} de las contestadas`,
+        tono: 'text-[#1d4ed8] dark:text-blue-300', ayuda: 'Presionó 1 en el saludo' },
+      { clave: 'asesor', etiqueta: 'Pidieron asesor', valor: this.miles(r.asesor), detalle: `${this.pct(r.asesor, r.identidad)} de los titulares`,
+        tono: 'text-[#6d28d9] dark:text-violet-300', ayuda: 'Presionó 4: quedan en Solicitudes de asesor' },
+      { clave: 'duracion', etiqueta: 'Duración promedio', valor: r.duracionProm != null ? this.duracion(r.duracionProm) : '—',
+        detalle: 'de las contestadas', tono: '', ayuda: 'Promedio de las llamadas contestadas' },
+    ];
+
+    const pasos = [
+      { clave: 'marcadas', etiqueta: 'Marcadas', n: total, barra: 'bg-[#94a3b8] dark:bg-slate-500', ayuda: 'Llamadas del bot' },
+      { clave: 'contestadas', etiqueta: 'Contestaron', n: r.contestadas, barra: 'bg-[#d97706] dark:bg-amber-400', ayuda: 'Contestó una persona' },
+      { clave: 'identidad', etiqueta: 'Titular', n: r.identidad, barra: 'bg-[#2563eb] dark:bg-blue-400', ayuda: 'Confirmó ser el titular' },
+      { clave: 'menu', etiqueta: 'Usó el menú', n: r.usaronMenu, barra: 'bg-[#15803d] dark:bg-emerald-400', ayuda: 'Marcó al menos una opción' },
+      { clave: 'asesor', etiqueta: 'Pidió asesor', n: r.asesor, barra: 'bg-[#7c3aed] dark:bg-violet-400', ayuda: 'Presionó 4' },
+    ];
+    this.embudo = pasos.map((p, i) => ({
+      ...p,
+      ancho: total ? Math.max(p.n ? 1.5 : 0, (p.n * 100) / total) : 0,
+      paso: i === 0 ? '' : `${this.pct(p.n, pasos[i - 1].n)} del paso anterior`,
+    }));
+
+    const estados = Object.keys(r.porEstado || {}).sort((a, b) => {
+      const ia = ORDEN_ESTADO.indexOf(a), ib = ORDEN_ESTADO.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    this.reparto = estados.map((e) => {
+      const n = r.porEstado[e];
+      return { clave: e, etiqueta: this.etiquetaResultado(e), n, ancho: total ? (n * 100) / total : 0,
+               pct: this.pct(n, total), barra: this.tonoEstado(e) };
+    });
+
+    const valores = OPCIONES.map((o) => ({ o, n: Number((r as any)[o.campo]) || 0 }));
+    this.totalConsultas = valores.reduce((a, v) => a + v.n, 0);
+    let acumulado = 0;
+    this.consultas = valores.map(({ o, n }) => {
+      const s: Segmento = { clave: o.clave, etiqueta: o.etiqueta, n, pct: this.pct(n, this.totalConsultas),
+        muestra: o.muestra, trazo: o.trazo, dash: `${n} ${Math.max(0, this.totalConsultas - n)}`, offset: -acumulado };
+      acumulado += n;
+      return s;
+    });
+
+    const porHora = new Map((r.porHora || []).map((h) => [h.hora, h]));
+    const horasConDatos = [...porHora.keys()];
+    this.horas = [];
+    if (horasConDatos.length) {
+      const desde = Math.min(...horasConDatos), hasta = Math.max(...horasConDatos);
+      const max = Math.max(...(r.porHora || []).map((h) => h.marcadas), 1);
+      for (let h = desde; h <= hasta; h++) {
+        const d = porHora.get(h);
+        const marcadas = d?.marcadas ?? 0, contestadas = d?.contestadas ?? 0;
+        this.horas.push({ hora: h, etiqueta: `${String(h).padStart(2, '0')}h`, marcadas, contestadas,
+                          alto: (marcadas * 100) / max, altoContestadas: (contestadas * 100) / max });
+      }
+    }
+  }
+
+  miles(n: number | null | undefined): string {
+    return (n ?? 0).toLocaleString('es-PE');
+  }
+
+  duracion(s: number): string {
+    const t = Math.max(0, Math.round(s));
+    return t < 60 ? `${t} s` : `${Math.floor(t / 60)} min ${t % 60} s`;
   }
 
   pct(n: number, total: number): string {
