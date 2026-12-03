@@ -124,9 +124,16 @@
             <span *ngIf="!p.bajaPorCuotasMes && !p.bajaPorPagoCumplido">Ninguna</span>
           </td>
           <td class="sp-acciones">
+            <!-- TAMBIÉN CON EL PERÍODO ACTIVO (rechazo de QA del 02/12).
+                 El Word pide poder cambiar el marcado "sin regenerar nada", y el
+                 formulario ya bloquea todo lo demás con soloMarcado: con ACTIVO
+                 solo quedan habilitadas las intensidades, las vueltas, los minutos
+                 y los días para reasignar. CERRADO sigue fuera: editar() lo
+                 rechaza y ahí no hay nada que ajustar. -->
             <button type="button" class="sp-btn sp-btn-chico"
-                    *ngIf="p.estado === 'BORRADOR'" [disabled]="saving" (click)="editar(p)">
-              Editar
+                    *ngIf="p.estado === 'BORRADOR' || p.estado === 'ACTIVO'"
+                    [disabled]="saving" (click)="editar(p)">
+              {{ p.estado === 'ACTIVO' ? 'Editar marcado' : 'Editar' }}
             </button>
             <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
                     *ngIf="p.estado === 'BORRADOR'" [disabled]="saving" (click)="activar(p)">

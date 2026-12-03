@@ -135,12 +135,16 @@ type MotivoDeParada = 'terminado' | 'fuera-de-horario' | 'error';
                 {{ nombreAsesor }}<span *ngIf="subPortfolioId"> · Subcartera {{ subPortfolioId }}</span>
               </span>
             </div>
+            <!-- El corte solo se pinta si DE VERDAD hay uno. Mirar fueraDeHorario no
+                 alcanzaba: cuando el asesor no tiene lista ese campo venía sin valor,
+                 el *ngIf lo leía como "sí hay corte" y el encabezado salía
+                 "--:-- – --:-- · vuelta de" (rechazo de QA del 02/12). -->
             <span class="text-sm text-slate-500 dark:text-gray-400" *ngIf="miEstado">
-              <ng-container *ngIf="!miEstado.fueraDeHorario">
+              <ng-container *ngIf="miEstado.corteInicio && miEstado.corteFin">
                 Corte horario {{ hora(miEstado.corteInicio) }} – {{ hora(miEstado.corteFin) }}
                 · vuelta {{ miEstado.vuelta }} de {{ miEstado.vueltasTotal }}
               </ng-container>
-              <ng-container *ngIf="miEstado.fueraDeHorario">
+              <ng-container *ngIf="!miEstado.corteInicio && miEstado.tieneLista">
                 <span class="text-amber-600 dark:text-amber-400 font-medium">Fuera del horario de seguimiento</span>
               </ng-container>
             </span>
