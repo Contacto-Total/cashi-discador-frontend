@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BaseChartDirective } from 'ng2-charts';
+import { BotonDirective } from '../shared/ui/boton.directive';
 import {
   BarController, BarElement, CategoryScale, Chart, ChartConfiguration, Legend, LineController, LineElement,
   LinearScale, Plugin, PointElement, Tooltip
@@ -21,7 +22,7 @@ const ROJO = '#dc2626';
 const TEXTO = '#1b2422';
 const POR_PAGINA = 50;
 
-type FiltroDetalle = 'todos' | 'op' | 'sale';
+type FiltroDetalle = 'todos' | 'op' | 'sale' | 'optimo';
 type VistaComparacion = 'total' | 'grupo';
 
 /** Escribe el valor encima de cada barra o punto. */
@@ -53,7 +54,7 @@ function etiquetas(formato: (v: number, dataset: number, i: number) => string | 
 @Component({
   selector: 'app-fluctuacion-cartera',
   standalone: true,
-  imports: [CommonModule, FormsModule, BaseChartDirective],
+  imports: [CommonModule, FormsModule, BaseChartDirective, BotonDirective],
   templateUrl: './fluctuacion-cartera.page.html'
 })
 export class FluctuacionCarteraPage implements OnInit {
@@ -310,12 +311,25 @@ export class FluctuacionCarteraPage implements OnInit {
 
   readonly scoreAnterior = computed(() => this.datos()?.previo?.score ?? null);
 
+  /** CJ que perdieron el óptimo de cancelación, por CJ; vacío en subcarteras sin óptimo. */
+  readonly optimoPorCj = computed(() => new Map((this.datos()?.optimoRetirado ?? []).map(o => [o.cj, o])));
+
+  /** Filtros del detalle; «Sin óptimo» solo cuando hay CJ que lo perdieron. */
+  readonly filtrosDetalle = computed<{ v: FiltroDetalle; t: string }[]>(() => {
+    const n = this.optimoPorCj().size;
+    return [
+      { v: 'todos', t: 'Todos' }, { v: 'op', t: 'Con oportunidad o promesa' }, { v: 'sale', t: 'Salieron' },
+      ...(n ? [{ v: 'optimo' as FiltroDetalle, t: `Sin óptimo (${n})` }] : []),
+    ];
+  });
+
   readonly detalleFiltrado = computed<FilaDetalle[]>(() => {
     const filas = this.datos()?.detalle ?? [];
     const f = this.filtro();
     const q = this.busqueda().trim();
     return filas.filter(r =>
-      (f === 'todos' || (f === 'op' && r.conOportunidadOPromesa) || (f === 'sale' && r.asignacion === 'SALIO'))
+      (f === 'todos' || (f === 'op' && r.conOportunidadOPromesa) || (f === 'sale' && r.asignacion === 'SALIO')
+        || (f === 'optimo' && this.optimoPorCj().has(r.cj)))
       && (!q || (r.documento ?? '').includes(q) || r.cj.includes(q)));
   });
 
@@ -329,6 +343,13 @@ export class FluctuacionCarteraPage implements OnInit {
   cambiarFiltro(f: FiltroDetalle): void {
     this.filtro.set(f);
     this.pagina.set(0);
+  }
+
+  /** Desde el aviso: filtra el detalle a los CJ sin óptimo y lo lleva a la vista. */
+  verSinOptimo(): void {
+    this.busqueda.set('');
+    this.cambiarFiltro('optimo');
+    document.getElementById('fc-detalle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   buscar(q: string): void {

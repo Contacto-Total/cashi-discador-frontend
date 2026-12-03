@@ -81,6 +81,16 @@ export interface AlertaFluctuacion {
   filas: FilaAlerta[];
 }
 
+/** CJ asignado que llega sin óptimo de cancelación y lo tuvo en una carga anterior. */
+export interface FilaOptimoRetirado {
+  documento: string | null;
+  cj: string;
+  capital: number;
+  optimoAnterior: number;
+  ultimaConOptimo: string;
+  sinOptimoDesde: string;
+}
+
 export type Asignacion = 'ASIGNADO' | 'MANTIENE' | 'ENTRO' | 'SALIO';
 
 export interface FilaDetalle {
@@ -113,6 +123,8 @@ export interface DashboardFluctuacion {
   entraron: GrupoFluctuacion;
   oportunidades: FilaOportunidad[];
   alerta: AlertaFluctuacion;
+  /** Null si la subcartera no tiene óptimo de cancelación. */
+  optimoRetirado: FilaOptimoRetirado[] | null;
   detalle: FilaDetalle[];
   cjSinDatos: number;
   desdeGestiones: string;
