@@ -438,7 +438,7 @@
                             [ngClass]="filtroEstado === t.clave ? 'border-[#0f172a] bg-[#0f172a] text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-[#e6e9ee] bg-white hover:bg-[#f4f6f9] dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'">
                       <span class="h-2.5 w-2.5 rounded-[3px]" [ngClass]="t.barra"></span>
                       {{ t.etiqueta }}
-                      <strong class="font-extrabold tabular-nums">{{ miles(t.n) }}</strong>
+                      <strong class="font-extrabold tabular-nums [color:inherit]">{{ miles(t.n) }}</strong>
                       <span class="tabular-nums opacity-70">{{ t.pct }}</span>
                     </button>
                   }
@@ -564,8 +564,9 @@
                   </td>
                   <td [class]="ui.td">
                     <span class="flex flex-wrap gap-1">
-                      @for (o of opcionesDe(l.opciones); track $index) {
-                        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] px-1 text-[11px] font-bold text-white" [ngClass]="muestraOpcion(o)" [title]="etiquetaOpcion(o)">{{ o }}</span>
+                      @for (o of opcionesDe(l.opciones); track o.clave) {
+                        <span class="inline-flex h-5 items-center gap-1 rounded-[5px] px-1.5 text-[11px] font-bold text-white" [ngClass]="muestraOpcion(o.clave)"
+                              [title]="etiquetaOpcion(o.clave) + (o.veces > 1 ? ' · ' + o.veces + ' veces' : '')">{{ o.clave }}@if (o.veces > 1) {<span class="font-semibold opacity-80">×{{ o.veces }}</span>}</span>
                       } @empty { <span [class]="ui.ayuda">—</span> }
                     </span>
                   </td>
