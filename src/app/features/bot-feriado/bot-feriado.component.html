@@ -232,6 +232,22 @@
               <button type="button" (click)="nuevoDia()" [class]="ui.botonSecundarioAlto">Cancelar</button>
             }
           </div>
+          <div class="mt-1 flex flex-col gap-2 border-t border-[#e6e9ee] pt-3 dark:border-slate-800">
+            <span [class]="ui.etiqueta">Feriados nacionales</span>
+            <span [class]="ui.ayuda">Agrega de una vez los feriados nacionales que faltan del año, desde hoy, con el horario y los valores de arriba por defecto. Los que ya están registrados no se tocan.</span>
+            <div class="flex gap-2">
+              <span class="relative block w-[110px]">
+                <select [(ngModel)]="anioNacionales" aria-label="Año" [class]="ui.select">
+                  @for (a of aniosNacionales; track a) { <option [ngValue]="a">{{ a }}</option> }
+                </select>
+                <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+              </span>
+              <button type="button" (click)="cargarNacionales()" [disabled]="cargandoNacionales" [class]="ui.botonSecundarioAlto">
+                <lucide-angular name="calendar-plus" [size]="15" class="block"></lucide-angular>
+                {{ cargandoNacionales ? 'Cargando…' : 'Cargar feriados nacionales' }}
+              </button>
+            </div>
+          </div>
         </section>
 
         <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
