@@ -110,6 +110,51 @@ export interface FeriadoReporteFila {
   duracionPromedioSeg: number | null;
 }
 
+export interface FeriadoFiltroLlamadas {
+  idCola: number | null;
+  desde: string;
+  hasta: string;
+  buscar: string;
+  estado?: string | null;
+  opcion?: string | null;
+}
+
+export interface FeriadoResumenLlamadas {
+  total: number;
+  contestadas: number;
+  identidad: number;
+  usaronMenu: number;
+  deuda: number;
+  fecha: number;
+  canales: number;
+  asesor: number;
+  duracionProm: number | null;
+  porEstado: Record<string, number>;
+  porHora: { hora: number; marcadas: number; contestadas: number }[];
+}
+
+export interface FeriadoLlamadaFila {
+  uuidLlamada: string;
+  inicio: string | null;
+  telefono: string | null;
+  documento: string | null;
+  idCola: number | null;
+  cola: string | null;
+  prueba: boolean;
+  estado: string;
+  identidadConfirmada: boolean;
+  opciones: string | null;
+  duracionSeg: number | null;
+  pidioAsesor: boolean;
+}
+
+export interface FeriadoPaginaLlamadas {
+  total: number;
+  pagina: number;
+  tamano: number;
+  filas: FeriadoLlamadaFila[];
+}
+
 export interface FeriadoSolicitud {
   id: number;
   fechaFeriado: string;
@@ -174,8 +219,25 @@ export class BotFeriadoService {
     return this.http.get(`${this.api}/interacciones/${encodeURIComponent(uuid)}/audio`, { responseType: 'blob' });
   }
 
-  getReporte(desde: string, hasta: string): Observable<FeriadoReporteFila[]> {
-    return this.http.get<FeriadoReporteFila[]>(`${this.api}/reporte`, { params: { desde, hasta } });
+  getReporte(desde: string, hasta: string, idCola: number | null): Observable<FeriadoReporteFila[]> {
+    const params: Record<string, string> = { desde, hasta };
+    if (idCola != null) params['idCola'] = String(idCola);
+    return this.http.get<FeriadoReporteFila[]>(`${this.api}/reporte`, { params });
+  }
+  getResumenLlamadas(f: FeriadoFiltroLlamadas): Observable<FeriadoResumenLlamadas> {
+    return this.http.get<FeriadoResumenLlamadas>(`${this.api}/llamadas/resumen`, { params: this.paramsLlamadas(f) });
+  }
+  getLlamadas(f: FeriadoFiltroLlamadas, pagina: number, tamano: number): Observable<FeriadoPaginaLlamadas> {
+    const params = { ...this.paramsLlamadas(f), pagina: String(pagina), tamano: String(tamano) };
+    return this.http.get<FeriadoPaginaLlamadas>(`${this.api}/llamadas`, { params });
+  }
+  private paramsLlamadas(f: FeriadoFiltroLlamadas): Record<string, string> {
+    const p: Record<string, string> = { desde: f.desde, hasta: f.hasta };
+    if (f.idCola != null) p['idCola'] = String(f.idCola);
+    if (f.buscar.trim()) p['buscar'] = f.buscar.trim();
+    if (f.estado) p['estado'] = f.estado;
+    if (f.opcion) p['opcion'] = f.opcion;
+    return p;
   }
   getSolicitudes(estado?: string | null): Observable<FeriadoSolicitud[]> {
     return this.http.get<FeriadoSolicitud[]>(`${this.api}/solicitudes`, { params: estado ? { estado } : {} });
