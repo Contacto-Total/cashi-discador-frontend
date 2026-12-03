@@ -103,6 +103,9 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   diaForm: FeriadoDia = this.diaVacio();
   editandoDia = false;
   guardandoDia = false;
+  readonly aniosNacionales = [new Date().getFullYear(), new Date().getFullYear() + 1];
+  anioNacionales = this.aniosNacionales[0];
+  cargandoNacionales = false;
 
   solicitudes: FeriadoSolicitud[] = [];
   estadoSolicitudes: 'PENDIENTE' | 'ATENDIDA' | '' = 'PENDIENTE';
@@ -570,6 +573,20 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
         this.cargarDias();
       },
       error: (e) => { this.guardandoDia = false; this.error(e, 'No se pudo guardar el feriado'); },
+    });
+  }
+
+  cargarNacionales(): void {
+    this.cargandoNacionales = true;
+    this.svc.cargarNacionales(this.anioNacionales).subscribe({
+      next: (r) => {
+        this.cargandoNacionales = false;
+        const ya = r.existentes ? ` (${r.existentes} ya estaban registrados)` : '';
+        if (r.creados) this.toast.success(`Se agregaron ${r.creados} feriados nacionales de ${r.anio}${ya}`);
+        else this.toast.warning(`No hay feriados nacionales nuevos por agregar en ${r.anio}${ya}`);
+        this.cargarDias();
+      },
+      error: (e) => { this.cargandoNacionales = false; this.error(e, 'No se pudieron cargar los feriados nacionales'); },
     });
   }
 

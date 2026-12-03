@@ -180,6 +180,9 @@ export class BotFeriadoService {
   guardarDia(d: FeriadoDia): Observable<FeriadoDia> {
     return this.http.post<FeriadoDia>(`${this.api}/dias`, d);
   }
+  cargarNacionales(anio: number): Observable<{ anio: number; creados: number; existentes: number }> {
+    return this.http.post<{ anio: number; creados: number; existentes: number }>(`${this.api}/dias/nacionales`, null, { params: { anio } });
+  }
   eliminarDia(id: number): Observable<void> {
     return this.http.delete<void>(`${this.api}/dias/${id}`);
   }
