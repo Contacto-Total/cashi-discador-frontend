@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
-import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CampaignAdminService, GrupoAsesor } from '../../../core/services/campaign-admin.service';
 import { Subject, Subscription, debounceTime, forkJoin, of, switchMap, catchError } from 'rxjs';
 import { TenantService } from '../../../maintenance/services/tenant.service';
 import { PortfolioService } from '../../../maintenance/services/portfolio.service';
@@ -12,22 +12,34 @@ import { Portfolio, SubPortfolio } from '../../../maintenance/models/portfolio.m
 import { ControlIntensidadService } from '../../control-intensidad/control-intensidad.service';
 import {
   CampaignContingenciaService, ColumnaBase, FiltroContingencia, FilasContingencia,
-  PrioridadContingencia, TipoFiltro, UsuarioAcceso, ValorColumna, VACIO
+  PrioridadContingencia, TelefonosContingencia, TipoFiltro, UsuarioAcceso, ValorColumna, VACIO
 } from './campaign-contingencia.service';
 import { AuthService } from '../../../core/services/auth.service';
 
 const TAMANO_PAGINA = 50;
-const MAX_PRIORIDAD = 5;
+
+/** Grupos del selector de columnas, en el orden en que salen en la tabla. */
+export const GRUPOS_COLUMNAS: { id: string; nombre: string; nota?: string }[] = [
+  { id: 'cliente', nombre: 'Datos de cliente', nota: 'Columnas del archivo de la subcartera que traen datos, con el nombre de Config. Cabeceras.' },
+  { id: 'estados', nombre: 'Estados de cliente', nota: 'MM, MH y UE ya los calcula Cashi. El del mes pasado se calcula con las gestiones del mes anterior.' },
+  { id: 'gestion', nombre: 'Gestión' },
+  { id: 'pdp', nombre: 'PDPs', nota: 'PDP rotas sale de dos formas: las del mes en curso y todas las del cliente (histórico).' },
+  { id: 'ofmes', nombre: 'Oferta mes', nota: 'Una columna por cada monto de Configurar montos, incluida la deuda total.' },
+  { id: 'ofant', nombre: 'Oferta mes anterior', nota: 'Los mismos montos, de la foto del cierre del mes pasado.' },
+  { id: 'comp', nombre: 'Comparación de oferta', nota: 'Mejora, Empeora o Mantiene frente al mes anterior.' },
+  { id: 'riesgo', nombre: 'Riesgo o clúster', nota: 'El dato llega más adelante. Mientras tanto sale vacía.' },
+];
+const ESTADOS_CLIENTE = ['_mm', '_mh', '_ue', '_mmp'];
 
 /**
  * Campaña de contingencia (REQ-038): la base de la subcartera como en Excel. Se excluyen filas con
- * filtros por columna, se ordena la prioridad de discado y se crea la campaña con lo que queda.
+ * filtros por columna, se ordena por cualquier columna y se crea la campaña con lo que queda, en ese orden.
  * No guarda los filtros: cada campaña se arma de nuevo.
  */
 @Component({
   selector: 'app-campaign-contingencia',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule, DragDropModule],
+  imports: [CommonModule, FormsModule, RouterLink, LucideAngularModule],
   templateUrl: './campaign-contingencia.component.html'
 })
 export class CampaignContingenciaComponent implements OnInit, OnDestroy {
@@ -36,6 +48,7 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
   private portfolioService = inject(PortfolioService);
   private controlIntensidad = inject(ControlIntensidadService);
   private router = inject(Router);
+  private campaignAdmin = inject(CampaignAdminService);
 
   // ── Accesos: solo un ADMIN ve el botón y decide a quién se le da la contingencia ──
   readonly esAdmin = inject(AuthService).hasAnyRole('ADMIN');
@@ -47,7 +60,6 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
   guardandoAcceso = new Set<number>();
 
   readonly VACIO = VACIO;
-  readonly MAX_PRIORIDAD = MAX_PRIORIDAD;
 
   // Base
   tenants: Tenant[] = [];
@@ -59,11 +71,29 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
   columnas: ColumnaBase[] = [];
   cargandoColumnas = false;
 
-  // Filtros, prioridad y tabla
+  // Columnas que se ven: arranca con pocas y se suman por grupo
+  readonly GRUPOS = GRUPOS_COLUMNAS;
+  visibles = new Set<string>();
+  panelColumnas = false;
+  panelTop = 0;
+  panelLeft = 0;
+  gruposAbiertos = new Set<string>(['cliente']);
+
+  // Filtros, orden y tabla. El orden de la tabla es el orden en que se marcará la campaña.
   filtros: FiltroContingencia[] = [];
   excluyePorFiltro: Record<string, number> = {};
-  prioridad: PrioridadContingencia[] = [];
-  columnaNuevaPrioridad = '';
+  orden: PrioridadContingencia | null = null;
+
+  // Teléfonos y asesores (mismos campos que Nueva campaña)
+  readonly OPCIONES_TELEFONOS = [1, 2, 3, 0];
+  readonly TIPOS_TELEFONO = [
+    { codigo: 'CELULAR' as const, nombre: 'Num. Celulares' },
+    { codigo: 'FIJO' as const, nombre: 'Tlf. Fijos' }
+  ];
+  maxTelefonosPorCliente = 1;
+  tiposTelefono = new Set<'CELULAR' | 'FIJO'>(['CELULAR', 'FIJO']);
+  grupos: GrupoAsesor[] = [];
+  idGrupoAsesores: number | null = null;
   resultado: FilasContingencia | null = null;
   pagina = 0;
   cargando = false;
@@ -153,15 +183,25 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
     this.columnas = [];
     this.filtros = [];
     this.excluyePorFiltro = {};
-    this.prioridad = [];
+    this.orden = null;
+    this.grupos = [];
+    this.idGrupoAsesores = null;
     this.resultado = null;
     this.error = '';
     this.cerrarFiltro();
     if (this.idSubcartera <= 0) return;
+    this.campaignAdmin.getGruposBySubcartera(this.idSubcartera).subscribe({
+      next: g => {
+        this.grupos = g;
+        this.idGrupoAsesores = g.find(x => x.esDefault)?.id ?? g[0]?.id ?? null;
+      },
+      error: () => this.grupos = []
+    });
     this.cargandoColumnas = true;
     this.api.columnas(this.idSubcartera).subscribe({
       next: cols => {
         this.columnas = cols;
+        this.visibles = new Set(this.columnasIniciales());
         this.cargandoColumnas = false;
         this.recargar();
       },
@@ -183,7 +223,8 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
     this.cargando = true;
     this.error = '';
     this.cargaSub?.unsubscribe();
-    const tabla$ = this.api.filas(this.idSubcartera, this.filtros, this.prioridad, this.pagina, TAMANO_PAGINA);
+    const tabla$ = this.api.filas(this.idSubcartera, this.filtros, this.prioridadDeOrden, this.pagina, TAMANO_PAGINA,
+      this.tiposTelefono.size ? this.telefonos : undefined);
     // Lo que excluye cada filtro = filas que quedarían sin él - filas que quedan con todos.
     const sin$ = conConteos && this.filtros.length
       ? forkJoin(this.filtros.map(f =>
@@ -225,6 +266,90 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
     return this.resultado ? Math.min((this.pagina + 1) * TAMANO_PAGINA, this.resultado.quedan) : 0;
   }
 
+  // ------------------------------------------------------------ columnas visibles
+
+  /** Documento y nombre del cliente. */
+  private columnasIniciales(): string[] {
+    return this.columnas.filter(c => (c.grupo ?? 'cliente') === 'cliente').slice(0, 2).map(c => c.columna);
+  }
+
+  grupoDe(c: ColumnaBase): string {
+    return c.grupo ?? 'cliente';
+  }
+
+  get columnasVisibles(): ColumnaBase[] {
+    return this.GRUPOS.flatMap(g => this.columnas.filter(c => this.grupoDe(c) === g.id && this.visibles.has(c.columna)));
+  }
+
+  /** Tramos de columnas seguidas del mismo grupo, para la fila de grupos de la cabecera. */
+  get tramosGrupo(): { nombre: string; n: number }[] {
+    const tramos: { id: string; nombre: string; n: number }[] = [];
+    for (const c of this.columnasVisibles) {
+      const g = this.grupoDe(c);
+      const ult = tramos[tramos.length - 1];
+      if (ult && ult.id === g) ult.n++;
+      else tramos.push({ id: g, nombre: this.GRUPOS.find(x => x.id === g)?.nombre ?? '', n: 1 });
+    }
+    return tramos;
+  }
+
+  columnasDelGrupo(g: string): ColumnaBase[] {
+    return this.columnas.filter(c => this.grupoDe(c) === g);
+  }
+
+  esFija(c: ColumnaBase): boolean {
+    return c.columna === 'documento';
+  }
+
+  vistasDelGrupo(g: string): number {
+    return this.columnasDelGrupo(g).filter(c => this.visibles.has(c.columna)).length;
+  }
+
+  todoElGrupo(g: string): boolean {
+    return this.columnasDelGrupo(g).filter(c => !this.esFija(c)).every(c => this.visibles.has(c.columna));
+  }
+
+  parteDelGrupo(g: string): boolean {
+    return !this.todoElGrupo(g) && this.columnasDelGrupo(g).some(c => !this.esFija(c) && this.visibles.has(c.columna));
+  }
+
+  abrirColumnas(ev: MouseEvent): void {
+    ev.stopPropagation();
+    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    this.panelTop = Math.min(r.bottom + 6, window.innerHeight - 580);
+    this.panelLeft = Math.max(8, Math.min(r.left, window.innerWidth - 380));
+    this.cerrarFiltro();
+    this.panelColumnas = true;
+  }
+
+  alternarGrupoAbierto(g: string): void {
+    if (this.gruposAbiertos.has(g)) this.gruposAbiertos.delete(g);
+    else this.gruposAbiertos.add(g);
+  }
+
+  alternarColumna(c: ColumnaBase): void {
+    if (this.esFija(c)) return;
+    if (this.visibles.has(c.columna)) this.visibles.delete(c.columna);
+    else this.visibles.add(c.columna);
+    this.visibles = new Set(this.visibles);
+  }
+
+  alternarGrupo(g: string): void {
+    const marcar = !this.todoElGrupo(g);
+    this.columnasDelGrupo(g).filter(c => !this.esFija(c))
+      .forEach(c => marcar ? this.visibles.add(c.columna) : this.visibles.delete(c.columna));
+    this.visibles = new Set(this.visibles);
+    this.gruposAbiertos.add(g);
+  }
+
+  columnasDeInicio(): void {
+    this.visibles = new Set(this.columnasIniciales());
+  }
+
+  esEstado(columna: string): boolean {
+    return ESTADOS_CLIENTE.includes(columna);
+  }
+
   // ------------------------------------------------------------ filtro de una columna
 
   tieneFiltro(c: ColumnaBase): boolean {
@@ -239,7 +364,7 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
     }
     const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
     const ancho = 300;
-    this.popTop = Math.min(r.bottom + 4, window.innerHeight - 440);
+    this.popTop = Math.min(r.bottom + 4, window.innerHeight - 540);
     this.popLeft = Math.max(8, Math.min(r.right - ancho, window.innerWidth - ancho - 8));
     this.abierta = c;
     this.buscar = '';
@@ -265,7 +390,8 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.abierta) this.cerrarFiltro();
+    if (this.panelColumnas) this.panelColumnas = false;
+    else if (this.abierta) this.cerrarFiltro();
     else if (this.modalGenerar && !this.generando) this.cerrarGenerar();
   }
 
@@ -367,34 +493,72 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
     return s !== null && s !== undefined && `${s}`.trim() !== '' && !isNaN(Number(s));
   }
 
-  // ------------------------------------------------------------ prioridad
+  // ------------------------------------------------------------ orden
 
-  get columnasParaPrioridad(): ColumnaBase[] {
-    return this.columnas.filter(c => !this.prioridad.some(p => p.columna === c.columna));
+  /** Textos del orden según el tipo: letras de A a Z, números de menor a mayor, estados por jerarquía. */
+  textosOrden(c: ColumnaBase): [string, string] {
+    if (this.esEstado(c.columna)) return ['de peor a mejor', 'de mejor a peor'];
+    if (c.tipo === 'NUMERO') return ['de menor a mayor', 'de mayor a menor'];
+    if (c.tipo === 'FECHA') return ['de la más antigua a la más reciente', 'de la más reciente a la más antigua'];
+    return ['de A a Z', 'de Z a A'];
   }
 
-  agregarPrioridad(): void {
-    if (!this.columnaNuevaPrioridad || this.prioridad.length >= MAX_PRIORIDAD) return;
-    this.prioridad = [...this.prioridad, { columna: this.columnaNuevaPrioridad, direccion: 'DESC' }];
-    this.columnaNuevaPrioridad = '';
-    this.recargarSoloOrden();
+  direccionDe(c: ColumnaBase): 'ASC' | 'DESC' | null {
+    return this.orden?.columna === c.columna ? this.orden.direccion : null;
   }
 
-  quitarPrioridad(i: number): void {
-    this.prioridad = this.prioridad.filter((_, j) => j !== i);
-    this.recargarSoloOrden();
+  /** Clic en el título: A-Z → Z-A → sin orden. */
+  alternarOrden(c: ColumnaBase): void {
+    const d = this.direccionDe(c);
+    this.ordenarPor(c, d === null ? 'ASC' : d === 'ASC' ? 'DESC' : null);
   }
 
-  moverPrioridad(ev: CdkDragDrop<PrioridadContingencia[]>): void {
-    if (ev.previousIndex === ev.currentIndex) return;
-    moveItemInArray(this.prioridad, ev.previousIndex, ev.currentIndex);
-    this.prioridad = [...this.prioridad];
-    this.recargarSoloOrden();
-  }
-
-  recargarSoloOrden(): void {
+  ordenarPor(c: ColumnaBase, direccion: 'ASC' | 'DESC' | null): void {
+    this.orden = direccion ? { columna: c.columna, direccion } : null;
+    this.cerrarFiltro();
     this.pagina = 0;
     this.cargar(false);
+  }
+
+  get textoOrdenActual(): string {
+    const c = this.orden && this.columnas.find(x => x.columna === this.orden!.columna);
+    return c ? `${c.nombre} ${this.textosOrden(c)[this.orden!.direccion === 'ASC' ? 0 : 1]}` : '';
+  }
+
+  private get prioridadDeOrden(): PrioridadContingencia[] {
+    return this.orden ? [this.orden] : [];
+  }
+
+  // ------------------------------------------------------------ teléfonos
+
+  get telefonos(): TelefonosContingencia {
+    return { maxPorCliente: this.maxTelefonosPorCliente, tipos: [...this.tiposTelefono] };
+  }
+
+  elegirMaxTelefonos(n: number): void {
+    this.maxTelefonosPorCliente = n;
+    this.cargar(false);
+  }
+
+  alternarTipoTelefono(t: 'CELULAR' | 'FIJO'): void {
+    if (this.tiposTelefono.has(t)) this.tiposTelefono.delete(t);
+    else this.tiposTelefono.add(t);
+    this.tiposTelefono = new Set(this.tiposTelefono);
+    this.cargar(false);
+  }
+
+  get descripcionTelefonos(): string {
+    const n = this.maxTelefonosPorCliente;
+    return n === 0 ? 'Se marcan todos los números del cliente.'
+      : `Se marca${n === 1 ? ' el mejor número' : `n los ${n} mejores números`} del cliente, según la regla de Gestión de tenores.`;
+  }
+
+  textoGrupo(g: GrupoAsesor): string {
+    return `${g.nombre}${g.esDefault ? ' — por defecto (todos)' : ''} (${g.totalMiembros} asesor(es))`;
+  }
+
+  get grupoElegido(): GrupoAsesor | undefined {
+    return this.grupos.find(g => g.id === this.idGrupoAsesores);
   }
 
   // ------------------------------------------------------------ generar
@@ -404,7 +568,7 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
   }
 
   abrirGenerar(): void {
-    if (!this.resultado || this.resultado.quedan === 0) return;
+    if (!this.resultado || this.resultado.clientes === 0 || !this.tiposTelefono.size) return;
     const ahora = new Date();
     const fin = new Date(ahora);
     fin.setHours(20, 0, 0, 0);
@@ -437,7 +601,9 @@ export class CampaignContingenciaComponent implements OnInit, OnDestroy {
     this.api.generar({
       idSubcartera: this.idSubcartera,
       filtros: this.filtros,
-      prioridad: this.prioridad,
+      prioridad: this.prioridadDeOrden,
+      telefonos: this.telefonos,
+      idGrupoAsesores: this.idGrupoAsesores,
       nombre: this.nombre.trim(),
       fechaInicio: this.fechaInicio,
       fechaFin: this.fechaFin,

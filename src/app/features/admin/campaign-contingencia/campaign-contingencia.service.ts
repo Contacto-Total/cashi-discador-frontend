@@ -8,6 +8,12 @@ export interface ColumnaBase {
   columna: string;
   nombre: string;
   tipo: 'TEXTO' | 'NUMERO' | 'FECHA' | 'SINO';
+  /** Grupo del selector de columnas (REQ-038). */
+  grupo?: string;
+  /** Nombre corto para la cabecera cuando el grupo ya lo explica (LTD bajo Oferta mes). */
+  corto?: string;
+  /** Código del estado (MM, MH, UE) para el selector. */
+  cod?: string;
 }
 
 export type TipoFiltro = 'LISTA' | 'MENOR' | 'MAYOR' | 'IGUAL' | 'ENTRE' | 'VACIO' | 'RANGO_FECHA';
@@ -32,7 +38,18 @@ export interface FilasContingencia {
   base: number;
   quedan: number;
   clientes: number;
+  /** Números que se marcarían con la configuración de teléfonos. */
+  numeros?: number;
+  /** Clientes que no tienen ningún número del tipo elegido. */
+  sinNumero?: number;
   filas: Record<string, unknown>[];
+}
+
+/** Qué números se marcan por cliente (mismos campos que Nueva campaña). */
+export interface TelefonosContingencia {
+  /** 0 = todos */
+  maxPorCliente: number;
+  tipos: ('CELULAR' | 'FIJO')[];
 }
 
 export interface ValorColumna {
@@ -50,6 +67,8 @@ export interface GenerarContingencia {
   fechaFin: string;
   modoDiscado: 'MANUAL' | 'PROGRESSIVE' | 'PREDICTIVE';
   intensidad: number | null;
+  telefonos: TelefonosContingencia;
+  idGrupoAsesores: number | null;
 }
 
 export interface UsuarioAcceso {
@@ -73,8 +92,8 @@ export class CampaignContingenciaService {
   }
 
   filas(idSubcartera: number, filtros: FiltroContingencia[], prioridad: PrioridadContingencia[],
-        pagina: number, tamano: number): Observable<FilasContingencia> {
-    return this.http.post<FilasContingencia>(`${this.api}/filas`, { idSubcartera, filtros, prioridad, pagina, tamano });
+        pagina: number, tamano: number, telefonos?: TelefonosContingencia): Observable<FilasContingencia> {
+    return this.http.post<FilasContingencia>(`${this.api}/filas`, { idSubcartera, filtros, prioridad, pagina, tamano, telefonos });
   }
 
   valores(idSubcartera: number, filtros: FiltroContingencia[], columna: string, buscar: string): Observable<ValorColumna[]> {
