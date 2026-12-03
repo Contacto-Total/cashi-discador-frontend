@@ -121,7 +121,7 @@ interface Vueltas {
  * hexadecimal y los controles con `!`. Cuando una pieza necesita otro ancho o relleno
  * se envuelve o tiene su variante, no se le suma una utilidad que choque con la suya.
  */
-const CLASES = {
+export const CLASES = {
   etiqueta: 'text-xs font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400',
   subetiqueta: 'text-[12.5px] font-semibold text-[#334155] dark:text-slate-300',
   ayuda: 'text-[12px] leading-snug text-[#5f6c80] dark:text-slate-400',

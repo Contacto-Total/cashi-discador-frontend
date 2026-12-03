@@ -19,6 +19,7 @@ const PORTADA: Record<string, string> = {
 
   // Bots — el de voz con cara de robot, que para eso es un bot
   BOT_VOZ: 'bot',
+  BOT_FERIADO: 'calendar-days',
   BOT_AGENDA: 'calendar-clock',
 
   // Monitoreo

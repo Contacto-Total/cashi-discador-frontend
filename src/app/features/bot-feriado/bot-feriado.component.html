@@ -1,0 +1,594 @@
+<div class="min-h-screen bg-[#f6f7f9] font-['Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] text-[#0f172a] dark:bg-slate-950 dark:text-slate-100">
+
+  <div class="flex flex-col gap-4 border-b border-[#e6e9ee] bg-white px-7 py-5 dark:border-slate-800 dark:bg-slate-900">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-col gap-[3px]">
+        <h1 class="!m-0 text-xl font-bold tracking-[-0.01em]">Bot Feriados</h1>
+        <p class="!m-0 flex items-center gap-1.5 text-[12.5px] text-[#5f6c80] dark:text-slate-400">
+          @if (hayActivas) {
+            <span class="relative flex h-2 w-2" aria-hidden="true">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e] opacity-60 motion-reduce:animate-none"></span>
+              <span class="relative inline-flex h-2 w-2 rounded-full bg-[#16a34a]"></span>
+            </span>
+            Hay colas activas: el bot llama en el día y horario del feriado
+          } @else {
+            Llamada informativa por tonos en feriados. No negocia ni transfiere.
+          }
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        @if (vista === 'colas') {
+          <button type="button" (click)="abrirNuevaCola()" [class]="ui.botonPrimario">
+            <lucide-angular name="plus" [size]="15" class="block"></lucide-angular>
+            Nueva cola
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2" role="tablist">
+      <button type="button" role="tab" (click)="irA('colas')" [attr.aria-selected]="vista === 'colas'"
+              [class]="vista === 'colas' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="list-checks" [size]="15" class="block"></lucide-angular> Colas
+      </button>
+      <button type="button" role="tab" (click)="irA('calendario')" [attr.aria-selected]="vista === 'calendario'"
+              [class]="vista === 'calendario' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="calendar-days" [size]="15" class="block"></lucide-angular> Calendario de feriados
+      </button>
+      <button type="button" role="tab" (click)="irA('solicitudes')" [attr.aria-selected]="vista === 'solicitudes'"
+              [class]="vista === 'solicitudes' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="headset" [size]="15" class="block"></lucide-angular> Solicitudes de asesor
+      </button>
+      <button type="button" role="tab" (click)="irA('reporte')" [attr.aria-selected]="vista === 'reporte'"
+              [class]="vista === 'reporte' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="bar-chart-3" [size]="15" class="block"></lucide-angular> Reporte
+      </button>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-4 px-7 py-5">
+
+    @if (vista === 'colas') {
+      <div [class]="ui.info">
+        <lucide-angular name="info" [size]="15" class="mt-px block shrink-0"></lucide-angular>
+        <span>Una cola se crea en pausa. El bot solo llama a las colas <strong>iniciadas</strong>, el día del feriado y dentro de su horario.
+          Para probar en una llamada real usa <strong>Llamada de prueba</strong>: llama solo a tu celular con los datos de un cliente de la cola, aunque la cola esté en pausa.</span>
+      </div>
+
+      <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
+        <table class="w-full border-collapse">
+          <thead>
+            <tr>
+              <th [class]="ui.th">Cola</th>
+              <th [class]="ui.th">Feriado</th>
+              <th [class]="ui.th">Subcartera</th>
+              <th [class]="ui.th">Filtros</th>
+              <th [class]="ui.thDerecha">Clientes</th>
+              <th [class]="ui.thDerecha">Pendientes</th>
+              <th [class]="ui.thDerecha">En llamada</th>
+              <th [class]="ui.thDerecha">Llamados</th>
+              <th [class]="ui.th">Estado</th>
+              <th [class]="ui.thDerecha">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (cargandoColas && !colas.length) {
+              <tr><td [class]="ui.td" colspan="10"><span [class]="ui.ayuda">Cargando colas…</span></td></tr>
+            } @else if (!colas.length) {
+              <tr><td [class]="ui.td" colspan="10"><span [class]="ui.ayuda">Aún no hay colas. Registra el feriado en el calendario y crea una con «Nueva cola».</span></td></tr>
+            }
+            @for (c of colas; track c.id) {
+              <tr [ngClass]="{'bg-[#f8fafc] dark:bg-slate-800/40': colaDetalle?.id === c.id}">
+                <td [class]="ui.td">
+                  <div class="font-semibold">{{ c.nombre }}</div>
+                  <div [class]="ui.ayuda">#{{ c.id }} · {{ c.intentosMaximos }} intento(s) · {{ c.usuario || '—' }}</div>
+                </td>
+                <td [class]="ui.td">
+                  <div class="whitespace-nowrap">{{ c.fecha | date:'dd/MM/yyyy' }}</div>
+                  <div [class]="ui.ayuda">{{ c.nombreFeriado || 'Sin feriado registrado' }}</div>
+                  @if (esHoy(c)) { <span [class]="ui.chipAzul">Hoy</span> }
+                  @if (!c.feriadoActivo) { <span [class]="ui.chipAviso">Feriado inactivo</span> }
+                </td>
+                <td [class]="ui.td">{{ c.nombreSubcartera || ('#' + c.idSubcartera) }}</td>
+                <td [class]="ui.td"><span [class]="ui.ayuda">{{ textoFiltros(c) }}</span></td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.total | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.pendientes | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.enLlamada | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.completadas | number }} <span [class]="ui.ayuda">({{ avance(c) }}%)</span></td>
+                <td [class]="ui.td">
+                  @if (c.estado === 'ACTIVA') {
+                    <span class="inline-flex h-6 items-center gap-1 rounded-full bg-[#dcfce7] px-2.5 text-xs font-semibold text-[#15803d] dark:bg-green-950/50 dark:text-green-300">Activa</span>
+                  } @else {
+                    <span [class]="ui.chip">En pausa</span>
+                  }
+                </td>
+                <td [class]="ui.td">
+                  <div class="flex items-center justify-end gap-1.5">
+                    @if (c.estado === 'ACTIVA') {
+                      <button type="button" (click)="pausar(c)" [class]="ui.botonPausar">
+                        <lucide-angular name="pause" [size]="13" class="block"></lucide-angular> Pausar
+                      </button>
+                    } @else if (!esPasada(c)) {
+                      <button type="button" (click)="iniciar(c)" [class]="ui.botonIniciar">
+                        <lucide-angular name="play" [size]="13" class="block"></lucide-angular> Iniciar
+                      </button>
+                    }
+                    @if (!esPasada(c)) {
+                      <button type="button" (click)="abrirPrueba(c)" [class]="ui.botonSecundario" title="Llamada de prueba a tu celular">
+                        <lucide-angular name="phone-call" [size]="13" class="block"></lucide-angular> Llamada de prueba
+                      </button>
+                      <button type="button" (click)="rearmar(c)" [class]="ui.botonIcono" title="Añadir clientes nuevos de la subcartera" aria-label="Actualizar clientes">
+                        <lucide-angular name="refresh-cw" [size]="14" class="block"></lucide-angular>
+                      </button>
+                    }
+                    <button type="button" (click)="verDetalle(c)" [class]="ui.botonIcono" title="Ver clientes" aria-label="Ver clientes">
+                      <lucide-angular name="eye" [size]="14" class="block"></lucide-angular>
+                    </button>
+                    <button type="button" (click)="eliminar(c)" [disabled]="c.estado === 'ACTIVA'" [class]="ui.botonIconoPeligro" title="Eliminar cola" aria-label="Eliminar cola">
+                      <lucide-angular name="trash-2" [size]="14" class="block"></lucide-angular>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (colaDetalle) {
+        <section [class]="ui.tarjeta">
+          <div class="flex items-center justify-between gap-2">
+            <h3 [class]="ui.tituloPaso">Clientes de «{{ colaDetalle.nombre }}»</h3>
+            <button type="button" (click)="cerrarDetalle()" [class]="ui.cerrar" aria-label="Cerrar">
+              <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
+            </button>
+          </div>
+          @if (cargandoContactos) {
+            <p [class]="ui.ayuda + ' !m-0'">Cargando…</p>
+          } @else {
+            <p [class]="ui.ayuda + ' !m-0'">Se muestran hasta 500 clientes; las pruebas salen primero.</p>
+            <div class="max-h-[420px] overflow-auto">
+              <table class="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th [class]="ui.th">Documento</th>
+                    <th [class]="ui.th">Teléfono</th>
+                    <th [class]="ui.th">Estado</th>
+                    <th [class]="ui.thDerecha">Intentos</th>
+                    <th [class]="ui.th">Resultado</th>
+                    <th [class]="ui.th">Próximo intento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (k of contactos; track k.id) {
+                    <tr>
+                      <td [class]="ui.td">{{ k.documento || '—' }} @if (k.prueba) { <span [class]="ui.chipAviso">Prueba</span> }</td>
+                      <td [class]="ui.td + ' tabular-nums'">{{ k.telefono }}</td>
+                      <td [class]="ui.td">{{ k.estado }}</td>
+                      <td [class]="ui.td + ' text-right tabular-nums'">{{ k.intentos }}/{{ k.maxIntentos }}</td>
+                      <td [class]="ui.td">{{ etiquetaResultado(k.resultado) }}</td>
+                      <td [class]="ui.td">{{ k.proximoIntentoAt ? (k.proximoIntentoAt | date:'dd/MM HH:mm') : '—' }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td [class]="ui.td" colspan="6"><span [class]="ui.ayuda">La cola no tiene clientes.</span></td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+
+    @if (vista === 'calendario') {
+      <div class="grid gap-4 lg:grid-cols-[360px_1fr]">
+        <section [class]="ui.tarjeta">
+          <h3 [class]="ui.tituloPaso">{{ editandoDia ? 'Editar feriado' : 'Registrar feriado' }}</h3>
+          <label class="flex flex-col gap-1">
+            <span [class]="ui.etiqueta">Fecha</span>
+            <input type="date" [(ngModel)]="diaForm.fecha" [disabled]="editandoDia" [class]="ui.campo">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span [class]="ui.etiqueta">Nombre</span>
+            <input type="text" [(ngModel)]="diaForm.nombre" maxlength="100" placeholder="Ej. Navidad" [class]="ui.campo">
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Desde</span>
+              <input type="time" [(ngModel)]="diaForm.horaInicio" [class]="ui.campo">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Hasta</span>
+              <input type="time" [(ngModel)]="diaForm.horaFin" [class]="ui.campo">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Llamadas a la vez</span>
+              <input type="number" min="1" max="50" [(ngModel)]="diaForm.maxLlamadasSimultaneas" [class]="ui.campo">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Intentos</span>
+              <input type="number" min="1" max="5" [(ngModel)]="diaForm.intentosMaximos" [class]="ui.campo">
+            </label>
+          </div>
+          <label class="inline-flex items-center gap-2 text-[13px] font-semibold">
+            <input type="checkbox" [(ngModel)]="diaForm.activo"> Activo (el bot puede llamar ese día)
+          </label>
+          <div class="flex gap-2">
+            <button type="button" (click)="guardarDia()" [disabled]="guardandoDia" [class]="ui.botonPrimario">
+              <lucide-angular name="save" [size]="15" class="block"></lucide-angular>
+              {{ guardandoDia ? 'Guardando…' : 'Guardar' }}
+            </button>
+            @if (editandoDia) {
+              <button type="button" (click)="nuevoDia()" [class]="ui.botonSecundarioAlto">Cancelar</button>
+            }
+          </div>
+        </section>
+
+        <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
+          <table class="w-full border-collapse">
+            <thead>
+              <tr>
+                <th [class]="ui.th">Fecha</th>
+                <th [class]="ui.th">Feriado</th>
+                <th [class]="ui.th">Horario</th>
+                <th [class]="ui.thDerecha">A la vez</th>
+                <th [class]="ui.thDerecha">Intentos</th>
+                <th [class]="ui.th">Estado</th>
+                <th [class]="ui.thDerecha"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of dias; track d.id) {
+                <tr>
+                  <td [class]="ui.td + ' whitespace-nowrap'">{{ d.fecha | date:'EEE dd/MM/yyyy' }}</td>
+                  <td [class]="ui.td">{{ d.nombre }}</td>
+                  <td [class]="ui.td + ' tabular-nums'">{{ hhmm(d.horaInicio) }} – {{ hhmm(d.horaFin) }}</td>
+                  <td [class]="ui.td + ' text-right tabular-nums'">{{ d.maxLlamadasSimultaneas }}</td>
+                  <td [class]="ui.td + ' text-right tabular-nums'">{{ d.intentosMaximos }}</td>
+                  <td [class]="ui.td">
+                    @if (d.activo) { <span [class]="ui.chipAzul">Activo</span> } @else { <span [class]="ui.chip">Inactivo</span> }
+                  </td>
+                  <td [class]="ui.td">
+                    <div class="flex justify-end gap-1.5">
+                      <button type="button" (click)="editarDia(d)" [class]="ui.botonIcono" aria-label="Editar">
+                        <lucide-angular name="pencil" [size]="14" class="block"></lucide-angular>
+                      </button>
+                      <button type="button" (click)="eliminarDia(d)" [class]="ui.botonIconoPeligro" aria-label="Eliminar">
+                        <lucide-angular name="trash-2" [size]="14" class="block"></lucide-angular>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td [class]="ui.td" colspan="7"><span [class]="ui.ayuda">No hay feriados registrados.</span></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    @if (vista === 'solicitudes') {
+      <div class="flex flex-wrap items-end gap-2.5">
+        <label class="flex min-w-[180px] flex-col gap-1">
+          <span [class]="ui.etiqueta">Estado</span>
+          <span class="relative block">
+            <select [(ngModel)]="estadoSolicitudes" (ngModelChange)="cargarSolicitudes()" [class]="ui.select">
+              <option value="PENDIENTE">Pendientes</option>
+              <option value="ATENDIDA">Atendidas</option>
+              <option value="">Todas</option>
+            </select>
+            <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+          </span>
+        </label>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
+        <table class="w-full border-collapse">
+          <thead>
+            <tr>
+              <th [class]="ui.th">Llamar el</th>
+              <th [class]="ui.th">Feriado</th>
+              <th [class]="ui.th">Documento</th>
+              <th [class]="ui.th">Teléfono</th>
+              <th [class]="ui.th">Estado</th>
+              <th [class]="ui.thDerecha"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of solicitudes; track s.id) {
+              <tr>
+                <td [class]="ui.td + ' whitespace-nowrap'">{{ s.fechaLlamada | date:'EEE dd/MM/yyyy' }}</td>
+                <td [class]="ui.td">{{ s.fechaFeriado | date:'dd/MM/yyyy' }}</td>
+                <td [class]="ui.td">{{ s.documento || '—' }}</td>
+                <td [class]="ui.td + ' tabular-nums'">{{ s.telefono || '—' }}</td>
+                <td [class]="ui.td">
+                  @if (s.estado === 'PENDIENTE') { <span [class]="ui.chipAviso">Pendiente</span> }
+                  @else { <span [class]="ui.chip">Atendida · {{ s.atendidaPor }}</span> }
+                </td>
+                <td [class]="ui.td">
+                  @if (s.estado === 'PENDIENTE') {
+                    <div class="flex justify-end">
+                      <button type="button" (click)="atender(s)" [class]="ui.botonPrimarioChico">
+                        <lucide-angular name="check" [size]="13" class="block"></lucide-angular> Marcar atendida
+                      </button>
+                    </div>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td [class]="ui.td" colspan="6"><span [class]="ui.ayuda">No hay solicitudes.</span></td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (vista === 'reporte') {
+      <div class="flex flex-wrap items-end gap-2.5">
+        <label class="flex flex-col gap-1">
+          <span [class]="ui.etiqueta">Desde</span>
+          <input type="date" [(ngModel)]="desde" [class]="ui.campo">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span [class]="ui.etiqueta">Hasta</span>
+          <input type="date" [(ngModel)]="hasta" [class]="ui.campo">
+        </label>
+        <button type="button" (click)="cargarReporte()" [disabled]="cargandoReporte" [class]="ui.botonPrimario">
+          <lucide-angular name="refresh-cw" [size]="15" class="block"></lucide-angular>
+          {{ cargandoReporte ? 'Cargando…' : 'Ver reporte' }}
+        </button>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
+        <table class="w-full border-collapse">
+          <thead>
+            <tr>
+              <th [class]="ui.th">Feriado</th>
+              <th [class]="ui.th">Cartera</th>
+              <th [class]="ui.th">Subcartera</th>
+              <th [class]="ui.thDerecha">Marcadas</th>
+              <th [class]="ui.thDerecha">Contestadas</th>
+              <th [class]="ui.thDerecha">Titular confirmado</th>
+              <th [class]="ui.thDerecha">1 · Deuda</th>
+              <th [class]="ui.thDerecha">2 · Fecha de pago</th>
+              <th [class]="ui.thDerecha">3 · Dónde pagar</th>
+              <th [class]="ui.thDerecha">4 · Asesor</th>
+              <th [class]="ui.thDerecha">Duración prom.</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of reporte; track $index) {
+              <tr>
+                <td [class]="ui.td"><div class="whitespace-nowrap">{{ r.fecha | date:'dd/MM/yyyy' }}</div><div [class]="ui.ayuda">{{ r.nombreFeriado }}</div></td>
+                <td [class]="ui.td">{{ r.cartera }}</td>
+                <td [class]="ui.td">{{ r.subcartera }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.marcadas | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.contestadas | number }} <span [class]="ui.ayuda">{{ pct(r.contestadas, r.marcadas) }}</span></td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.identidadConfirmada | number }} <span [class]="ui.ayuda">{{ pct(r.identidadConfirmada, r.contestadas) }}</span></td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionDeuda | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionFecha | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionCanales | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionAsesor | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.duracionPromedioSeg != null ? (r.duracionPromedioSeg | number:'1.0-0') + ' s' : '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td [class]="ui.td" colspan="11"><span [class]="ui.ayuda">Sin llamadas en ese rango.</span></td></tr>
+            }
+            @if (totalReporte; as t) {
+              <tr class="font-bold">
+                <td [class]="ui.td" colspan="3">Total</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.marcadas | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.contestadas | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.identidadConfirmada | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionDeuda | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionFecha | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionCanales | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionAsesor | number }}</td>
+                <td [class]="ui.td"></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  @if (modalCola) {
+    <div [class]="ui.fondo" (click)="cerrarModalCola()"></div>
+    <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-6" role="dialog" aria-modal="true" aria-label="Nueva cola de feriado">
+      <div class="flex w-full max-w-[760px] flex-col gap-4 rounded-2xl bg-[#f6f7f9] p-5 shadow-xl dark:bg-slate-950">
+        <div class="flex items-center justify-between">
+          <h2 class="!m-0 text-lg font-bold">Nueva cola de feriado</h2>
+          <button type="button" (click)="cerrarModalCola()" [class]="ui.cerrar" aria-label="Cerrar">
+            <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
+          </button>
+        </div>
+
+        <section [class]="ui.tarjeta">
+          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">1</span> Feriado</h3>
+          @if (!feriadosProximos.length) {
+            <div [class]="ui.aviso">
+              <lucide-angular name="triangle-alert" [size]="15" class="mt-px block shrink-0"></lucide-angular>
+              <span>No hay feriados activos de hoy en adelante. Regístralo primero en «Calendario de feriados».</span>
+            </div>
+          } @else {
+            <div class="grid gap-2.5 sm:grid-cols-[1fr_140px]">
+              <label class="flex flex-col gap-1">
+                <span [class]="ui.etiqueta">Día</span>
+                <span class="relative block">
+                  <select [ngModel]="form.fecha" (ngModelChange)="alElegirFeriado($event); contar()" [class]="ui.select">
+                    @for (d of feriadosProximos; track d.id) {
+                      <option [ngValue]="d.fecha">{{ d.fecha | date:'EEE dd/MM/yyyy' }} · {{ d.nombre }} ({{ hhmm(d.horaInicio) }}–{{ hhmm(d.horaFin) }})</option>
+                    }
+                  </select>
+                  <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+                </span>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span [class]="ui.etiqueta">Intentos</span>
+                <input type="number" min="1" max="5" [(ngModel)]="form.intentosMaximos" [class]="ui.campo">
+              </label>
+            </div>
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Nombre de la cola (opcional)</span>
+              <input type="text" [(ngModel)]="form.nombre" maxlength="120" placeholder="Si lo dejas vacío: feriado · subcartera" [class]="ui.campo">
+            </label>
+          }
+        </section>
+
+        <section [class]="ui.tarjeta">
+          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">2</span> Cartera</h3>
+          <div class="grid gap-2.5 sm:grid-cols-3">
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Proveedor</span>
+              <span class="relative block">
+                <select [ngModel]="form.idInquilino" (ngModelChange)="alElegirProveedor($event)" [class]="ui.select">
+                  <option [ngValue]="null">Seleccione…</option>
+                  @for (p of proveedores; track p.id) {
+                    <option [ngValue]="p.id">{{ p.nombreInquilino }}</option>
+                  }
+                </select>
+                <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+              </span>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Cartera</span>
+              <span class="relative block">
+                <select [ngModel]="form.idCartera" (ngModelChange)="alElegirCartera($event)" [disabled]="!form.idInquilino" [class]="ui.select">
+                  <option [ngValue]="null">Seleccione…</option>
+                  @for (c of carteras; track c.id) {
+                    <option [ngValue]="c.id">{{ c.nombreCartera }}</option>
+                  }
+                </select>
+                <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+              </span>
+            </label>
+            <label class="flex flex-col gap-1">
+              <span [class]="ui.etiqueta">Subcartera</span>
+              <span class="relative block">
+                <select [ngModel]="form.idSubcartera" (ngModelChange)="alElegirSubcartera($event)" [disabled]="!form.idCartera" [class]="ui.select">
+                  <option [ngValue]="null">Seleccione…</option>
+                  @for (s of subcarteras; track s.id) {
+                    <option [ngValue]="s.id">{{ s.nombreSubcartera }}</option>
+                  }
+                </select>
+                <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section [class]="ui.tarjeta">
+          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">3</span> A quién llama esta cola</h3>
+          @if (form.idSubcartera) {
+            <p class="!m-0 text-[13.5px]">De la subcartera <strong>{{ nombreSubcarteraForm() }}</strong>, con celular válido, fuera de la lista negra y sin pago cumplido…</p>
+            <div class="flex flex-col gap-2.5 rounded-[10px] border border-[#eef1f5] bg-[#f8fafc] px-3 py-3 dark:border-slate-800 dark:bg-slate-950/40">
+              <span class="text-[13px] font-semibold">…que estén en</span>
+              @if (cargandoCampos) {
+                <p [class]="ui.ayuda + ' !m-0'">Leyendo los campos de la cartera…</p>
+              } @else if (!campos.length) {
+                <p [class]="ui.ayuda + ' !m-0'">Esta cartera no tiene campos agrupables. Entra la subcartera entera.</p>
+              }
+
+              @for (campo of agregados; track campo.codigo) {
+                <div class="flex flex-col gap-2 rounded-lg border border-[#e6e9ee] bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[13px] font-bold">{{ campo.etiqueta }}</span>
+                    @if (!marcadosDe(campo.codigo)) {
+                      <span [class]="ui.ayuda">nada marcado: entran todos</span>
+                    }
+                    <button type="button" (click)="quitarFiltro(campo.codigo)" [class]="ui.enlace + ' ml-auto'">Quitar</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (v of campo.valores; track v.valor) {
+                      <label class="inline-flex h-[30px] cursor-pointer items-center rounded-full border px-3 text-[12.5px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2563eb]"
+                             [ngClass]="estaMarcado(campo.codigo, v.valor) ? 'border-[#0f172a] bg-[#0f172a] text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-[#8491a3] bg-white text-[#334155] hover:bg-[#f4f6f9] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'">
+                        <input type="checkbox" class="sr-only" [checked]="estaMarcado(campo.codigo, v.valor)" (change)="alternarValor(campo.codigo, v.valor)">
+                        {{ v.etiqueta || v.valor }}
+                        <span class="ml-1.5 tabular-nums opacity-70">{{ v.n | number }}</span>
+                      </label>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (!cargandoCampos && camposDisponibles().length) {
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="relative block min-w-[220px]">
+                    <select [(ngModel)]="campoAAgregar" [class]="ui.select" aria-label="Campo por el que filtrar">
+                      <option [ngValue]="''" disabled>Añadir un campo…</option>
+                      @for (g of gruposDeCampos(); track g.nombre) {
+                        <optgroup [label]="g.nombre">
+                          @for (c of g.campos; track c.codigo) {
+                            <option [ngValue]="c.codigo">{{ c.etiqueta }}</option>
+                          }
+                        </optgroup>
+                      }
+                    </select>
+                    <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
+                  </span>
+                  <button type="button" (click)="agregarFiltro()" [disabled]="!campoAAgregar || cargandoValores" [class]="ui.botonSecundarioAlto">
+                    <lucide-angular name="plus" [size]="14" class="block"></lucide-angular>
+                    {{ cargandoValores ? 'Leyendo valores…' : 'Añadir' }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div [class]="ui.dato"><span [class]="ui.datoTitulo">Entran</span><span [class]="ui.datoValor">{{ contando ? '…' : (conteo?.entran ?? '—') }}</span></div>
+              <div [class]="ui.dato"><span [class]="ui.datoTitulo">Con celular</span><span [class]="ui.datoValor">{{ contando ? '…' : (conteo?.candidatos ?? '—') }}</span></div>
+              <div [class]="ui.dato"><span [class]="ui.datoTitulo">Fuera por filtros</span><span [class]="ui.datoValor">{{ contando ? '…' : (conteo?.filtrados ?? '—') }}</span></div>
+              <div [class]="ui.dato"><span [class]="ui.datoTitulo">Ya en otra cola</span><span [class]="ui.datoValor">{{ contando ? '…' : (conteo?.duplicados ?? '—') }}</span></div>
+            </div>
+          } @else {
+            <p [class]="ui.ayuda + ' !m-0'">Elige antes la subcartera: de ella salen los campos por los que se puede filtrar.</p>
+          }
+        </section>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          @if (errorCola) { <span [class]="ui.error + ' mr-auto'">{{ errorCola }}</span> }
+          <button type="button" (click)="cerrarModalCola()" [disabled]="guardandoCola" [class]="ui.botonSecundarioAlto">Cancelar</button>
+          <button type="button" (click)="crearCola()" [disabled]="guardandoCola || !form.fecha || !form.idSubcartera" [class]="ui.botonPrimario">
+            <lucide-angular name="save" [size]="15" class="block"></lucide-angular>
+            {{ guardandoCola ? 'Creando…' : 'Crear cola' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (colaPrueba) {
+    <div [class]="ui.fondo" (click)="colaPrueba = null"></div>
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Llamada de prueba">
+      <div class="flex w-full max-w-[460px] flex-col gap-3.5 rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+        <div class="flex items-center justify-between">
+          <h2 class="!m-0 text-lg font-bold">Llamada de prueba</h2>
+          <button type="button" (click)="colaPrueba = null" [class]="ui.cerrar" aria-label="Cerrar">
+            <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
+          </button>
+        </div>
+        <p class="!m-0 text-[13px]">Cola <strong>{{ colaPrueba.nombre }}</strong>. El bot llamará solo a este celular, con el saludo y el menú reales y los datos de un cliente de la cola.</p>
+        <label class="flex flex-col gap-1">
+          <span [class]="ui.etiqueta">Tu celular</span>
+          <input type="tel" inputmode="numeric" maxlength="9" [(ngModel)]="telefonoPrueba" placeholder="9XXXXXXXX" [class]="ui.campo">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span [class]="ui.etiqueta">Documento del cliente (opcional)</span>
+          <input type="text" [(ngModel)]="documentoPrueba" placeholder="Si lo dejas vacío se usa el primero de la cola" [class]="ui.campo">
+        </label>
+        <div [class]="ui.aviso">
+          <lucide-angular name="triangle-alert" [size]="15" class="mt-px block shrink-0"></lucide-angular>
+          <span>Sale solo si la fecha de la cola es <strong>hoy</strong>, el feriado está activo y se está dentro de su horario. Para probar en un día normal, registra hoy como feriado de prueba en el calendario.</span>
+        </div>
+        @if (errorPrueba) { <span [class]="ui.error">{{ errorPrueba }}</span> }
+        <div class="flex justify-end gap-2">
+          <button type="button" (click)="colaPrueba = null" [class]="ui.botonSecundarioAlto">Cancelar</button>
+          <button type="button" (click)="enviarPrueba()" [disabled]="enviandoPrueba" [class]="ui.botonPrimario">
+            <lucide-angular name="phone-call" [size]="15" class="block"></lucide-angular>
+            {{ enviandoPrueba ? 'Enviando…' : 'Llamar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
