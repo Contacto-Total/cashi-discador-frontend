@@ -47,6 +47,7 @@ const PORTADA: Record<string, string> = {
   COMISIONES: 'badge-percent',
   DASHBOARD_PAGOS: 'chart-pie',
   FLUCTUACION_CARTERA: 'trending-down',
+  ENLACE_IZIPAY: 'link',
 
   // Campañas
   CAMPANAS: 'megaphone',

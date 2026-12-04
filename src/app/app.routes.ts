@@ -417,6 +417,11 @@ export const routes: Routes = [
     canActivate: [authGuard, menuAccesoGuard]
   },
   {
+    path: 'enlace-izipay',
+    loadComponent: () => import('./features/enlace-izipay/enlace-izipay.page').then(m => m.EnlaceIzipayPage),
+    canActivate: [authGuard, menuAccesoGuard]
+  },
+  {
     path: 'correccion-pagos',
     loadComponent: () => import('./pagos-bancarios/pages/correccion-pagos/correccion-pagos.page').then(m => m.CorreccionPagosPage),
     canActivate: [authGuard, menuAccesoGuard],
