@@ -9,14 +9,9 @@ import {
   DiagnosticoReparto,
   ESTADOS_SEGMENTO,
   ETIQUETAS_SUBLISTA,
-  EstadoMotor,
-  MOTIVOS_EXCLUSION,
-  MOTIVOS_REASIGNACION,
-  PadronCliente,
   RecalculoReparto,
   SeguimientoPeriodo
 } from '../../../core/models/seguimiento.model';
-import { AuthService } from '../../../core/services/auth.service';
 import { CampaignAdminService, GrupoAsesor } from '../../../core/services/campaign-admin.service';
 import {
   ConfiguracionHorarioRecordatorio,
@@ -29,6 +24,21 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
 
 /**
  * Seguimiento: la única pantalla de configuración del módulo.
+ *
+ * El diseño sigue los prototipos aprobados Main.dc.html y Cobertura.dc.html
+ * (punto 3 del plan del 04/12). Lo que se quitó, y por qué:
+ *
+ *  - LA TARJETA MINIDISCADOR, con su interruptor: ya no hay nada que prender. El
+ *    marcado lo gobiernan el período ACTIVO, el corte horario y el botón del
+ *    asesor, que son cosas que el supervisor ya maneja.
+ *  - EL PÁRRAFO DE CABECERA que decía "al activarlo cada cliente queda con un
+ *    dueño": era falso. El dueño se asigna cuando el cliente entra a una sublista.
+ *  - "HORARIOS POR DEFECTO": creaba tres tramos y borraba los que hubiera.
+ *  - LA BAJA MANUAL DEL PADRÓN.
+ *  - CUATRO COLUMNAS de la lista de períodos y cuatro de Cobertura, más la tabla
+ *    de nueve columnas del desglose por sublista.
+ *  - LOS NOMBRES TÉCNICOS (estado_cliente_calculado, pago_cumplido, PAGADA,
+ *    padrón, pool) y las ayudas largas.
  *
  * Dos pestañas, porque son dos ámbitos de guardado distintos:
  *
@@ -62,9 +72,7 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   readonly camposSegmento = CAMPOS_SEGMENTO;
   readonly estadosSegmento = ESTADOS_SEGMENTO;
-  readonly motivosExclusion = MOTIVOS_EXCLUSION;
   readonly etiquetasSublista = ETIQUETAS_SUBLISTA;
-  readonly motivosReasignacion = MOTIVOS_REASIGNACION;
 
   tab: 'periodos' | 'horarios' = 'periodos';
 
@@ -86,14 +94,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
   diagnostico: DiagnosticoReparto | null = null;
   vistaPrevia: RecalculoReparto | null = null;
   recalculando = false;
-  /** Interruptor del motor en vuelo: encenderlo dos veces no es inocuo. */
-  cambiandoMotor = false;
-
-  // ==================== MINIDISCADOR ====================
-
-  motor: EstadoMotor | null = null;
-  /** El interruptor del motor es solo de ADMIN: el backend también lo exige. */
-  readonly esAdmin: boolean;
 
   loading = false;
   saving = false;
@@ -113,35 +113,19 @@ export class SeguimientoPeriodosComponent implements OnInit {
   editModeHorario = false;
   horarioForm: ConfiguracionHorarioRecordatorio = this.horarioVacio();
 
-  // ==================== BAJA MANUAL DEL PADRON ====================
-
-  padron: PadronCliente[] = [];
-  buscaPadron = '';
-  cargandoPadron = false;
-  mostrarPadron = false;
-  /** documento -> marcado. Se limpia en cada búsqueda y después de cada baja. */
-  elegidos: Record<string, boolean> = {};
-
   constructor(
     private seguimientoService: SeguimientoService,
     private campaignAdminService: CampaignAdminService,
     private recordatoriosService: RecordatoriosService,
     private tenantService: TenantService,
-    private portfolioService: PortfolioService,
-    private authService: AuthService
-  ) {
-    this.esAdmin = this.authService.hasAnyRole('ADMIN');
-  }
+    private portfolioService: PortfolioService
+  ) {}
 
   ngOnInit(): void {
     this.tenantService.getAllTenants().subscribe({
       next: tenants => this.tenants = tenants,
       error: () => this.error = 'No se pudieron cargar los inquilinos'
     });
-    // El motor no depende de la subcartera: es uno para todo el backend. Se
-    // consulta al abrir la pantalla para que el supervisor sepa si está marcando
-    // antes de interpretar cualquier número.
-    this.seguimientoService.estadoMotor().subscribe(m => this.motor = m);
   }
 
   // ==================== CASCADA ====================
@@ -182,7 +166,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.diagnostico = null;
     this.vistaPrevia = null;
     this.error = null;
-    this.cerrarPadron();
     if (!this.selectedSubcartera) {
       this.periodos = [];
       this.horarios = [];
@@ -301,10 +284,13 @@ export class SeguimientoPeriodosComponent implements OnInit {
       this.error = 'Elige al menos un estado del segmento';
       return;
     }
-    if (!this.form.incluyeVencidas && !this.form.incluyeVigentes && !this.form.incluyeContactoDirecto) {
-      this.error = 'El período tiene que incluir al menos una sublista: así no entraría nadie a la lista';
-      return;
-    }
+    // CONTACTO DIRECTO VA SIEMPRE (3.1): no tiene casilla y aquí se asegura, para
+    // que un período viejo con la columna en 0 no se guarde con la tercera
+    // sublista apagada al tocarle solo el marcado.
+    this.form.incluyeContactoDirecto = true;
+    // "Días para liberar huérfanos" queda fijo en 3 (3.1): salió del formulario
+    // porque nadie lo cambió nunca y ocupaba el sitio de algo que sí se toca.
+    this.form.diasLiberarHuerfanos = 3;
     // Intensidad 0 deja esa sublista sin marcar nunca, y el supervisor lo
     // descubriría mirando por qué nadie llama a sus vigentes. Para apagarla
     // está el check de la sublista.
@@ -359,7 +345,9 @@ export class SeguimientoPeriodosComponent implements OnInit {
           despues(periodo);
           return;
         }
-        this.aviso = this.editMode ? 'Período actualizado' : 'Período creado en BORRADOR. Actívalo para generar el padrón.';
+        this.aviso = this.soloMarcado
+          ? 'Marcado guardado. El minidiscador usa los valores nuevos en su próxima vuelta, sin regenerar la lista.'
+          : (this.editMode ? 'Período actualizado' : 'Período guardado.');
       },
       error: err => {
         this.saving = false;
@@ -475,10 +463,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
    */
   verCobertura(p: SeguimientoPeriodo, avisarDelReparto = false, encabezado?: string): void {
     if (!p.id) return;
-    if (this.periodoCobertura !== p.id) {
-      // Otro período: el padrón que estaba a la vista es de otro mes.
-      this.cerrarPadron();
-    }
     this.periodoCobertura = p.id;
     this.vistaPrevia = null;
     this.seguimientoService.cobertura(p.id).subscribe({
@@ -577,114 +561,7 @@ export class SeguimientoPeriodosComponent implements OnInit {
     });
   }
 
-  // ==================== MINIDISCADOR ====================
-
-  /**
-   * Prende y apaga el minidiscador en caliente.
-   *
-   * Arranca apagado por configuración, para que subir el jar a un discador en
-   * producción no empiece a marcar solo. Apagarlo no cuelga lo que ya está en
-   * vuelo: deja de marcar más.
-   */
-  alternarMotor(): void {
-    if (!this.motor || !this.esAdmin) return;
-    const prender = !this.motor.habilitado;
-    if (prender && !confirm(
-      '¿Encender el minidiscador?\n\n'
-      + 'Desde ese momento empieza a marcar números reales a los clientes de los asesores '
-      + 'que estén en estado Seguimiento.'
-    )) return;
-
-    this.error = null;
-    this.cambiandoMotor = true;
-    this.seguimientoService.habilitarMotor(prender).subscribe({
-      next: m => {
-        this.cambiandoMotor = false;
-        this.motor = m;
-        this.aviso = prender
-          ? 'Minidiscador encendido.'
-          : 'Minidiscador apagado: no marca más. Lo que está en vuelo termina.';
-      },
-      error: err => {
-        this.cambiandoMotor = false;
-        this.error = err?.error?.mensaje || err?.error?.message
-                  || 'No se pudo cambiar el estado del motor';
-      }
-    });
-  }
-
-  // ==================== BAJA MANUAL DEL PADRON ====================
-
-  alternarPadron(): void {
-    this.mostrarPadron = !this.mostrarPadron;
-    if (this.mostrarPadron) {
-      this.cargarPadron();
-    }
-  }
-
-  private cerrarPadron(): void {
-    this.mostrarPadron = false;
-    this.padron = [];
-    this.buscaPadron = '';
-    this.elegidos = {};
-  }
-
-  /**
-   * Sin texto trae los primeros activos; con texto busca por documento o nombre
-   * e incluye a los que ya salieron, con su motivo.
-   */
-  cargarPadron(): void {
-    if (!this.periodoCobertura) return;
-    this.cargandoPadron = true;
-    this.elegidos = {};
-    this.seguimientoService.padron(this.periodoCobertura, this.buscaPadron).subscribe({
-      next: filas => {
-        this.padron = filas;
-        this.cargandoPadron = false;
-      },
-      error: () => {
-        this.error = 'No se pudo cargar el padrón';
-        this.cargandoPadron = false;
-      }
-    });
-  }
-
-  get documentosElegidos(): string[] {
-    return Object.keys(this.elegidos).filter(d => this.elegidos[d]);
-  }
-
-  /**
-   * La baja no se puede deshacer desde la pantalla: altasDiarias no reabre a
-   * quien ya salió del padrón. Por eso se pregunta antes.
-   */
-  darDeBaja(): void {
-    const documentos = this.documentosElegidos;
-    if (!this.periodoCobertura || documentos.length === 0) return;
-    if (!confirm(
-      `¿Sacar ${documentos.length} cliente(s) del padrón? Se descarta lo que tengan ` +
-      `pendiente en la lista de hoy y no vuelven a entrar este mes.`)) {
-      return;
-    }
-
-    this.saving = true;
-    this.seguimientoService.bajaManual(this.periodoCobertura, documentos).subscribe({
-      next: r => {
-        this.saving = false;
-        const n = r?.excluidos ?? 0;
-        this.aviso = n > 0
-          ? `${n} cliente(s) dados de baja del padrón.`
-          : (r?.mensaje || 'Ninguno de esos clientes estaba activo en el padrón.');
-        this.cargarPadron();
-        this.verCoberturaDeNuevo();
-      },
-      error: err => {
-        this.saving = false;
-        this.error = err?.error?.mensaje || 'No se pudo dar de baja';
-      }
-    });
-  }
-
-  /** Refresca los indicadores después de una baja, sin cerrar el padrón. */
+  /** Refresca los indicadores de Cobertura después de un recálculo. */
   private verCoberturaDeNuevo(): void {
     if (!this.periodoCobertura) return;
     this.seguimientoService.cobertura(this.periodoCobertura).subscribe({
@@ -780,25 +657,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     });
   }
 
-  crearHorariosDefecto(): void {
-    if (!this.selectedSubcartera) return;
-    if (!confirm('Esto crea los horarios por defecto (8-9am, 2-3pm, 5-6pm) y borra los que ya existan. ¿Continuar?')) {
-      return;
-    }
-    this.saving = true;
-    this.recordatoriosService.crearHorariosDefecto(this.selectedSubcartera).subscribe({
-      next: () => {
-        this.saving = false;
-        this.aviso = 'Horarios por defecto creados.';
-        this.cargarHorarios();
-      },
-      error: () => {
-        this.saving = false;
-        this.error = 'No se pudieron crear los horarios por defecto';
-      }
-    });
-  }
-
   /** '08:00:00' -> '08:00' (lo que espera un <input type="time">). */
   horaParaInput(hora?: string): string {
     if (!hora) return '08:00';
@@ -839,19 +697,55 @@ export class SeguimientoPeriodosComponent implements OnInit {
     }
   }
 
-  etiquetaMotivo(motivo: string): string {
-    return this.motivosExclusion[motivo] || motivo;
-  }
-
   etiquetaSublista(sublista: string): string {
     return this.etiquetasSublista[sublista] || sublista;
   }
 
-  etiquetaReasignacion(motivo: string): string {
-    return this.motivosReasignacion[motivo] || motivo;
+  /** El nombre de la subcartera elegida, para el título de las pantallas. */
+  get nombreSubcartera(): string {
+    const s = this.filteredSubPortfolios.find(x => x.id === this.selectedSubcartera);
+    return s ? s.subPortfolioName : '';
   }
 
-  /** Total de clientes que cambiaron de manos hoy. */
+  /**
+   * El color de cada barra del desglose por sublista, como en el prototipo: azul
+   * las vigentes, violeta las rotas y verde el contacto directo.
+   */
+  claseBarraSublista(sublista: string): string {
+    switch (sublista) {
+      case 'VIGENTE': return 'sp-barra-vigente';
+      case 'ROTA': return 'sp-barra-rota';
+      case 'CONTACTO_DIRECTO': return 'sp-barra-directo';
+      default: return '';
+    }
+  }
+
+  /**
+   * EL AVISO DE RECÁLCULO, EN UNA LÍNEA (3.1).
+   *
+   * Antes eran cuatro viñetas con nombres, contadores, "movibles" y dos párrafos
+   * de ayuda, y lo único que el supervisor tiene que decidir es si recalcula. Se
+   * dicen las dos cosas que lo obligan a hacerlo: dueños que ya no están y
+   * asesores que entraron sin clientes.
+   */
+  get avisoDeReparto(): string {
+    const cesados = this.diagnostico?.cesados?.length ?? 0;
+    const nuevos = this.diagnostico?.porDebajo?.length ?? 0;
+    const partes: string[] = [];
+    if (cesados > 0) {
+      partes.push(cesados === 1
+        ? '1 asesor que ya no está sigue siendo dueño de clientes'
+        : `${cesados} asesores que ya no están siguen siendo dueños de clientes`);
+    }
+    if (nuevos > 0) {
+      partes.push(nuevos === 1
+        ? '1 asesor tiene menos clientes de los que le tocan'
+        : `${nuevos} asesores tienen menos clientes de los que les tocan`);
+    }
+    const quienes = partes.length ? partes.join(' y ') : 'El reparto no está al día';
+    return `${quienes}. El sistema no mueve nada: recalcular es tu decisión.`;
+  }
+
   /**
    * Con el período ACTIVO solo se puede tocar el bloque de MARCADO (hallazgo 4.1).
    * La pantalla deshabilita todo lo demás y lo dice.
@@ -859,8 +753,7 @@ export class SeguimientoPeriodosComponent implements OnInit {
   soloMarcado = false;
 
   /**
-   * El nombre del asesor por su id, para no mostrar "id 41" en pantalla
-   * (hallazgo 6.7).
+   * El nombre del asesor por su id, para no mostrar "id 41" en pantalla.
    *
    * Sale de la cobertura, que ya trae el nombre de cada asesor con items hoy. Si
    * no está —un cesado sin items— se cae al id, que es mejor que nada.
@@ -878,24 +771,8 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return enDiagnostico?.nombre || ('id ' + idAsesor);
   }
 
-  /** Varios nombres separados por coma. */
-  nombresDeAsesores(ids: number[] | null | undefined): string {
-    if (!ids || ids.length === 0) return '';
-    return ids.map(id => this.nombreAsesor(id)).join(', ');
-  }
-
   /**
-   * La tarjeta "Reasignados" del prototipo: cambios de dueño DE VERDAD
-   * (hallazgo 5.7).
-   *
-   * Lo calcula el backend, que es el que distingue los motivos. Sumar todos los
-   * motivos contaba también GENERACION -la primera asignación del mes- y CASCADA
-   * -el cliente que pasó de una sublista a otra-, así que el día 1 la tarjeta
-   * decía "742 reasignados" cuando en realidad no se le había quitado un cliente
-   * a nadie.
-   */
-  /**
-   * GUARDAR Y ACTIVAR, el botón del Word (hallazgo A5).
+   * GUARDAR Y ACTIVAR, el único botón del formulario (3.1).
    *
    * Crea el período y lo activa en un solo gesto. Si la activación falla —el mejor
    * estado del mes sin recalcular, un asesor sin ficha en Personal— el período
@@ -921,32 +798,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return !!this.diagnostico?.requiereRecalculo;
   }
 
-  descripcionSegmento(p: SeguimientoPeriodo): string {
-    const campo = this.camposSegmento.find(c => c.valor === p.segmentoCampo);
-    return `${campo ? campo.etiqueta : p.segmentoCampo} = ${p.segmentoValores || '(todos)'}`;
-  }
-
-  descripcionPromesas(p: SeguimientoPeriodo): string {
-    const partes: string[] = [];
-    if (p.incluyeVigentes) {
-      const d = p.diasVigentesAdelante || 0;
-      partes.push(d === 0 ? 'vigentes que vencen hoy' : `vigentes (hoy + ${d} días)`);
-    }
-    if (p.incluyeVencidas) {
-      partes.push('rotas del mes (sin ayer)');
-    }
-    if (p.incluyeContactoDirecto) {
-      partes.push('contacto directo');
-    }
-    return partes.length ? partes.join(' + ') : 'ninguna';
-  }
-
-  nombreGrupo(idGrupo?: number | null): string {
-    if (!idGrupo) return 'Todos los asesores de la subcartera';
-    const g = this.grupos.find(x => x.id === idGrupo);
-    return g ? g.nombre : `Grupo ${idGrupo}`;
-  }
-
   /** Todos los horarios apagados: la subcartera queda sin ventana de atención. */
   get sinHorarioActivo(): boolean {
     return this.horarios.length > 0 && !this.horarios.some(h => h.activo);
@@ -962,13 +813,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
   avanceSublista(d: { total: number; completadas: number }): number {
     if (!d.total) return 0;
     return Math.round((d.completadas / d.total) * 100);
-  }
-
-  /** Resumen de la marcación, para la fila de la tabla de períodos. */
-  descripcionMarcado(p: SeguimientoPeriodo): string {
-    return `${p.intensidadVigentes ?? '-'} / ${p.intensidadRotas ?? '-'} / `
-         + `${p.intensidadContactoDirecto ?? '-'} · ${p.vueltasPorCorte ?? '-'} vuelta(s) · `
-         + `${p.minutosEntreIntentos ?? '-'} min`;
   }
 
   descartarAviso(): void {

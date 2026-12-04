@@ -90,9 +90,12 @@
   align-items: flex-end;
 }
 
+/* Los chips del segmento quedan fuera: son pastillas, no campos, y con el
+   flex de los campos cada uno ocupaba media fila y el segundo se salia del
+   bloque. */
 .sp-cascada label,
 .sp-fila label,
-.sp-modal-cuerpo label:not(.sp-check) {
+.sp-modal-cuerpo label:not(.sp-check):not(.sp-chip-check) {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -100,8 +103,7 @@
   flex: 1 1 200px;
 }
 
-.sp-cascada label > span,
-.sp-modal-cuerpo label > span {
+.sp-cascada label > span {
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -109,11 +111,25 @@
   color: var(--text-secondary, #64748b);
 }
 
+/* Las etiquetas del formulario van en minusculas, como en el prototipo. En
+   MAYUSCULAS quedan solo los titulos de bloque: con todo en mayusculas, "CUANDO
+   TODAS SUS CUOTAS DE ESTE MES ESTEN PAGADAS" competia con el titulo de su
+   propio bloque y la pantalla se leia a gritos. */
+.sp-modal-cuerpo label > span {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-primary, #334155);
+}
+
+/* 44 px de alto, como el prototipo: con 36 px los seis campos del bloque
+   Marcado quedaban apretados contra su rango y se leia como una sola linea. */
 select,
 input[type="number"],
 input[type="text"],
 input[type="time"] {
-  padding: 0.5rem 0.65rem;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 0.75rem;
   border: 1px solid var(--border-color, #cbd5e1);
   border-radius: 0.5rem;
   background: var(--input-bg, #ffffff);
@@ -187,13 +203,16 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .sp-periodo { font-weight: 600; white-space: nowrap; }
 .sp-tenue { color: var(--text-secondary, #64748b); font-size: 0.8125rem; }
-.sp-acciones-col { width: 1%; }
+.sp-acciones-col { width: 1%; white-space: nowrap; }
 
+/* Las acciones del período, en UNA sola línea. Con tres columnas sobra ancho, y
+   apiladas estiraban la fila a cuatro alturas. */
 .sp-acciones {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.35rem;
   justify-content: flex-end;
+  white-space: nowrap;
 }
 
 .sp-vacio {
@@ -280,15 +299,6 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   font-size: 0.75rem;
   color: var(--text-secondary, #64748b);
 }
-
-.sp-exclusiones ul {
-  margin: 0 0 1rem 0;
-  padding-left: 1.1rem;
-  font-size: 0.8125rem;
-  color: var(--text-secondary, #64748b);
-}
-
-.sp-exclusiones li { margin-bottom: 0.2rem; }
 
 /* ---------- Barra de avance ---------- */
 .sp-barra {
@@ -484,23 +494,6 @@ legend {
 :host-context(.dark) .sp-tab:hover { color: #f1f5f9; }
 :host-context(.dark) .sp-tab-activo { color: #4ade80; border-bottom-color: #4ade80; }
 
-/* ---------- Baja manual del padron ---------- */
-.sp-padron {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border-color, #e2e8f0);
-}
-
-.sp-padron-cabecera {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.sp-padron-cabecera h3 { margin: 0; }
-
 .sp-padron-busca {
   display: flex;
   align-items: center;
@@ -519,9 +512,6 @@ legend {
   color: inherit;
 }
 
-:host-context(.dark) .sp-padron { border-top-color: #334155; }
-:host-context(.dark) .sp-padron-busca input { background: #0f172a; border-color: #334155; color: #e2e8f0; }
-
 /* ---------- Aviso de recalculo (REQ-023) ---------- */
 .sp-alerta-aviso {
   background: #fffbeb;
@@ -534,48 +524,301 @@ legend {
   color: #fde68a;
 }
 
-.sp-diagnostico {
-  margin: 0.75rem 0 0 0;
-  padding-left: 1.1rem;
-  font-size: 0.8125rem;
-}
-
-.sp-diagnostico li { margin-bottom: 0.5rem; }
-.sp-diagnostico .sp-ayuda { margin: 0.15rem 0 0 0; }
-
-/* ---------- Minidiscador ---------- */
-.sp-motor {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.sp-motor-estado {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex: 1 1 20rem;
-}
-
-.sp-motor-estado h2 { margin: 0; }
-.sp-motor-estado .sp-ayuda { margin: 0.15rem 0 0 0; }
-
-/* Apagado es el estado normal al desplegar, asi que es gris y no rojo:
-   rojo diria "algo se rompio" y lo que pasa es que nadie lo encendio. */
-.sp-punto {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: #94a3b8;
-  flex: none;
-}
-
-.sp-punto-on { background: #22c55e; }
-
 /* ---------- Pantalla chica ---------- */
 @media (max-width: 760px) {
   .sp-contenedor { padding: 1rem; }
   .sp-acciones { justify-content: flex-start; }
   .sp-tabla { display: block; overflow-x: auto; white-space: nowrap; }
 }
+
+/* =====================================================================
+   COBERTURA Y FORMULARIO CON EL DISENO DEL PROTOTIPO
+   (Main.dc.html y Cobertura.dc.html, punto 3 del plan del 04/12)
+   ===================================================================== */
+
+.sp-cobertura-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.sp-cobertura-titulo h2 { margin: 0; }
+
+/* Las cinco tarjetas en una grilla fija: con flex-wrap la quinta se caia sola a
+   la segunda linea y el tablero perdia la lectura de un golpe. */
+.sp-cobertura .sp-metricas {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.sp-cobertura .sp-metrica { flex: none; }
+
+/* "Reasignados" es lo nuevo del requerimiento: borde azul, como en el prototipo. */
+.sp-metrica-destacada {
+  border: 2px solid #2563eb;
+  background: #eff6ff;
+}
+
+.sp-metrica-destacada .sp-metrica-valor,
+.sp-metrica-destacada .sp-metrica-label { color: #1e3a8a; }
+
+:host-context(.dark) .sp-metrica-destacada {
+  background: rgba(37, 99, 235, 0.12);
+  border-color: #3b82f6;
+}
+
+:host-context(.dark) .sp-metrica-destacada .sp-metrica-valor,
+:host-context(.dark) .sp-metrica-destacada .sp-metrica-label { color: #bfdbfe; }
+
+/* ---------- Repartido hoy por sublista ---------- */
+.sp-sublistas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.sp-sublista-cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.sp-sublista-nombre {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary, #0f172a);
+}
+
+.sp-sublista-total {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+}
+
+.sp-barra-gruesa {
+  width: 100%;
+  height: 10px;
+  display: block;
+  margin: 0;
+}
+
+.sp-barra-vigente { background: #1d4ed8; }
+.sp-barra-rota { background: #7c3aed; }
+.sp-barra-directo { background: #0f766e; }
+
+.sp-sublista .sp-ayuda { margin-top: 0.5rem; }
+
+/* ---------- Detalle por asesor ---------- */
+.sp-num { text-align: right; }
+.sp-asesor { font-weight: 500; }
+
+.sp-avance {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.sp-avance .sp-barra {
+  flex: 1;
+  width: auto;
+  height: 8px;
+  margin: 0;
+}
+
+.sp-avance-pct {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #047857;
+  width: 3rem;
+  text-align: right;
+}
+
+.sp-barra-flojo { background: #d97706; }
+.sp-avance-flojo { color: #b45309; }
+
+.sp-nota { margin-top: 0.75rem; }
+
+/* ---------- El formulario en grilla ---------- */
+.sp-modal-ancho { max-width: 68rem; }
+
+.sp-modal-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sp-modal-titulo h2 { margin: 0; }
+
+/* Dos columnas, y los bloques Marcado y Bajas a lo ancho: es la distribucion del
+   prototipo. En pantalla chica cae a una sola columna. */
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.125rem;
+  align-content: start;
+}
+
+.sp-bloque {
+  background: var(--card-bg, #ffffff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 0.625rem;
+  padding: 1.125rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sp-bloque h3 {
+  margin: 0 0 0.25rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #475569);
+}
+
+.sp-bloque-ancho { grid-column: span 2; }
+
+/* El bloque Marcado resaltado en azul: es lo nuevo del requerimiento y lo unico
+   que se puede cambiar con el periodo ACTIVO. */
+.sp-bloque-marcado {
+  border: 2px solid #2563eb;
+}
+
+.sp-bloque-marcado h3 { color: #1e3a8a; }
+
+:host-context(.dark) .sp-bloque {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+:host-context(.dark) .sp-bloque-marcado { border-color: #3b82f6; }
+:host-context(.dark) .sp-bloque-marcado h3 { color: #bfdbfe; }
+
+.sp-grid-marcado {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.sp-grid-marcado label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+/* El rango debajo del campo, como en el prototipo. */
+.sp-grid-marcado small,
+.sp-bloque small {
+  font-size: 0.75rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.sp-valores {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.sp-valores-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #64748b);
+}
+
+.sp-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 44px;
+}
+
+.sp-chip-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sp-chip-check input { cursor: pointer; }
+
+:host-context(.dark) .sp-chip-check {
+  background: rgba(37, 99, 235, 0.2);
+  color: #bfdbfe;
+}
+
+.sp-bajas { display: flex; gap: 2rem; flex-wrap: wrap; }
+
+.sp-corto { max-width: 7rem; }
+
+@media (max-width: 1000px) {
+  .sp-grid { grid-template-columns: minmax(0, 1fr); }
+  .sp-bloque-ancho { grid-column: span 1; }
+  .sp-grid-marcado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-cobertura .sp-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-sublistas { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+  .sp-grid-marcado { grid-template-columns: minmax(0, 1fr); }
+  .sp-cobertura .sp-metricas { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Ajustes despues de comparar con el prototipo ---------- */
+
+/* Los bloques no se estiran al alto de su vecino: con align-content start,
+   "Promesas" y "Reparto" dejaban medio bloque vacio debajo del ultimo campo. */
+.sp-grid { align-items: start; }
+
+/* Los chips CD y PR no se estiran: heredaban el flex de los campos del
+   formulario (`.sp-fila label`, que los alcanza por ser descendientes) y cada
+   uno ocupaba 200 px, asi que el segundo se salia del bloque. */
+.sp-modal-cuerpo .sp-chips label.sp-chip-check {
+  flex: 0 0 auto;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sp-chip-check > span {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+/* Las casillas tampoco: el texto va al lado, no debajo. */
+.sp-modal-cuerpo .sp-check > span {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* Las seis etiquetas del bloque Marcado ocupan lo mismo aunque una ocupe dos
+   lineas, para que los seis campos queden a la misma altura. */
+.sp-grid-marcado > label > span {
+  min-height: 2.4em;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* La columna Avance necesita sitio: con el ancho automatico la barra quedaba
+   del tamano de una moneda y el porcentaje no se entendia. */
+.sp-tabla-asesores th:last-child,
+.sp-tabla-asesores td:last-child { min-width: 11rem; }
