@@ -500,9 +500,12 @@
               <small>1 a 5 · iguales para las tres sublistas</small>
             </label>
             <label>
-              <span>Minutos mínimos entre dos intentos</span>
+              <!-- "Minutos mínimos entre dos intentos" se leía como una espera
+                   del sistema entre llamada y llamada. Es el intervalo con el que
+                   se vuelve a llamar al MISMO cliente, que es otra cosa. -->
+              <span>Intervalo entre intentos al mismo cliente (minutos)</span>
               <input type="number" [(ngModel)]="form.minutosEntreIntentos" min="0" max="120">
-              <small>0 a 120 · al mismo cliente</small>
+              <small>0 a 120</small>
             </label>
             <label>
               <span>Días de contacto sin promesa para reasignar</span>
