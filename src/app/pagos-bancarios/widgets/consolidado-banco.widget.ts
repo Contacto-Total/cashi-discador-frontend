@@ -1,4 +1,5 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { ConsolidadoBancoService } from '../services/consolidado-banco.service';
 import { BcpPagosService } from '../services/bcp-pagos.service';
@@ -71,6 +72,7 @@ import { CorreccionClienteDialogWidget, CorreccionClienteSolicitud } from './cor
               (rejected)="error.set($event)"
             ></app-archivo-dropzone>
             <div class="mt-3 flex flex-wrap items-center gap-3">
+              @if (puede('CONSOLIDADO')) {
               <button
                 type="button"
                 (click)="cargarArchivo(false)"
@@ -79,6 +81,7 @@ import { CorreccionClienteDialogWidget, CorreccionClienteSolicitud } from './cor
               >
                 {{ cargandoArchivo() ? 'Cargando...' : 'Cargar consolidado' }}
               </button>
+              }
             </div>
 
             @if (resultadoCarga(); as r) {
@@ -86,6 +89,7 @@ import { CorreccionClienteDialogWidget, CorreccionClienteSolicitud } from './cor
                 <div role="alert" class="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
                   <p>{{ r.mensaje }}</p>
                   <p class="mt-1 text-xs">Los pagos ya regularizados se conservan; el cuadre se recalcula con el archivo nuevo.</p>
+                  @if (puede('CONSOLIDADO')) {
                   <button
                     type="button"
                     (click)="cargarArchivo(true)"
@@ -94,6 +98,7 @@ import { CorreccionClienteDialogWidget, CorreccionClienteSolicitud } from './cor
                   >
                     Reemplazar consolidado
                   </button>
+                  }
                 </div>
               }
               @if (r.errores?.length) {
@@ -125,7 +130,9 @@ import { CorreccionClienteDialogWidget, CorreccionClienteSolicitud } from './cor
                   </p>
                 </div>
                 @if (!mostrarCarga()) {
+                  @if (puede('CONSOLIDADO')) {
                   <button type="button" (click)="reemplazar()" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">Reemplazar consolidado</button>
+                  }
                 }
               </div>
               <dl class="grid grid-cols-2 divide-slate-200 tabular-nums md:grid-cols-4 md:divide-x dark:divide-slate-700">
@@ -185,6 +192,13 @@ import { CorreccionClienteDialogWidget, CorreccionClienteSolicitud } from './cor
   `
 })
 export class ConsolidadoBancoWidget {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   protected readonly Math = Math;
 
   contexto = signal<ConsolidadoContexto | null>(null);

@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewEncapsulation, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormatService } from '@/shared/services/format.service';
 import { AppNumberPipe, AppTimePipe } from '@/shared/pipes/format.pipes';
@@ -35,6 +36,13 @@ interface AgentAlert {
   encapsulation: ViewEncapsulation.None
 })
 export class CampaignMonitoringComponent implements OnInit, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: cambiar el estado de un asesor se da por rol en Configuración Menú › Acciones (solo se oculta el botón: el servicio también lo usa cada asesor para su propio estado). */
+  puede(accion: 'CAMBIAR_ESTADO'): boolean {
+    return this.menusAcc.puede('MONITOREO_METRICAS', accion);
+  }
   private fmt = inject(FormatService);
 
   // Campaigns

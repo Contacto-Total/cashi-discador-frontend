@@ -1,4 +1,5 @@
 import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -67,11 +68,13 @@ interface Role {
                   <h2 class="text-sm font-bold text-white">Roles</h2>
                   <span class="text-xs text-gray-400">({{ roles().length }})</span>
                 </div>
+                @if (puede('CREAR')) {
                 <button (click)="createNewRole()"
                         class="px-2 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-xs font-semibold transition-colors flex items-center gap-1">
                   <lucide-angular name="plus" [size]="12"></lucide-angular>
                   Nuevo
                 </button>
+                }
               </div>
 
               <div class="p-2 space-y-1 overflow-y-auto flex-1">
@@ -98,10 +101,12 @@ interface Role {
                             <span>{{ countSubPortfoliosForRole(role) }} subcarteras</span>
                           </div>
                         </div>
+                        @if (puede('ELIMINAR')) {
                         <button (click)="deleteRole(role); $event.stopPropagation()"
                                 class="p-0.5 text-gray-400 hover:text-red-400 rounded transition-colors flex-shrink-0">
                           <lucide-angular name="trash-2" [size]="12"></lucide-angular>
                         </button>
+                        }
                       </div>
                     </div>
                   }
@@ -320,12 +325,14 @@ interface Role {
                       class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-semibold transition-colors">
                 Cancelar
               </button>
+              @if (selectedRole()?.id ? puede('EDITAR') : puede('CREAR')) {
               <button (click)="saveRole()"
                       [disabled]="!isRoleValid()"
                       class="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-700 disabled:cursor-not-allowed text-white rounded text-sm font-semibold transition-colors flex items-center gap-1.5">
                 <lucide-angular name="save" [size]="16"></lucide-angular>
                 Guardar
               </button>
+              }
             </div>
           }
         </div>
@@ -334,6 +341,13 @@ interface Role {
   `
 })
 export class RolesManagementComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR'): boolean {
+    return this.menusAcc.puede('MANT_ROLES', accion);
+  }
   // Dropdowns
   tenants = signal<Tenant[]>([]);
   allPortfolios = signal<Portfolio[]>([]);

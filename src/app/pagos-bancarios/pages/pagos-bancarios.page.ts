@@ -1,4 +1,5 @@
 import { Component, signal, computed, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { FormatService } from '@/shared/services/format.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -240,6 +241,7 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
               ></app-archivo-dropzone>
             </div>
 
+            @if (puede('CARGAR_BCP')) {
             <button
               type="button"
               (click)="procesarArchivo()"
@@ -259,6 +261,7 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
                 Procesar Archivo
               }
             </button>
+            }
           </div>
 
           @if (errorMessage()) {
@@ -303,6 +306,7 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
             <app-bcp-prevalidacion-archivo
               [data]="getPrevalidacionProcesadaFiltrada()"
               [approvalEnabled]="canAprobarArchivo()"
+              [showGuardar]="puede('APROBAR')"
               [isSaving]="isApprovingArchivo()"
               [pagosDuplicados]="resultado()?.pagosDuplicados || []"
               [completed]="archivoAprobado()"
@@ -905,6 +909,7 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
               ></app-archivo-dropzone>
             </div>
 
+            @if (puede('CARGAR_IBK')) {
             <button
               type="button"
               (click)="procesarArchivoOh()"
@@ -924,6 +929,7 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
                 Procesar Archivo
               }
             </button>
+            }
           </div>
 
           @if (errorMessageOh()) {
@@ -1002,6 +1008,7 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
             <app-bcp-prevalidacion-archivo
               [data]="getPrevalidacionOhProcesadaFiltrada()"
               [approvalEnabled]="canAprobarArchivoOh()"
+              [showGuardar]="puede('APROBAR')"
               [isSaving]="isApprovingArchivoOh()"
               [pagosDuplicados]="resultadoOh()?.pagosDuplicados || []"
               [completed]="archivoOhAprobado()"
@@ -1170,6 +1177,13 @@ import { PagosInterbankPage } from './pagos-interbank/pagos-interbank.page';
   `
 })
 export class PagosBancariosPage implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   // Tab activa. 'manual' está deprecado: su botón está oculto y no se usa (ver nota en el template).
   activeTab = signal<'masiva' | 'manual' | 'oh' | 'consolidado' | 'separador' | 'historial'>('masiva');
 

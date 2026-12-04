@@ -1,4 +1,5 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -264,6 +265,7 @@ const MAX_FILAS = 500;
                       }
                     </button>
                   } @else {
+                    @if (puedeExportar('EXPORTAR')) {
                     <button type="button" (click)="descargar()" [class]="ui.primario"
                             [disabled]="descargando() || cargandoDatos() || periodo().invalido || !datos() || !!errorDatos()">
                       @if (descargando()) {
@@ -274,6 +276,7 @@ const MAX_FILAS = 500;
                         Descargar Excel
                       }
                     </button>
+                    }
                   }
                   <button type="button" (click)="consultar()" [class]="ui.secundario"
                           [disabled]="cargandoDatos() || periodo().invalido">
@@ -329,6 +332,7 @@ const MAX_FILAS = 500;
                       }
                     </p>
                     <div class="flex flex-wrap items-center gap-2">
+                      @if (puedeExportar('MARCAR_ENVIADO')) {
                       <button type="button" (click)="marcarEnviado()" [class]="ui.primario" [disabled]="marcando()">
                         @if (marcando()) {
                           <lucide-angular name="loader-2" [size]="15" class="animate-spin"></lucide-angular>
@@ -338,6 +342,7 @@ const MAX_FILAS = 500;
                           Marcar como enviado
                         }
                       </button>
+                      }
                       <button type="button" (click)="confirmando.set(false)" [class]="ui.secundario" [disabled]="marcando()">Cancelar</button>
                     </div>
                   </div>
@@ -457,6 +462,13 @@ const MAX_FILAS = 500;
   `
 })
 export class EntregablesReportComponent {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR' | 'MARCAR_ENVIADO'): boolean {
+    return this.menusAcc.puede('REP_ENTREGABLES', accion);
+  }
 
   readonly ui = EUI;
   readonly segmento = euiSegmento;

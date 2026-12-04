@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
 import { ToastService } from '../../shared/services/toast.service';
@@ -78,8 +79,10 @@ const fechaHora = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7
                   <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI + ' max-w-[11rem]'" [attr.aria-pressed]="sustentoAbierto() === f.idJustificacion" (click)="verSustento(f)" [title]="f.sustento ?? 'Ver sustento'">
                     <lucide-angular name="paperclip" [size]="14" class="flex"></lucide-angular><span class="truncate">{{ f.sustento ?? 'Ver sustento' }}</span></button>
                 } @else if (f.origen === 'INHABILITACION' && f.estado !== 'REVOCADA') {
+                  @if (puede('INHABILITAR')) {
                   <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" [disabled]="guardando()" (click)="elegirSustento(f, archivoFila)">
                     <lucide-angular name="upload" [size]="16" class="flex"></lucide-angular>Adjuntar</button>
+                  }
                 } @else {
                   <span class="text-muted-foreground">—</span>
                 }
@@ -92,7 +95,9 @@ const fechaHora = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7
                 } @else if (f.origen === 'CALENDARIO') {
                   <span class="text-[.75rem] text-muted-foreground">Se quita en Calendario</span>
                 } @else if (f.revocable && revocando() !== f.id) {
+                  @if (puede('INHABILITAR')) {
                   <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirRevocar(f)">Revocar</button>
+                  }
                 }
               </td>
             </tr>
@@ -214,13 +219,22 @@ const fechaHora = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7
       </div>
     } @else {
       <div class="mt-[.75rem] flex flex-none justify-end">
+        @if (puede('INHABILITAR')) {
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="abrirForm()">Inhabilitar asesor</button>
+        }
       </div>
     }
 
   `
 })
 export class ControlInhabilitacionesComponent implements OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'INHABILITAR'): boolean {
+    return this.menusAcc.puede('CONTROL_ASISTENCIA', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toast = inject(ToastService);

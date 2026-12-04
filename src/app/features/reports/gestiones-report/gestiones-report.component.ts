@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -265,6 +266,7 @@ import {
               <lucide-angular name="search" [size]="18"></lucide-angular>
               Buscar
             </button>
+            @if (puedeExportar('EXPORTAR')) {
             <button (click)="exportarExcel()"
               [disabled]="loadingAction() !== null || totalRecords() === 0"
               class="px-5 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold
@@ -273,6 +275,7 @@ import {
               <lucide-angular name="download" [size]="18"></lucide-angular>
               Excel
             </button>
+            }
           </div>
         </div>
       </div>
@@ -480,6 +483,7 @@ import {
               Vista previa de <span class="font-semibold">{{ data().length }}</span> de
               <span class="font-semibold">{{ totalRecords() | appNumber }}</span> registros
             </p>
+            @if (puedeExportar('EXPORTAR')) {
             <button
               (click)="exportarExcel()"
               [disabled]="loadingAction() !== null"
@@ -490,6 +494,7 @@ import {
               <lucide-angular name="download" [size]="18"></lucide-angular>
               Exportar todo a Excel ({{ totalRecords() | appNumber }} registros)
             </button>
+            }
           </div>
         }
       </div>
@@ -525,6 +530,13 @@ import {
   styles: []
 })
 export class GestionesReportComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('REP_GESTIONES', accion);
+  }
   data = signal<ReporteGestionesDTO[]>([]);
   metricas = signal<ResumenMetricas | null>(null);
   totalRecords = signal(0);

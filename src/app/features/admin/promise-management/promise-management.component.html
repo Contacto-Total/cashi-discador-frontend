@@ -87,7 +87,7 @@
             </span>
           </div>
           <div class="promesa-actions">
-            <button
+            <button *ngIf="puede('ANULAR')"
               class="btn-action-small btn-anular"
               (click)="openAnularModal(promesa)"
               title="Anular promesa">
@@ -166,7 +166,7 @@
                   {{ cuota.estado }}
                 </span>
                 <button
-                  *ngIf="canReprogramInstallment(cuota)"
+                  *ngIf="canReprogramInstallment(cuota) && puede('REPROGRAMAR')"
                   type="button"
                   class="btn-action-small"
                   (click)="startReprogrammingCuota(promesa, cuota)">

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
-import { MenuPermissionService, MenuItem, MenuConfigUpdate } from '../../../core/services/menu-permission.service';
+import { MenuPermissionService, MenuItem, MenuConfigUpdate, AccionMenu } from '../../../core/services/menu-permission.service';
 import { AuthService, RolResponse } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
@@ -25,7 +25,7 @@ interface FilaMenu {
   pos: string;
   /** Etiqueta del grupo, para las filas huérfanas. */
   grupo: string;
-  /** Su visibilidad difiere de la guardada. */
+  /** Su visibilidad, o alguna de sus acciones, difiere de la guardada. */
   cambiado: boolean;
 }
 
@@ -107,6 +107,16 @@ export class MenuConfigurationComponent implements OnInit {
   /** Visibilidad tal como está guardada, por código. Sirve para marcar lo que cambió. */
   private originalVisible = signal<Map<string, boolean>>(new Map());
 
+  // ==================== REQ-058: acciones por opción ====================
+  /** Acciones marcadas en pantalla, por código de opción. */
+  accionesSel = signal<Map<string, Set<string>>>(new Map());
+  /** Acciones tal como están guardadas, para marcar lo que cambió. */
+  private accionesOriginal = signal<Map<string, Set<string>>>(new Map());
+  /** Opción con el panel de acciones abierto. */
+  accionesAbiertas = signal<string | null>(null);
+  /** El rol ADMIN siempre puede todo: sus acciones se muestran marcadas y no se editan. */
+  esRolAdmin = computed(() => this.selectedRole().toUpperCase() === 'ADMIN');
+
   // Listas planas ordenadas (padres seguidos de sus hijos)
   visibleFlat = signal<MenuItemWithVisibility[]>([]);
   hiddenFlat = signal<MenuItemWithVisibility[]>([]);
@@ -117,8 +127,13 @@ export class MenuConfigurationComponent implements OnInit {
 
   nCambios = computed(() => {
     const original = this.originalVisible();
+    // Una acción marcada o desmarcada cuenta como un cambio. En una opción que se oculta solo
+    // cuenta el ocultar: sus acciones se quitan con ella.
+    const acciones = this.visibleItems()
+      .reduce((n, i) => n + this.accionesDistintas(i.codigo).length, 0);
     return this.visibleItems().filter(i => original.get(i.codigo) === false).length
-         + this.hiddenItems().filter(i => original.get(i.codigo) === true).length;
+         + this.hiddenItems().filter(i => original.get(i.codigo) === true).length
+         + acciones;
   });
 
   // Ocultar y volver a mostrar deja la visibilidad igual pero manda el elemento al
@@ -207,6 +222,12 @@ export class MenuConfigurationComponent implements OnInit {
         this.visibleItems.set(visible);
         this.hiddenItems.set(hidden);
         this.originalVisible.set(new Map(all.map(i => [i.codigo, i.visible])));
+        const marcadas = new Map(all.map(i => [
+          i.codigo, new Set((i.acciones ?? []).filter(a => a.permitida).map(a => a.codigo))
+        ]));
+        this.accionesSel.set(marcadas);
+        this.accionesOriginal.set(this.copiarAcciones(marcadas));
+        this.accionesAbiertas.set(null);
 
         // Usar NgZone para asegurar que Angular detecte todos los cambios
         this.ngZone.run(() => {
@@ -328,7 +349,8 @@ export class MenuConfigurationComponent implements OnInit {
         hijos: hijos.length,
         pos,
         grupo: huerfano ? this.getParentLabel(item.codigoPadre) : '',
-        cambiado: original.has(item.codigo) && original.get(item.codigo) !== visible
+        cambiado: (original.has(item.codigo) && original.get(item.codigo) !== visible)
+          || (visible && this.accionesDistintas(item.codigo).length > 0)
       });
     }
     return filas;
@@ -404,6 +426,8 @@ export class MenuConfigurationComponent implements OnInit {
       item.visible = false;
       hidden.push(item);
     }
+    // Lo que no se ve tampoco se puede hacer: al ocultar se quitan sus acciones.
+    this.quitarAcciones(item.codigo);
 
     this.visibleItems.set(visible);
     this.hiddenItems.set(hidden);
@@ -437,7 +461,9 @@ export class MenuConfigurationComponent implements OnInit {
       permissions: allItems.map(item => ({
         menuCodigo: item.codigo,
         visible: item.visible,
-        orden: item.orden
+        orden: item.orden,
+        // El ADMIN no guarda acciones (las tiene todas); a los demás se les manda lo marcado.
+        ...(this.esRolAdmin() ? {} : { acciones: item.visible ? [...(this.accionesSel().get(item.codigo) ?? [])] : [] })
       }))
     };
 
@@ -447,6 +473,7 @@ export class MenuConfigurationComponent implements OnInit {
         this.hasChanges.set(false);
         // Lo guardado pasa a ser la referencia: se apagan las marcas "Sin guardar"
         this.originalVisible.set(new Map(allItems.map(i => [i.codigo, i.visible])));
+        this.accionesOriginal.set(this.copiarAcciones(this.accionesSel()));
         this.toast.success('Configuración guardada correctamente');
       },
       error: (err) => {
@@ -577,6 +604,70 @@ export class MenuConfigurationComponent implements OnInit {
         this.toast.error('Error al sacar el elemento del grupo');
       }
     });
+  }
+
+  // ========================================
+  // REQ-058: acciones de cada opción
+  // ========================================
+
+  /** Al ADMIN solo se le puede deshacer un «Mostrar» que todavía no guardó. */
+  sePuedeOcultar(item: MenuItemWithVisibility): boolean {
+    return !this.esRolAdmin() || this.originalVisible().get(item.codigo) !== true;
+  }
+
+  alternarPanelAcciones(item: MenuItemWithVisibility): void {
+    this.accionesAbiertas.set(this.accionesAbiertas() === item.codigo ? null : item.codigo);
+  }
+
+  accionesDe(item: MenuItemWithVisibility): AccionMenu[] {
+    return item.acciones ?? [];
+  }
+
+  marcada(item: MenuItemWithVisibility, accion: string): boolean {
+    return this.esRolAdmin() || (this.accionesSel().get(item.codigo)?.has(accion) ?? false);
+  }
+
+  nMarcadas(item: MenuItemWithVisibility): number {
+    return this.accionesDe(item).filter(a => this.marcada(item, a.codigo)).length;
+  }
+
+  alternarAccion(item: MenuItemWithVisibility, accion: string): void {
+    if (this.esRolAdmin()) return;
+    const mapa = this.copiarAcciones(this.accionesSel());
+    const set = mapa.get(item.codigo) ?? new Set<string>();
+    if (set.has(accion)) {
+      set.delete(accion);
+    } else {
+      set.add(accion);
+    }
+    mapa.set(item.codigo, set);
+    this.accionesSel.set(mapa);
+    this.hasChanges.set(true);
+  }
+
+  /** La acción está distinta de como está guardada. */
+  accionCambiada(item: MenuItemWithVisibility, accion: string): boolean {
+    return this.accionesDistintas(item.codigo).includes(accion);
+  }
+
+  /** Acciones de la opción que difieren de lo guardado (marcadas o desmarcadas). */
+  private accionesDistintas(codigo: string): string[] {
+    const ahora = this.accionesSel().get(codigo) ?? new Set<string>();
+    const antes = this.accionesOriginal().get(codigo) ?? new Set<string>();
+    return [...[...ahora].filter(a => !antes.has(a)), ...[...antes].filter(a => !ahora.has(a))];
+  }
+
+  private quitarAcciones(codigo: string): void {
+    const mapa = this.copiarAcciones(this.accionesSel());
+    mapa.set(codigo, new Set());
+    this.accionesSel.set(mapa);
+    if (this.accionesAbiertas() === codigo) {
+      this.accionesAbiertas.set(null);
+    }
+  }
+
+  private copiarAcciones(mapa: Map<string, Set<string>>): Map<string, Set<string>> {
+    return new Map([...mapa].map(([k, v]) => [k, new Set(v)]));
   }
 
   getParentLabel(codigoPadre: string | null): string {

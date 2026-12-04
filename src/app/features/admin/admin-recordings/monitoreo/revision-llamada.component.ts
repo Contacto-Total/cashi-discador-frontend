@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../../core/services/menu-permission.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -297,9 +298,11 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
     <div appTarjeta [class]="BARRA">
       <span [class]="estadoBarra()[1]">{{ estadoBarra()[0] }}</span>
       @if (ficha(); as f) {
+        @if (puedeExcel()) {
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="excel()">
           <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar Excel
         </button>
+        }
         @if (yaRevisada() && !pendientes() && falta_() !== 'PENDIENTE') {
           <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" [disabled]="!siguientePorRevisar()" (click)="irSiguientePorRevisar()">
             Siguiente por revisar<lucide-angular name="chevron-right" [size]="16" class="flex"></lucide-angular>
@@ -326,6 +329,12 @@ const enSoles = (v: number | null): string => v == null ? '—' : 'S/ ' + v.toLo
 export class RevisionLlamadaComponent implements OnDestroy {
   private readonly injector = inject(Injector);
   private readonly servicio = inject(MonitoreoService);
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: descargar el Excel se da por rol en Configuración Menú › Acciones. */
+  puedeExcel(): boolean {
+    return this.menus.puede('GRABACIONES_DISCADOR', 'EXPORTAR');
+  }
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);

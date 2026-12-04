@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { AppNumberPipe } from '@/shared/pipes/format.pipes';
@@ -54,6 +55,7 @@ const VALIDACIONES: Record<string, string> = {
           <p class="mt-1 text-[12.5px] text-[#5f6c80] dark:text-slate-400">{{ subtitulo() }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          @if (puedeExportar('EXPORTAR')) {
           <button type="button" (click)="descargarExcel()" [disabled]="!consulta() || descargando() || cargando()"
             class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#c5ccd6] bg-white px-4 text-[12.5px] font-bold
                    text-[#0f172a] transition duration-150 hover:bg-[#f4f6f9] active:scale-[0.98]
@@ -68,6 +70,7 @@ const VALIDACIONES: Record<string, string> = {
               Descargar Excel
             }
           </button>
+          }
           <button type="button" (click)="buscar()" [disabled]="!puedeBuscar() || cargando()"
             class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0f172a] px-4 text-[12.5px] font-bold text-white
                    transition duration-150 hover:bg-[#1e293b] active:scale-[0.98]
@@ -353,6 +356,13 @@ const VALIDACIONES: Record<string, string> = {
   `]
 })
 export class ConciliacionReportComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('REP_CONCILIACION', accion);
+  }
   private readonly bcpService = inject(BcpPagosService);
   private readonly tenantService = inject(TenantService);
   private readonly portfolioService = inject(PortfolioService);

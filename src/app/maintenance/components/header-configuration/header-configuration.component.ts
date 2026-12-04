@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { NgClass } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
@@ -122,6 +123,13 @@ const mismosAlias = (a: string[], b: string[]) => a.length === b.length && a.eve
   host: { class: 'cashi-pantalla @container/cab flex min-h-0 flex-1 flex-col gap-3' }
 })
 export class HeaderConfigurationComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'EDITAR' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('MANT_CABECERAS', accion);
+  }
   private readonly cabeceras = inject(HeaderConfigurationService);
   private readonly definicionesApi = inject(FieldDefinitionService);
   private readonly clientesApi = inject(TypificationService);

@@ -10,10 +10,12 @@
         <p>Configura las metas de gestiones, promesas y montos por tenant, cartera o subcartera</p>
       </div>
     </div>
+    @if (puede('CREAR')) {
     <button class="btn-primary" (click)="openNewModal()">
       <lucide-angular name="plus" [size]="18"></lucide-angular>
       <span>Nueva Meta</span>
     </button>
+    }
   </div>
 
   <!-- Loading -->
@@ -71,12 +73,16 @@
             <td class="col-value money">{{ formatMoney(meta.metaMontoSemanal) }}</td>
             <td class="col-value money">{{ formatMoney(meta.metaMontoMensual) }}</td>
             <td class="col-actions">
+              @if (puede('EDITAR')) {
               <button class="btn-icon" (click)="openEditModal(meta)" title="Editar">
                 <lucide-angular name="pencil" [size]="16"></lucide-angular>
               </button>
+              }
+              @if (puede('ELIMINAR')) {
               <button class="btn-icon danger" (click)="deleteMeta(meta)" title="Eliminar">
                 <lucide-angular name="trash-2" [size]="16"></lucide-angular>
               </button>
+              }
             </td>
           </tr>
         </tbody>
@@ -87,10 +93,12 @@
     <div class="empty-state" *ngIf="metas.length === 0">
       <lucide-angular name="target" [size]="48"></lucide-angular>
       <p>No hay metas configuradas</p>
+      @if (puede('CREAR')) {
       <button class="btn-primary" (click)="openNewModal()">
         <lucide-angular name="plus" [size]="18"></lucide-angular>
         Crear primera meta
       </button>
+      }
     </div>
   </div>
 

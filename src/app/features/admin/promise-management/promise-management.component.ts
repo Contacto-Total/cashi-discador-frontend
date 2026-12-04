@@ -6,6 +6,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { PromiseManagementService } from './services/promise-management.service';
 import { PromesaGestion } from './models/promise.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 
 @Component({
   selector: 'app-promise-management',
@@ -16,6 +17,12 @@ import { AuthService } from '../../../core/services/auth.service';
 })
 export class PromiseManagementComponent implements OnInit {
   private fmt = inject(FormatService);
+  private menus = inject(MenuPermissionService);
+
+  /** REQ-058: anular y reprogramar se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'ANULAR' | 'REPROGRAMAR'): boolean {
+    return this.menus.puede('GESTION_PROMESAS', accion);
+  }
 
   // Estado principal
   promesas = signal<PromesaGestion[]>([]);

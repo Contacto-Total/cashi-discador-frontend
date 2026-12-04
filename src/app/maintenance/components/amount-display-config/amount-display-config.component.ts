@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { NgClass } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { catchError, firstValueFrom, forkJoin, map, of, switchMap } from 'rxjs';
@@ -68,6 +69,13 @@ const normalizar = (s: string | undefined) => (s ?? '').normalize('NFD').replace
   host: { class: 'cashi-pantalla @container/fic flex min-h-0 flex-1 flex-col gap-3' }
 })
 export class AmountDisplayConfigComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'EDITAR'): boolean {
+    return this.menusAcc.puede('MANT_MONTOS', accion);
+  }
   private readonly clientesApi = inject(TypificationService);
   private readonly carterasApi = inject(PortfolioService);
   private readonly cabecerasApi = inject(ManagementService);

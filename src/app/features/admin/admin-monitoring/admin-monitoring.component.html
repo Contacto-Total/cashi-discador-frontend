@@ -11,7 +11,7 @@
       </div>
     </div>
     <div class="header-stats">
-      <button
+      <button *ngIf="puede('LIMPIAR')"
         class="clear-calls-btn"
         type="button"
         [disabled]="clearingCalls || clearCooldownSeconds > 0"
@@ -120,7 +120,7 @@
           }
 
           <!-- Botón de acción -->
-          <button class="supervise-btn" (click)="superviseCall(call)">
+          <button *ngIf="puede('ESCUCHAR')" class="supervise-btn" (click)="superviseCall(call)">
             <lucide-angular name="radio" [size]="18"></lucide-angular>
             <span>Supervisar</span>
             <lucide-angular name="arrow-right" [size]="16" class="arrow-icon"></lucide-angular>

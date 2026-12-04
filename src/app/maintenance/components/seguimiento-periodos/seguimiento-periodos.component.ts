@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -69,6 +70,13 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
   styleUrls: ['./seguimiento-periodos.component.css']
 })
 export class SeguimientoPeriodosComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ACTIVAR' | 'BAJA' | 'HORARIOS'): boolean {
+    return this.menusAcc.puede('MANT_HORARIOS_RECORDATORIOS', accion);
+  }
 
   readonly camposSegmento = CAMPOS_SEGMENTO;
   readonly estadosSegmento = ESTADOS_SEGMENTO;

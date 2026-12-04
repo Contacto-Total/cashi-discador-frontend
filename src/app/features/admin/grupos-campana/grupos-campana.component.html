@@ -63,7 +63,7 @@
           <span class="grupo-nombre">{{ g.nombre }}</span>
           <small class="muted">{{ g.totalMiembros }} asesor(es)</small>
         </div>
-        <div class="grupo-acciones">
+        <div class="grupo-acciones" *ngIf="puedeGrupos">
           <button type="button" class="btn-editar" (click)="editarGrupo(g)">Editar</button>
           <button type="button" class="btn-icono btn-eliminar" (click)="eliminarGrupoUI(g)" title="Eliminar grupo">
             <lucide-angular name="trash-2" [size]="18"></lucide-angular>
@@ -72,8 +72,8 @@
       </div>
     </div>
 
-    <!-- Crear / editar -->
-    <div class="card">
+    <!-- Crear / editar (REQ-058: acción «Administrar grupos» de Gestión de Campañas) -->
+    <div class="card" *ngIf="puedeGrupos">
       <h2>
         <lucide-angular name="plus" [size]="20"></lucide-angular>
         {{ grupoFormId ? 'Editar grupo' : 'Nuevo grupo' }}

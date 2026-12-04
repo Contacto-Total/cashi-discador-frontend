@@ -3,6 +3,7 @@ import { authGuard } from './core/guards/auth.guard';
 import { rrhhGuard } from './features/asistencia/asistencia.guards';
 import { adminGuard } from './core/guards/admin.guard';
 import { menuAccesoGuard } from './core/guards/menu-acceso.guard';
+import { accionMenuGuard } from './core/guards/accion-menu.guard';
 import { gestionPendienteGuard } from './core/guards/gestion-pendiente.guard';
 import { contingenciaGuard } from './features/admin/campaign-contingencia/contingencia.guard';
 
@@ -24,13 +25,16 @@ export const routes: Routes = [
   {
     path: 'admin/supervision/:callUuid',
     loadComponent: () => import('./features/admin/admin-call-supervision/admin-call-supervision').then(m => m.AdminCallSupervision),
-    canActivate: [authGuard, menuAccesoGuard],
-    data: { acceso: '/admin/monitoring' }
+    // REQ-058: supervisar una llamada es la acción «Supervisar llamadas» de Llamadas Activas
+    canActivate: [authGuard, menuAccesoGuard, accionMenuGuard],
+    data: { acceso: '/admin/monitoring', accion: { menu: 'MONITOREO_LLAMADAS', acciones: ['ESCUCHAR'], volver: '/admin/monitoring' } }
   },
   {
     path: 'admin/campaigns/new',
     loadComponent: () => import('./features/admin/campaign-form/campaign-form.component').then(m => m.CampaignFormComponent),
-    canActivate: [authGuard, menuAccesoGuard]
+    // REQ-058: nueva campaña (y duplicar) es la acción Crear de Gestión de Campañas
+    canActivate: [authGuard, menuAccesoGuard, accionMenuGuard],
+    data: { accion: { menu: 'CAMP_GESTION', acciones: ['CREAR'], volver: '/admin/campaigns' } }
   },
   {
     path: 'admin/campaigns/generation',
@@ -52,7 +56,9 @@ export const routes: Routes = [
   {
     path: 'admin/campaigns/:id/edit',
     loadComponent: () => import('./features/admin/campaign-form/campaign-form.component').then(m => m.CampaignFormComponent),
-    canActivate: [authGuard, menuAccesoGuard]
+    // REQ-058: es la acción Editar de Gestión de Campañas
+    canActivate: [authGuard, menuAccesoGuard, accionMenuGuard],
+    data: { accion: { menu: 'CAMP_GESTION', acciones: ['EDITAR'], volver: '/admin/campaigns' } }
   },
   {
     path: 'admin/campaigns/:id',
@@ -182,14 +188,16 @@ export const routes: Routes = [
   {
     path: 'sms/tenores/nuevo',
     loadComponent: () => import('./features/sms-tenores/tenor-form.component').then(m => m.TenorFormComponent),
-    canActivate: [authGuard, menuAccesoGuard],
-    data: { acceso: '/sms/combos' }
+    // REQ-058: es la acción Crear de Gestión de Tenores
+    canActivate: [authGuard, menuAccesoGuard, accionMenuGuard],
+    data: { acceso: '/sms/combos', accion: { menu: 'GESTION_TENORES', acciones: ['CREAR'], volver: '/sms/combos' } }
   },
   {
     path: 'sms/tenores/:id',
     loadComponent: () => import('./features/sms-tenores/tenor-form.component').then(m => m.TenorFormComponent),
-    canActivate: [authGuard, menuAccesoGuard],
-    data: { acceso: '/sms/combos' }
+    // REQ-058: es la acción Editar de Gestión de Tenores
+    canActivate: [authGuard, menuAccesoGuard, accionMenuGuard],
+    data: { acceso: '/sms/combos', accion: { menu: 'GESTION_TENORES', acciones: ['EDITAR'], volver: '/sms/combos' } }
   },
 
   // ========================================

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -164,12 +165,12 @@ const duracion = (s: number | null | undefined): string => s == null ? '—' : `
                         <td [class]="TD_NUM">
                           <span class="inline-flex min-w-[4.375rem] items-center justify-end gap-[.375rem]">
                             @if (g.total > 1) { <span class="text-[.75rem] text-muted-foreground" title="El audio de cada llamada está en el detalle">{{ g.total }} audios</span> }
-                            @else {
+                            @else if (puede('DESCARGAR')) {
                               <button type="button" appBoton="secundario" appBotonAlto="icono" [class]="MINI" aria-label="Descargar audio" title="Descargar audio" [disabled]="bajando() === p.uuidLlamada" (click)="bajarAudio(p)">
                                 <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>
                               </button>
                             }
-                            @if (p.tieneEvaluacion) {
+                            @if (p.tieneEvaluacion && puede('REPORTE')) {
                               <button type="button" appBoton="secundario" appBotonAlto="icono" [class]="MINI" aria-label="Descargar el reporte de la evaluación" title="Descargar el reporte de la evaluación" [disabled]="bajandoReporte() === p.id" (click)="bajarReporte(p)">
                                 <lucide-angular name="file-spreadsheet" [size]="16" class="flex"></lucide-angular>
                               </button>
@@ -190,9 +191,11 @@ const duracion = (s: number | null | undefined): string => s == null ? '—' : `
                                   <span>{{ asesorDe(l) || '—' }}</span>
                                   <span>{{ fecha(l.fechaInicio) }}<small class="block text-[.75rem] text-muted-foreground">{{ hora(l.fechaInicio) }}</small></span>
                                   <span>{{ duracion(l.duracionSegundos) }}</span>
-                                  <button type="button" appBoton="secundario" appBotonAlto="icono" [class]="MINI" aria-label="Descargar audio" title="Descargar audio" [disabled]="bajando() === l.uuidLlamada" (click)="bajarAudio(l)">
-                                    <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>
-                                  </button>
+                                  @if (puede('DESCARGAR')) {
+                                    <button type="button" appBoton="secundario" appBotonAlto="icono" [class]="MINI" aria-label="Descargar audio" title="Descargar audio" [disabled]="bajando() === l.uuidLlamada" (click)="bajarAudio(l)">
+                                      <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>
+                                    </button>
+                                  }
                                 </li>
                               }
                             </ol>
@@ -212,14 +215,22 @@ const duracion = (s: number | null | undefined): string => s == null ? '—' : `
 
     <div appTarjeta [class]="BARRA">
       <span [class]="grupos().length ? BARRA_ESTADO_HAY : BARRA_ESTADO">{{ estadoBarra() }}</span>
+      @if (puede('DESCARGAR')) {
       <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" [disabled]="!grupos().length || bajandoTodo()" (click)="bajarTodo()">
         <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar todo
       </button>
+      }
     </div>
   `
 })
 export class GrabacionesComponent {
   private readonly servicio = inject(AdminRecordingsService);
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: descargar audios y reportes se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'DESCARGAR' | 'REPORTE'): boolean {
+    return this.menus.puede('GRABACIONES_DISCADOR', accion);
+  }
   private readonly tipificaciones = inject(TypificationV2Service);
   private readonly toast = inject(ToastService);
   protected readonly e = inject(MonitoreoEstado);

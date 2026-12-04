@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ConsolidadoBancoService } from '../services/consolidado-banco.service';
@@ -34,6 +35,7 @@ type FiltroResultado = ResultadoCuadre | 'CON_DIFERENCIA' | 'OTRO_TRAMO' | 'TODO
           <p class="text-xs text-slate-600 dark:text-slate-400">Banco: el consolidado. Recibido: archivos diarios más lo regularizado.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          @if (puede('CONSOLIDADO')) {
           <button
             type="button"
             (click)="ajustarPeriodos()"
@@ -43,6 +45,7 @@ type FiltroResultado = ResultadoCuadre | 'CON_DIFERENCIA' | 'OTRO_TRAMO' | 'TODO
           >
             {{ ajustando() ? 'Revisando...' : 'Revisar pagos del límite de mes' }}
           </button>
+          }
           <app-buscador-documento inputId="cuadre-buscar" [valor]="busqueda()" (valorChange)="buscar($event)"></app-buscador-documento>
         </div>
       </div>
@@ -149,6 +152,7 @@ type FiltroResultado = ResultadoCuadre | 'CON_DIFERENCIA' | 'OTRO_TRAMO' | 'TODO
                   <td class="whitespace-nowrap px-3 py-1 text-right">
                     @if (fila.resultado === 'FALTA_EN_SISTEMA') {
                       @for (pago of fila.pagosInicioMesSiguiente || []; track pago.id) {
+                        @if (puede('CONSOLIDADO')) {
                         <button
                           type="button"
                           (click)="abrirCambioPeriodo(fila, pago, $event)"
@@ -158,7 +162,9 @@ type FiltroResultado = ResultadoCuadre | 'CON_DIFERENCIA' | 'OTRO_TRAMO' | 'TODO
                         >
                           Pasar {{ fechaCorta(pago.fechaBanco) }} · {{ monto(pago.monto) }}
                         </button>
+                        }
                       }
+                      @if (puede('CONSOLIDADO')) {
                       <button
                         type="button"
                         (click)="abrirRegularizar(fila, $event)"
@@ -167,6 +173,7 @@ type FiltroResultado = ResultadoCuadre | 'CON_DIFERENCIA' | 'OTRO_TRAMO' | 'TODO
                       >
                         Regularizar
                       </button>
+                      }
                     }
                   </td>
                 </tr>
@@ -344,6 +351,13 @@ type FiltroResultado = ResultadoCuadre | 'CON_DIFERENCIA' | 'OTRO_TRAMO' | 'TODO
   `
 })
 export class ConsolidadoCuadreWidget implements OnChanges {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   @Input({ required: true }) filas: ConsolidadoFila[] = [];
   @Input({ required: true }) contexto!: ConsolidadoContexto;
   @Output() documentoClick = new EventEmitter<string>();

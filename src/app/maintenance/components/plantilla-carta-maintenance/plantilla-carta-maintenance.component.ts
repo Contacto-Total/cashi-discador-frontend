@@ -1,4 +1,5 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -168,6 +169,7 @@ interface SubcarteraConPlantilla {
                       <td class="px-4 py-3 text-center">
                         @if (editingSubcarteraId() === sub.id) {
                           <div class="flex items-center justify-center gap-2">
+                            @if (puede('EDITAR')) {
                             <button (click)="guardarAsignacion(sub.id)"
                                     [disabled]="saving()"
                                     class="px-3 py-1.5 bg-green-600 hover:bg-green-500 text-white rounded-lg text-sm flex items-center gap-1.5 transition-colors disabled:opacity-50">
@@ -178,6 +180,7 @@ interface SubcarteraConPlantilla {
                               }
                               Guardar
                             </button>
+                            }
                             <button (click)="cancelarEdicion()"
                                     class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm flex items-center gap-1.5 transition-colors">
                               <lucide-angular name="x" [size]="14"></lucide-angular>
@@ -186,16 +189,20 @@ interface SubcarteraConPlantilla {
                           </div>
                         } @else {
                           <div class="flex items-center justify-center gap-2">
+                            @if (puede('EDITAR')) {
                             <button (click)="iniciarEdicion(sub)"
                                     class="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm flex items-center gap-1.5 transition-colors">
                               <lucide-angular name="pencil" [size]="14"></lucide-angular>
                               Editar
                             </button>
+                            }
                             @if (sub.tieneAsignacion) {
+                              @if (puede('EDITAR')) {
                               <button (click)="eliminarAsignacion(sub.id)"
                                       class="px-3 py-1.5 bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white rounded-lg text-sm flex items-center gap-1.5 transition-colors">
                                 <lucide-angular name="trash-2" [size]="14"></lucide-angular>
                               </button>
+                              }
                             }
                           </div>
                         }
@@ -236,6 +243,13 @@ interface SubcarteraConPlantilla {
   `]
 })
 export class PlantillaCartaMaintenanceComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'EDITAR'): boolean {
+    return this.menusAcc.puede('plantillas-carta', accion);
+  }
   private apiUrl = environment.apiUrl;
 
   plantillasDisponibles = signal<PlantillaDisponible[]>([]);

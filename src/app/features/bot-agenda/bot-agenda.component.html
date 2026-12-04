@@ -517,12 +517,14 @@
         </div>
 
         <div class="flex flex-col gap-2 border-t border-[#f1f3f6] pt-4 dark:border-slate-800">
+          @if (puede('RECORDAR')) {
           <button type="button" (click)="recordar(r)" [disabled]="guardando || !r.sinGestionar"
                   [title]="r.sinGestionar ? 'Avisarle que revise su agenda' : 'Ya las trabajó todas'"
                   [class]="ui.botonPrimario + ' w-full'">
             <lucide-angular name="bell" [size]="15" class="block"></lucide-angular>
             Recordarle que revise su agenda
           </button>
+          }
           @if (!r.sinGestionar) {
             <p class="!m-0" [class]="ui.ayuda">Ya trabajó las {{ r.cuantas }} que le tocaron hoy.</p>
           }

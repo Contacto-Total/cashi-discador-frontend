@@ -59,18 +59,22 @@
           <option *ngFor="let s of filteredSubPortfolios" [ngValue]="s.id">{{ s.subPortfolioName }}</option>
         </select>
       </label>
+      @if (puede('CREAR')) {
       <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'periodos'"
               [disabled]="!selectedSubcartera || saving" (click)="nuevo()">
         <lucide-angular name="plus" [size]="16"></lucide-angular>
         Nuevo período
       </button>
+      }
       <!-- "Horarios por defecto" se quitó (3.1): creaba tres tramos y BORRABA los
            que hubiera, que es lo último que se quiere en una subcartera en marcha. -->
+      @if (puede('HORARIOS')) {
       <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'horarios'"
               [disabled]="!selectedSubcartera || saving" (click)="nuevoHorario()">
         <lucide-angular name="plus" [size]="16"></lucide-angular>
         Nuevo horario
       </button>
+      }
     </div>
   </section>
 
@@ -114,27 +118,35 @@
           <td class="sp-periodo">{{ nombreMes(p.mes) }} {{ p.anio }}</td>
           <td><span [class]="claseEstado(p.estado)">{{ p.estado }}</span></td>
           <td class="sp-acciones">
+            @if (puede('EDITAR')) {
             <button type="button" class="sp-btn sp-btn-chico"
                     *ngIf="p.estado === 'BORRADOR' || p.estado === 'ACTIVO'"
                     [disabled]="saving" (click)="editar(p)">
               {{ p.estado === 'ACTIVO' ? 'Editar marcado' : 'Editar' }}
             </button>
+            }
+            @if (puede('ACTIVAR')) {
             <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
                     *ngIf="p.estado === 'BORRADOR'" [disabled]="saving" (click)="activar(p)">
               Activar
             </button>
+            }
             <button type="button" class="sp-btn sp-btn-chico"
                     *ngIf="p.estado === 'ACTIVO'" [disabled]="saving" (click)="verCobertura(p)">
               Cobertura
             </button>
+            @if (puede('ACTIVAR')) {
             <button type="button" class="sp-btn sp-btn-chico"
                     *ngIf="p.estado === 'ACTIVO'" [disabled]="saving" (click)="regenerarLista(p)">
               Regenerar lista
             </button>
+            }
+            @if (puede('ACTIVAR')) {
             <button type="button" class="sp-btn sp-btn-chico sp-btn-peligro"
                     *ngIf="p.estado === 'ACTIVO'" [disabled]="saving" (click)="cerrar(p)">
               Cerrar
             </button>
+            }
           </td>
         </tr>
       </tbody>
@@ -181,18 +193,24 @@
             </span>
           </td>
           <td class="sp-acciones">
+            @if (puede('HORARIOS')) {
             <button type="button" class="sp-btn sp-btn-chico" [disabled]="saving"
                     (click)="alternarHorario(h)">
               {{ h.activo ? 'Desactivar' : 'Activar' }}
             </button>
+            }
+            @if (puede('HORARIOS')) {
             <button type="button" class="sp-btn sp-btn-chico" [disabled]="saving"
                     (click)="editarHorario(h)">
               Editar
             </button>
+            }
+            @if (puede('HORARIOS')) {
             <button type="button" class="sp-btn sp-btn-chico sp-btn-peligro"
                     (click)="eliminarHorario(h)">
               Eliminar
             </button>
+            }
           </td>
         </tr>
       </tbody>
@@ -215,12 +233,14 @@
         <lucide-angular name="eye" [size]="14"></lucide-angular>
         {{ recalculando ? 'Calculando…' : 'Ver qué se movería' }}
       </button>
+      @if (puede('ACTIVAR')) {
       <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
               *ngIf="vistaPrevia && vistaPrevia.movimientos.length > 0"
               [disabled]="recalculando" (click)="recalcular()">
         <lucide-angular name="shuffle" [size]="14"></lucide-angular>
         Aplicar ({{ vistaPrevia.movimientos.length }})
       </button>
+      }
     </div>
 
     <ng-container *ngIf="vistaPrevia">

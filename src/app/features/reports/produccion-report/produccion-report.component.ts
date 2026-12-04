@@ -1,4 +1,5 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -120,6 +121,7 @@ import {
               }
               Buscar
             </button>
+            @if (puedeExportar('EXPORTAR')) {
             <button (click)="exportarExcel()"
               [disabled]="loading() || data().length === 0"
               class="flex-1 whitespace-nowrap px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold
@@ -128,6 +130,7 @@ import {
               <lucide-angular name="download" [size]="18"></lucide-angular>
               Excel
             </button>
+            }
             @if (isAdmin) {
               <button (click)="irAHistorico()" [disabled]="!contextoSeleccionado()" class="flex-1 whitespace-nowrap rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200">Histórico</button>
             }
@@ -323,7 +326,7 @@ import {
       </div>
       </main>
 
-        @if (isAdmin) {
+        @if (puedeExportar('METAS')) {
         <aside class="w-full shrink-0 rounded-xl bg-white p-3 shadow-md dark:bg-gray-800 xl:sticky xl:top-4 xl:w-64">
           <div class="mb-4 flex items-start justify-between gap-3">
             <div>
@@ -376,6 +379,13 @@ import {
   styles: []
 })
 export class ProduccionReportComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR' | 'METAS'): boolean {
+    return this.menusAcc.puede('REP_PRODUCCION', accion);
+  }
   // State
   loading = signal(false);
   data = signal<ReporteProduccionDTO[]>([]);

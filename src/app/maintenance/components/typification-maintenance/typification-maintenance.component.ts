@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { NgClass } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Observable, catchError, concatMap, forkJoin, from, map, of, switchMap, toArray } from 'rxjs';
@@ -122,6 +123,13 @@ const PERSONALES: (keyof Borrador)[] = ['nombre', 'descripcion', 'color'];
   host: { class: 'cashi-pantalla @container/tipif flex min-h-0 flex-1 flex-col gap-3' }
 })
 export class TypificationMaintenanceComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ACTIVAR'): boolean {
+    return this.menusAcc.puede('MANT_TIPIFICACIONES', accion);
+  }
   private readonly api = inject(TypificationV2Service);
   private readonly avisos = inject(ToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -616,6 +624,7 @@ export class TypificationMaintenanceComponent implements OnInit {
   }
 
   elegirColor(f: Fila, hex: string): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     this.fijar(f, 'color', this.personal(f, 'color') === hex ? '' : hex);
   }
 
@@ -658,6 +667,7 @@ export class TypificationMaintenanceComponent implements OnInit {
   }
 
   escribirMotivo(i: number, k: 'codigo' | 'nombre', texto: string): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     this.cambiarMotivos(l => {
       l[i][k] = texto;
       return l;
@@ -665,6 +675,7 @@ export class TypificationMaintenanceComponent implements OnInit {
   }
 
   alternarMotivo(i: number): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     this.cambiarMotivos(l => {
       l[i].activo = !l[i].activo;
       return l;
@@ -672,6 +683,7 @@ export class TypificationMaintenanceComponent implements OnInit {
   }
 
   quitarMotivo(i: number): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     this.cambiarMotivos(l => l.filter((_, j) => j !== i));
     this.version.update(n => n + 1);
   }
@@ -701,6 +713,7 @@ export class TypificationMaintenanceComponent implements OnInit {
   }
 
   escribirCanal(i: number, texto: string): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     this.cambiarCanales(l => {
       l[i].nombre = texto;
       return l;
@@ -708,6 +721,7 @@ export class TypificationMaintenanceComponent implements OnInit {
   }
 
   alternarCanal(i: number): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     this.cambiarCanales(l => {
       l[i].activo = !l[i].activo;
       return l;
@@ -716,6 +730,7 @@ export class TypificationMaintenanceComponent implements OnInit {
 
   /** Un canal que ya está en gestiones no se borra: queda desactivado, igual que en el backend. */
   quitarCanal(i: number): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     const c = this.canales()[i];
     if (c?.enUso) {
       if (c.activo) {

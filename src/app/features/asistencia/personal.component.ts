@@ -1,5 +1,6 @@
 import { BOTON_APAGADO, BOTON_SEC } from './ui/control-comun';
 import { AfterViewChecked, ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { forkJoin, of, switchMap } from 'rxjs';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -335,8 +336,8 @@ const ANCHO_PERSONA_REM = 8;
             @if (!accion()) {
               <!-- Bajo el nombre va lo que toca a la persona entera; en las filas, solo lo que cambia ese dato -->
               <div class="mt-[.625rem] flex justify-center gap-2">
-                <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirAccion(p, 'datos')"><lucide-angular name="pencil" [size]="16" class="flex"></lucide-angular>Editar datos</button>
-                @if (!p.fechaCese) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI_PELIGRO" (click)="abrirAccion(p, 'cese')">Registrar cese</button> }
+                @if (puede('EDITAR')) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirAccion(p, 'datos')"><lucide-angular name="pencil" [size]="16" class="flex"></lucide-angular>Editar datos</button> }
+                @if (!p.fechaCese && puede('CESE')) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI_PELIGRO" (click)="abrirAccion(p, 'cese')">Registrar cese</button> }
               </div>
             }
           </div>
@@ -474,7 +475,7 @@ const ANCHO_PERSONA_REM = 8;
                   <span class="inline-flex items-center gap-[.4375rem] whitespace-nowrap"><i class="block size-2 flex-none rounded-full" [style.background]="tonoDe(p)"></i>{{ p.subcartera | nombrePropio }}</span>
                   <small class="ml-[.9375rem] text-[.6875rem] font-medium text-muted-foreground">{{ clienteCorto(p) }}</small>
                 </div>
-                @if (!ces) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirAccion(p, 'sub')">Cambiar</button> }
+                @if (!ces && puede('EDITAR')) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirAccion(p, 'sub')">Cambiar</button> }
               </div>
               @if (otrasVigentes(p).length || (esAdmin && !ces)) {
                 <div class="grid min-h-[2.75rem] grid-cols-[5.25rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-(--line2) py-[.375rem]">
@@ -498,7 +499,7 @@ const ANCHO_PERSONA_REM = 8;
               <div class="grid min-h-[2.75rem] grid-cols-[5.25rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-(--line2) py-[.375rem]">
                 <span class="text-[.8125rem] text-muted-foreground">Modalidad</span>
                 <div class="flex min-w-0 flex-col items-start"><span [class]="modalidadDe(p) === 'TELETRABAJO' ? PILL.info : PILL.neu">{{ nombreModalidad(modalidadDe(p)) }}</span></div>
-                @if (!ces) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirAccion(p, 'mod')">Cambiar</button> }
+                @if (!ces && puede('EDITAR')) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="abrirAccion(p, 'mod')">Cambiar</button> }
               </div>
               <div class="grid min-h-[2.75rem] grid-cols-[5.25rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-(--line2) py-[.375rem]">
                 <span class="text-[.8125rem] text-muted-foreground">Estado</span>
@@ -550,7 +551,9 @@ const ANCHO_PERSONA_REM = 8;
         <button type="button" appBoton class="px-4!" [disabled]="guardando()" (click)="registrar()"><lucide-angular name="check" [size]="16" class="flex"></lucide-angular>Registrar</button>
       } @else {
         <span [class]="BARRA_ESTADO">{{ activos().length === 1 ? '1 persona activa' : activos().length + ' personas activas' }}{{ sinUsuario() ? ', ' + sinUsuario() + ' sin usuario de Cashi' : '' }}</span>
+        @if (puede('CREAR')) {
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="abrirNuevo()">Registrar persona</button>
+        }
       }
     </div>
 
@@ -621,6 +624,13 @@ const ANCHO_PERSONA_REM = 8;
   `
 })
 export class PersonalComponent implements OnInit, AfterViewChecked, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'CESE'): boolean {
+    return this.menusAcc.puede('PERSONAL', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly clientesServicio = inject(TenantService);
   private readonly carterasServicio = inject(PortfolioService);

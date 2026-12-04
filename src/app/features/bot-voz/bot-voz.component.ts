@@ -1,4 +1,5 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -170,6 +171,13 @@ export const CLASES = {
   styleUrls: ['./bot-voz.component.css'],
 })
 export class BotVozComponent implements OnInit, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR'): boolean {
+    return this.menusAcc.puede('BOT_VOZ', accion);
+  }
   /**
    * Qué se está mirando. Arranca en COLAS: es lo que se hace todos los días.
    * Voces y reglas se abren desde los botones de la cabecera y vuelven aquí.

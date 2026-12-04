@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -219,6 +220,7 @@ interface ConfigSpeech {
             </div>
 
             <div class="px-6 py-4 border-t border-slate-800 flex items-center justify-end flex-wrap gap-3">
+              @if (puede('EDITAR')) {
               <button (click)="guardar()"
                       [disabled]="saving()"
                       class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg text-sm flex items-center gap-2 transition-colors disabled:opacity-50">
@@ -229,6 +231,7 @@ interface ConfigSpeech {
                 }
                 Guardar
               </button>
+              }
             </div>
           </div>
         </div>
@@ -248,6 +251,13 @@ interface ConfigSpeech {
   `
 })
 export class PlantillasSpeechComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'EDITAR'): boolean {
+    return this.menusAcc.puede('PLANTILLAS_SPEECH', accion);
+  }
   private apiUrl = `${environment.apiUrl}/plantillas-speech`;
 
   readonly tabs: { codigo: Rubrica; etiqueta: string }[] = [

@@ -1,4 +1,5 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, signal, untracked } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, signal, untracked, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { FormsModule } from '@angular/forms';
@@ -459,22 +460,26 @@ function normalizarPalabra(s: string): string {
                   <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cliente</p>
                   <p class="mt-1 text-sm font-semibold text-slate-900">{{ tituloSeleccion() }}</p>
                   <p class="text-xs text-slate-500">{{ subtituloSeleccion() }}</p>
+                  @if (puede('BAJAS')) {
                   <button type="button"
                     class="mt-3 w-full rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                     [disabled]="enBaja()" (click)="darDeBajaSeleccion()">
                     {{ enBaja() ? 'Ya no recibe mensajes' : 'Registrar que no quiere mensajes' }}
                   </button>
+                  }
                 </div>
               }
               <div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Palabras no permitidas</p>
                 <p class="mt-1 text-xs text-slate-500">Si un asesor escribe una de estas palabras, el mensaje no se envía.</p>
+                @if (puede('PALABRAS')) {
                 <form class="mt-3 flex gap-2" (submit)="$event.preventDefault(); agregarPalabraProhibida()">
                   <input type="text" name="nuevaPalabra" maxlength="120" placeholder="Palabra o frase"
                     class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                     [ngModel]="nuevaPalabra()" (ngModelChange)="nuevaPalabra.set($event)" />
                   <button type="submit" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50" [disabled]="!nuevaPalabra().trim()">Agregar</button>
                 </form>
+                }
                 <input type="text" name="nuevasAlternativas" maxlength="480" placeholder="Alternativas separadas por coma (opcional)"
                   class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   [ngModel]="nuevasAlternativas()" (ngModelChange)="nuevasAlternativas.set($event)" />
@@ -486,7 +491,9 @@ function normalizarPalabra(s: string): string {
                     @for (w of palabrasProhibidas(); track w.id) {
                       <span class="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
                         <span [title]="w.alternativas ? w.alternativas.split('|').join(', ') : 'Sin alternativas'">{{ w.palabra }}</span>
+                        @if (puede('PALABRAS')) {
                         <button type="button" class="font-bold text-rose-600 hover:text-rose-800" aria-label="Quitar" (click)="quitarPalabraProhibida(w.id)">×</button>
+                        }
                       </span>
                     }
                   </div>
@@ -504,7 +511,9 @@ function normalizarPalabra(s: string): string {
                       <p class="truncate text-sm font-semibold text-slate-900">{{ b.waId }}</p>
                       <p class="truncate text-xs text-slate-500">{{ b.origen }} · {{ b.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</p>
                     </div>
+                    @if (puede('QUITAR_BAJA')) {
                     <button type="button" class="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" (click)="quitarBaja(b.waId)">Quitar</button>
+                    }
                   </div>
                 }
               }
@@ -550,6 +559,13 @@ function normalizarPalabra(s: string): string {
   `
 })
 export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'PALABRAS' | 'BAJAS' | 'QUITAR_BAJA'): boolean {
+    return this.menusAcc.puede('WHATSAPP_OFICIAL', accion);
+  }
   @ViewChild('panel') panel?: ElementRef<HTMLElement>;
 
   readonly pestanas = computed<{ id: Pestana; etiqueta: string }[]>(() => [

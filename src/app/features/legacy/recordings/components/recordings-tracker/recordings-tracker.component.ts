@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Volume2, FileSpreadsheet, FileText, Download, ChevronDown, Search, Calendar, X } from 'lucide-angular';
@@ -150,6 +151,13 @@ export class RecordingsTrackerComponent implements OnInit {
   // Loading
   isLoading: boolean = false;
   isDownloadingMassive: boolean = false;
+
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: descargar audios y reportes se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'DESCARGAR' | 'REPORTE'): boolean {
+    return this.menus.puede('GRABACIONES', accion);
+  }
 
   constructor(
     private gestionHistoricaAudiosService: HistoricalRecordingsService,

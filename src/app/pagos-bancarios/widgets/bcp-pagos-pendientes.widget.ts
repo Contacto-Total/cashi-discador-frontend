@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { BcpPagosService } from '../services/bcp-pagos.service';
@@ -67,6 +68,7 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
           >
             Actualizar
           </button>
+          @if (puede('REEVALUAR')) {
           <button
             type="button"
             (click)="reevaluar()"
@@ -75,6 +77,7 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
           >
             {{ reevaluando() ? 'Reevaluando...' : 'Reevaluar pendientes' }}
           </button>
+          }
         </div>
       </div>
 
@@ -121,6 +124,7 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
                     <td class="px-3 py-2 text-right font-semibold text-slate-900 dark:text-white whitespace-nowrap">{{ monto(pago.montoBanco, pago.moneda) }}</td>
                     <td class="px-3 py-2 text-slate-700 dark:text-slate-300 whitespace-nowrap">{{ pago.numeroOperacion || '-' }}</td>
                     <td class="px-3 py-2 whitespace-nowrap">
+                      @if (puede('NO_CORRESPONDE')) {
                       <button
                         type="button"
                         (click)="restaurar(pago)"
@@ -130,6 +134,7 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
                       >
                         Volver a pendientes
                       </button>
+                      }
                     </td>
                   </tr>
                 }
@@ -201,6 +206,7 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
                   <td class="px-3 py-2 whitespace-nowrap">
                     @if (pago.categoria === 'REQUIERE_REVISION') {
                       <div class="flex items-center gap-2">
+                        @if (puede('CORREGIR')) {
                         <button
                           type="button"
                           (click)="resolver.emit(pago)"
@@ -209,6 +215,8 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
                         >
                           Resolver
                         </button>
+                        }
+                        @if (puede('NO_CORRESPONDE')) {
                         <button
                           type="button"
                           (click)="abrirNoCorresponde(pago, $event)"
@@ -217,6 +225,7 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
                         >
                           No corresponde
                         </button>
+                        }
                       </div>
                     } @else {
                       <span class="text-xs text-slate-600 dark:text-slate-400">En espera del banco</span>
@@ -298,6 +307,13 @@ import { TablaPaginacionWidget } from './tabla-paginacion.widget';
   `
 })
 export class BcpPagosPendientesWidget implements OnChanges {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   @Input({ required: true }) tenantId = 0;
   @Input({ required: true }) carteraId = 0;
   @Input({ required: true }) subcarteraId = 0;

@@ -1,4 +1,5 @@
 import { Component, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -189,11 +190,13 @@ import { AuthService } from '../../core/services/auth.service';
               Cancelar
             </button>
             @if ((validationResult()?.conveniosValidos?.length ?? 0) > 0) {
+              @if (puede('IMPORTAR')) {
               <button (click)="confirmarImportacion()"
                       class="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-lg hover:from-emerald-600 hover:to-green-700 transition-all font-semibold cursor-pointer flex items-center gap-2 shadow-lg shadow-emerald-500/20">
                 <lucide-angular name="check" [size]="18"></lucide-angular>
                 Confirmar y Omitir No Encontrados
               </button>
+              }
             }
           </div>
         </div>
@@ -297,11 +300,13 @@ import { AuthService } from '../../core/services/auth.service';
 
               <!-- Botón de Validar -->
               <div class="mt-6 flex justify-end">
+                @if (puede('IMPORTAR')) {
                 <button (click)="validarConvenios()"
                         class="px-6 py-3 bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-lg hover:from-violet-600 hover:to-purple-700 transition-all font-semibold cursor-pointer flex items-center gap-2 shadow-lg shadow-violet-500/20">
                   <lucide-angular name="search" [size]="18"></lucide-angular>
                   Validar y Procesar
                 </button>
+                }
               </div>
             }
           </div>
@@ -482,6 +487,13 @@ import { AuthService } from '../../core/services/auth.service';
   `]
 })
 export class ConvenioImportComponent {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'IMPORTAR'): boolean {
+    return this.menusAcc.puede('CARGA_CONVENIOS', accion);
+  }
   private notificationService = inject(NotificationService);
   private authService = inject(AuthService);
   esAdmin = this.authService.getCurrentUser()?.role === 'ADMIN';

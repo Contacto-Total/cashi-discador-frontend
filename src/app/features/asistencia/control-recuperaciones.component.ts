@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, TemplateRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Observable, map } from 'rxjs';
@@ -110,7 +111,7 @@ interface FilaPlan {
                             </div>
                             <span class="truncate text-[.75rem] font-semibold text-foreground @max-[62.001rem]/lt5:whitespace-normal">{{ enHoras(inicio(d)) }} – {{ enHoras(inicio(d) + m) }}</span>
                             <span class="text-[.6875rem] text-(--am)">+{{ m }} min</span>
-                            @if (futuro) {
+                            @if (futuro && puede('RECUPERACIONES')) {
                               <div class="-mr-1 -mb-1 ml-auto flex">
                                 <button type="button" [class]="AC" (click)="ajustar(f, d, -15)" aria-label="15 minutos menos" title="15 minutos menos"><lucide-angular name="minus" [size]="13" class="flex"></lucide-angular></button>
                                 <button type="button" [class]="AC" (click)="ajustar(f, d, 15)" aria-label="15 minutos más" title="15 minutos más"><lucide-angular name="plus" [size]="13" class="flex"></lucide-angular></button>
@@ -119,7 +120,7 @@ interface FilaPlan {
                             }
                           </div>
                         </div>
-                      } @else if (futuro && falta) {
+                      } @else if (futuro && falta && puede('RECUPERACIONES')) {
                         <div class="flex min-h-24 min-w-0 flex-col justify-center border-l border-(--line2) p-[.625rem] @max-[62.001rem]/lt5:p-2">
                           <button type="button" [class]="AGREGAR" (click)="ajustar(f, d, 30)" [attr.aria-label]="'Sumar 30 minutos el ' + DIAS_CORTOS[diaDe(d.fecha)] + ' ' + corta(d.fecha)">
                             <lucide-angular name="plus" [size]="14" class="flex"></lucide-angular>30 min
@@ -136,7 +137,7 @@ interface FilaPlan {
                       </div>
                       <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-[.125rem]">
                         <em class="text-[.6875rem] font-semibold not-italic" [class]="falta ? 'text-(--am)' : 'text-(--ok)'">{{ falta ? 'Falta ' + enHoras(falta) : 'Completo' }}</em>
-                        @if (falta) {
+                        @if (falta && puede('RECUPERACIONES')) {
                           <button type="button" class="inline-flex cursor-pointer items-center gap-1 self-start border-0! bg-transparent p-0! [font-family:inherit] text-[.75rem] font-semibold text-primary hover:underline hover:underline-offset-[3px]" [disabled]="guardando()" (click)="proponer(f)">Proponer</button>
                         }
                       </div>
@@ -155,15 +156,26 @@ interface FilaPlan {
         <span [class]="BARRA_ESTADO">Sin subcartera elegida</span>
       } @else {
         <span [class]="cambios() ? BARRA_ESTADO_HAY : BARRA_ESTADO">{{ cambios() ? (cambios() === 1 ? '1 cambio sin guardar' : cambios() + ' cambios sin guardar') : 'Sin cambios' }}</span>
+        @if (puede('RECUPERACIONES')) {
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC + ' ' + BOTON_APAGADO" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
+        }
+        @if (puede('RECUPERACIONES')) {
         <button type="button" appBoton [class]="'px-4! ' + BOTON_APAGADO" [disabled]="!cambios() || guardando()" (click)="guardar()">
           <lucide-angular name="check" [size]="16" class="flex"></lucide-angular>Guardar cambios
         </button>
+        }
       }
     </div>
   `
 })
 export class ControlRecuperacionesComponent {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'RECUPERACIONES'): boolean {
+    return this.menusAcc.puede('CONTROL_ASISTENCIA', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly toast = inject(ToastService);
   private readonly sanitizer = inject(DomSanitizer);

@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -124,6 +125,7 @@ import { AppDateTimePipe } from '@/shared/pipes/format.pipes';
               }
               Buscar
             </button>
+            @if (puedeExportar('EXPORTAR')) {
             <button
               (click)="exportarExcel()"
               [disabled]="loading() || totalRecords() === 0"
@@ -134,6 +136,7 @@ import { AppDateTimePipe } from '@/shared/pipes/format.pipes';
               <lucide-angular name="download" [size]="18"></lucide-angular>
               Excel
             </button>
+            }
           </div>
         </div>
       </div>
@@ -438,6 +441,13 @@ import { AppDateTimePipe } from '@/shared/pipes/format.pipes';
   styles: []
 })
 export class HistorialLlamadasReportComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('HISTORIAL_LLAMADAS', accion);
+  }
   loading = signal(false);
   data = signal<HistorialLlamadaDTO[]>([]);
   metricas = signal<ResumenMetricas | null>(null);

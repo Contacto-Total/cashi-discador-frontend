@@ -1,4 +1,5 @@
 import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Observable } from 'rxjs';
 import { AccionesPagoBanco, ContextoAjuste, PagoBancoCliente } from '../models/ajuste-conciliacion.model';
@@ -220,6 +221,13 @@ interface OpcionMenu {
   `
 })
 export class PagosBancoClienteWidget implements OnChanges {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   private ajusteService = inject(AjusteConciliacionService);
   private bcpPagosService = inject(BcpPagosService);
   private consolidadoService = inject(ConsolidadoBancoService);
@@ -294,6 +302,9 @@ export class PagosBancoClienteWidget implements OnChanges {
     const opciones: OpcionMenu[] = [];
     if (this.esAdmin) {
       opciones.push({ accion: 'ficha', label: 'Ver ficha', disponible: true, ayuda: 'Carga, conciliaciones, pagos enlazados e histórico.' });
+    }
+    // REQ-058: cada opción sale si el rol tiene la acción en Configuración Menú › Acciones (Pagos Bancarios).
+    if (this.puede('AJUSTES')) {
       opciones.push({
         accion: 'desconciliar',
         label: 'Desconciliar...',
@@ -310,22 +321,22 @@ export class PagosBancoClienteWidget implements OnChanges {
           : 'Solo para pagos sin conciliar.'
       });
     }
-    opciones.push({
+    if (this.puede('CORREGIR')) opciones.push({
       accion: 'resolver',
       label: 'Resolver...',
       disponible: a.resolver,
       ayuda: a.resolver ? 'Corregir o registrar el pago del asesor para que calce.' : 'Solo para pagos que requieren revisión.'
     });
-    opciones.push({
+    if (this.puede('NO_CORRESPONDE')) opciones.push({
       accion: 'noCorresponde',
       label: 'No corresponde...',
       disponible: a.noCorresponde,
-      ayuda: a.noCorresponde ? null : (a.desconciliar && this.esAdmin ? 'Está conciliado: usa Desconciliar y elige No corresponde.' : 'Solo para pagos que requieren revisión.')
+      ayuda: a.noCorresponde ? null : (a.desconciliar && this.puede('AJUSTES') ? 'Está conciliado: usa Desconciliar y elige No corresponde.' : 'Solo para pagos que requieren revisión.')
     });
-    if (a.restaurar) {
+    if (a.restaurar && this.puede('NO_CORRESPONDE')) {
       opciones.push({ accion: 'restaurar', label: 'Volver a pendientes', disponible: true, ayuda: 'Deja de ser No corresponde y vuelve a revisión.' });
     }
-    opciones.push({
+    if (this.puede('CONSOLIDADO')) opciones.push({
       accion: 'cambiarPeriodo',
       label: 'Cambiar mes en que cuenta...',
       disponible: a.cambiarPeriodo,

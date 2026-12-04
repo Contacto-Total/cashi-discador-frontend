@@ -30,10 +30,12 @@
           Reglas
         </button>
         @if (vista === 'colas' && !colaEnDetalle && puedeCrearCola) {
+          @if (puede('CREAR')) {
           <button type="button" (click)="abrirModalCola()" [class]="ui.botonPrimario">
             <lucide-angular name="plus" [size]="15" class="block"></lucide-angular>
             Nueva cola
           </button>
+          }
         }
       </div>
     </div>
@@ -140,24 +142,32 @@
                 <h2 class="!m-0 text-[22px] font-extrabold leading-tight tracking-[-0.02em]">{{ sel.nombre }}</h2>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
+                @if (puede('INICIAR')) {
                 <button type="button" (click)="alternarCola(sel)" [class]="sel.estaDiscando ? ui.botonPausar : ui.botonIniciar">
                   <lucide-angular [name]="sel.estaDiscando ? 'pause' : 'play'" [size]="14" class="block"></lucide-angular>
                   {{ sel.estaDiscando ? 'Detener' : 'Iniciar' }}
                 </button>
+                }
+                @if (puede('EDITAR')) {
                 <button type="button" (click)="editarCola(sel)" [class]="ui.botonIcono" aria-label="Editar la cola" title="Editar">
                   <lucide-angular name="pencil" [size]="15" class="block"></lucide-angular>
                 </button>
+                }
+                @if (puede('EDITAR')) {
                 <button type="button" (click)="armarColaDe(sel)" [disabled]="armandoCola === sel.id" [class]="ui.botonIcono"
                         aria-label="Rearmar: añadir los clientes que falten" title="Rearmar: añade a quien todavía no está">
                   <span class="flex" [class.animate-spin]="armandoCola === sel.id">
                     <lucide-angular [name]="armandoCola === sel.id ? 'loader-2' : 'refresh-cw'" [size]="15" class="block"></lucide-angular>
                   </span>
                 </button>
+                }
+                @if (puede('ELIMINAR')) {
                 <button type="button" (click)="eliminarCola(sel)" [disabled]="sel.estaDiscando" [class]="ui.botonIconoPeligro"
                         [attr.aria-label]="sel.estaDiscando ? 'Detenla antes de eliminarla' : 'Eliminar la cola'"
                         [title]="sel.estaDiscando ? 'Detenla antes de eliminarla' : 'Eliminar'">
                   <lucide-angular name="trash-2" [size]="15" class="block"></lucide-angular>
                 </button>
+                }
               </div>
             </div>
 
@@ -219,10 +229,12 @@
                     <p class="!m-0 text-[13px] text-[#5f6c80] dark:text-slate-400">Nadie coincide con «{{ busquedaDetalle }}» en esta cola.</p>
                   } @else {
                     <p class="!m-0 text-[13.5px] font-bold">Todavía no se ha armado</p>
+                    @if (puede('EDITAR')) {
                     <button type="button" (click)="armarColaDe(sel)" [disabled]="armandoCola === sel.id" [class]="ui.botonSecundario">
                       <lucide-angular name="refresh-cw" [size]="14" class="block"></lucide-angular>
                       Armar ahora
                     </button>
+                    }
                   }
                 </div>
               } @else {
@@ -285,7 +297,9 @@
                 <span class="flex text-[#5f6c80] dark:text-slate-400"><lucide-angular name="inbox" [size]="22" class="block"></lucide-angular></span>
                 <p class="!m-0 text-[14.5px] font-bold">{{ esAdmin ? 'Todavía no hay ninguna cola' : 'Tu subcartera aún no tiene cola' }}</p>
                 @if (puedeCrearCola) {
+                  @if (puede('CREAR')) {
                   <button type="button" (click)="abrirModalCola()" [class]="ui.enlace + ' text-[13px]'">Crear la primera</button>
+                  }
                 } @else {
                   <p class="!m-0 text-[12.5px] text-[#5f6c80] dark:text-slate-400">{{ motivoNoCrear }}</p>
                 }
@@ -349,24 +363,32 @@
                 }
               </div>
               <div class="flex shrink-0 items-center gap-1.5">
+                @if (puede('EDITAR')) {
                 <button type="button" (click)="editarCola(c)" [class]="ui.botonIcono" aria-label="Editar la cola" title="Editar">
                   <lucide-angular name="pencil" [size]="15" class="block"></lucide-angular>
                 </button>
+                }
+                @if (puede('EDITAR')) {
                 <button type="button" (click)="armarColaDe(c)" [disabled]="armandoCola === c.id" [class]="ui.botonIcono"
                         aria-label="Rearmar: añadir los clientes que falten" title="Rearmar: añade a quien todavía no está">
                   <span class="flex" [class.animate-spin]="armandoCola === c.id">
                     <lucide-angular [name]="armandoCola === c.id ? 'loader-2' : 'refresh-cw'" [size]="15" class="block"></lucide-angular>
                   </span>
                 </button>
+                }
+                @if (puede('ELIMINAR')) {
                 <button type="button" (click)="eliminarCola(c)" [disabled]="c.estaDiscando" [class]="ui.botonIconoPeligro"
                         [attr.aria-label]="c.estaDiscando ? 'Detenla antes de eliminarla' : 'Eliminar la cola'"
                         [title]="c.estaDiscando ? 'Detenla antes de eliminarla' : 'Eliminar'">
                   <lucide-angular name="trash-2" [size]="15" class="block"></lucide-angular>
                 </button>
+                }
+                @if (puede('INICIAR')) {
                 <button type="button" (click)="alternarCola(c)" [class]="c.estaDiscando ? ui.botonPausar : ui.botonIniciar">
                   <lucide-angular [name]="c.estaDiscando ? 'pause' : 'play'" [size]="14" class="block"></lucide-angular>
                   {{ c.estaDiscando ? 'Detener' : 'Iniciar' }}
                 </button>
+                }
               </div>
             </div>
 

@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, signal, ViewEncapsulation, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -27,11 +28,13 @@ import { Tenant } from '../../models/tenant.model';
             </div>
           </div>
 
+          @if (puede('CREAR')) {
           <button (click)="openCreateDialog()"
                   class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg font-semibold hover:shadow-lg transition-all hover:scale-105 cursor-pointer">
             <lucide-angular name="plus" [size]="18"></lucide-angular>
             <span>Nuevo Proveedor</span>
           </button>
+          }
         </div>
       </div>
 
@@ -147,11 +150,14 @@ import { Tenant } from '../../models/tenant.model';
                       </td>
                       <td class="px-6 py-3">
                         <div class="flex items-center gap-3">
+                          @if (puede('EDITAR')) {
                           <button (click)="editTenant(tenant)"
                                   class="text-blue-400 hover:text-blue-500 transition-colors cursor-pointer"
                                   title="Editar">
                             <lucide-angular name="edit" [size]="18"></lucide-angular>
                           </button>
+                          }
+                          @if (puede('ELIMINAR')) {
                           <button (click)="deleteTenant(tenant)"
                                   [disabled]="tenant.hasPortfolios"
                                   [class]="tenant.hasPortfolios ? 'text-gray-600 cursor-not-allowed' : 'text-red-400 hover:text-red-500 cursor-pointer'"
@@ -159,6 +165,7 @@ import { Tenant } from '../../models/tenant.model';
                                   [title]="tenant.hasPortfolios ? 'No se puede eliminar: tiene carteras asociadas' : 'Eliminar'">
                             <lucide-angular name="trash-2" [size]="18"></lucide-angular>
                           </button>
+                          }
                         </div>
                       </td>
                     </tr>
@@ -264,6 +271,13 @@ import { Tenant } from '../../models/tenant.model';
   `
 })
 export class TenantMaintenanceComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR'): boolean {
+    return this.menusAcc.puede('MANT_PROVEEDORES', accion);
+  }
   tenants = signal<Tenant[]>([]);
   filteredTenants = signal<Tenant[]>([]);
   loading = signal(true);

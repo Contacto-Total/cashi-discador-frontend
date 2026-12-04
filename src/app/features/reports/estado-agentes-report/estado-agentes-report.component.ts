@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -36,6 +37,7 @@ import {
           <p class="mt-1 text-[12.5px] text-[#5f6c80] dark:text-slate-400">{{ subtitulo() }}</p>
         </div>
         <div class="flex gap-2">
+          @if (puedeExportar('EXPORTAR')) {
           <button type="button" (click)="onExportar()"
             [disabled]="anyLoading() || !hayDatosParaExportar()"
             class="inline-flex h-9 items-center gap-2 rounded-lg border border-[#d5dbe3] bg-white px-3.5
@@ -45,6 +47,7 @@ import {
             <lucide-angular name="download" [size]="15"></lucide-angular>
             Excel
           </button>
+          }
           <button type="button" (click)="onBuscar()"
             [disabled]="anyLoading() || !filtrosCompletos()"
             class="inline-flex h-9 items-center gap-2 rounded-lg bg-[#0f172a] px-4 text-[12.5px]
@@ -687,6 +690,13 @@ import {
   styles: []
 })
 export class EstadoAgentesReportComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('REPORTE_ESTADO_AGENTES', accion);
+  }
 
   // ==================== SISTEMA VISUAL (tomado de /bot-voz) ====================
   readonly claseInput =

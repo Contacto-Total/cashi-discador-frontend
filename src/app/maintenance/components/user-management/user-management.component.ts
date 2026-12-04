@@ -1,4 +1,5 @@
 import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -71,11 +72,13 @@ interface Role {
                   <h2 class="text-sm font-bold text-white">Usuarios</h2>
                   <span class="text-xs text-gray-400">({{ users().length }})</span>
                 </div>
+                @if (puede('CREAR')) {
                 <button (click)="createNewUser()"
                         class="px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold transition-colors flex items-center gap-1">
                   <lucide-angular name="plus" [size]="12"></lucide-angular>
                   Nuevo
                 </button>
+                }
               </div>
 
               <!-- Búsqueda y Filtro -->
@@ -234,10 +237,12 @@ interface Role {
                             <span class="text-xs text-gray-500">{{ user.roleIds.length }} roles</span>
                           </div>
                         </div>
+                        @if (puede('ELIMINAR')) {
                         <button (click)="deleteUser(user); $event.stopPropagation()"
                                 class="p-0.5 text-gray-400 hover:text-red-400 rounded transition-colors flex-shrink-0">
                           <lucide-angular name="trash-2" [size]="12"></lucide-angular>
                         </button>
+                        }
                       </div>
                     </div>
                   }
@@ -358,12 +363,14 @@ interface Role {
                                  [value]="selectedUser()!.sipPassword || 'Sin asignar'"
                                  readonly
                                  class="flex-1 px-2 py-1.5 bg-slate-700 border border-slate-600 rounded text-gray-300 text-sm font-mono cursor-not-allowed">
+                          @if (puede('EDITAR')) {
                           <button (click)="regenerarSipPassword()"
                                   [disabled]="regenerandoSip()"
                                   class="px-2 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-700 disabled:cursor-not-allowed text-white rounded text-xs font-semibold transition-colors flex items-center gap-1">
                             <lucide-angular [name]="regenerandoSip() ? 'loader-2' : 'refresh-cw'" [size]="12"></lucide-angular>
                             {{ regenerandoSip() ? 'Regenerando...' : 'Regenerar' }}
                           </button>
+                          }
                         </div>
                         <p class="mt-1 text-xs text-gray-500">Contraseña para registro SIP en FreeSWITCH</p>
                       </div>
@@ -441,12 +448,14 @@ interface Role {
                       class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-semibold transition-colors">
                 Cancelar
               </button>
+              @if (selectedUser()?.id ? puede('EDITAR') : puede('CREAR')) {
               <button (click)="saveUser()"
                       [disabled]="!isUserValid()"
                       class="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-700 disabled:cursor-not-allowed text-white rounded text-sm font-semibold transition-colors flex items-center gap-1.5">
                 <lucide-angular name="save" [size]="16"></lucide-angular>
                 Guardar
               </button>
+              }
             </div>
           }
         </div>
@@ -507,6 +516,13 @@ interface Role {
   `
 })
 export class UserManagementComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR'): boolean {
+    return this.menusAcc.puede('MANT_USUARIOS', accion);
+  }
   private usuarioService = inject(UsuarioService);
   private rolService = inject(RolService);
   private tenantService = inject(TenantService);

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { catchError, forkJoin, of } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
@@ -277,7 +278,9 @@ interface ReglaSub {
                       <div class="flex flex-none flex-wrap items-center gap-2 border-t border-(--line2) pt-[.625rem]">
                         <span class="mr-auto text-[.75rem] text-muted-foreground">{{ porImportar().length === 1 ? '1 día por importar' : porImportar().length + ' días por importar' }}{{ conError() ? ', ' + conError() + ' con error' : '' }}</span>
                         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="importando.set(false)">Cancelar</button>
+                        @if (puede('CONFIGURAR')) {
                         <button type="button" appBoton [class]="'px-4! ' + BOTON_APAGADO" [disabled]="guardando() || !porImportar().length" (click)="importar()"><lucide-angular name="upload" [size]="16" class="flex"></lucide-angular>Importar</button>
+                        }
                       </div>
                     </div>
                   } @else {
@@ -298,7 +301,9 @@ interface ReglaSub {
                         </div>
                         @if (error()) { <p class="m-0 text-[.75rem] font-medium text-(--ro)">{{ error() }}</p> }
                         <div class="flex flex-wrap items-center gap-2">
+                          @if (puede('CONFIGURAR')) {
                           <button type="button" appBoton class="px-4!" [disabled]="guardando()" (click)="guardarDia()"><lucide-angular name="check" [size]="16" class="flex"></lucide-angular>Agregar</button>
+                          }
                           <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="formDia.set(null)">Cancelar</button>
                         </div>
                       </div>
@@ -316,7 +321,7 @@ interface ReglaSub {
                                   <td [class]="TD_1">{{ fechaLarga(c.fecha) }}<span [class]="SEC">{{ DIAS_LARGOS[diaDe(c.fecha)] }}</span></td>
                                   <td [class]="TD"><span class="font-semibold">{{ c.nombre || c.motivo }}</span><span [class]="SEC">{{ c.tipo }}, {{ c.idSubcartera ? (nombreSub(c.idSubcartera) | nombrePropio) : 'toda la empresa' }}</span></td>
                                   <td [class]="TD + ' text-right!'">
-                                    @if (c.fecha >= hoyTexto && !c.heredado && c.id) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" [disabled]="guardando()" (click)="quitar(c)">Quitar</button> }
+                                    @if (c.fecha >= hoyTexto && !c.heredado && c.id && puede('CONFIGURAR')) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" [disabled]="guardando()" (click)="quitar(c)">Quitar</button> }
                                   </td>
                                 </tr>
                               }
@@ -328,8 +333,12 @@ interface ReglaSub {
                     }
                     @if (!formDia()) {
                       <div class="mt-[.75rem] flex justify-end gap-2">
+                        @if (puede('CONFIGURAR')) {
                         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="abrirImportar()">Importar feriados</button>
+                        }
+                        @if (puede('CONFIGURAR')) {
                         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="nuevoDia(hoyTexto)">Marcar día</button>
+                        }
                       </div>
                     }
 
@@ -351,7 +360,7 @@ interface ReglaSub {
                         <td [class]="TD">{{ fechaLarga(v.fechaDesde) }}</td><td [class]="TD">{{ fechaLarga(v.fechaHasta) }}</td>
                         <td [class]="TD + ' text-right!'">{{ v.dias }}</td>
                         <td [class]="RES">{{ v.nota || '—' }}</td><td [class]="TD">{{ v.registradoPor ?? '—' }}</td>
-                        <td [class]="TD + ' text-right!'">@if (v.editable && anulando() !== v.id) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="anulando.set(v.id); error.set('')">Anular</button> }</td>
+                        <td [class]="TD + ' text-right!'">@if (v.editable && anulando() !== v.id && puede('VACACIONES')) { <button type="button" appBoton="secundario" appBotonAlto="chico" [class]="MINI" (click)="anulando.set(v.id); error.set('')">Anular</button> }</td>
                       </tr>
                       @if (anulando() === v.id) {
                         <tr [class]="TR" data-panel><td colspan="7" class="border-0! pt-0! pr-0! pb-5! pl-[calc(.625rem+1px)]! whitespace-normal!">
@@ -393,7 +402,9 @@ interface ReglaSub {
                 </div>
               } @else {
                 <div class="mt-[.75rem] flex flex-none justify-end">
+                  @if (puede('VACACIONES')) {
                   <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="abrirVac()">Registrar vacaciones</button>
+                  }
                 </div>
               }
             }
@@ -416,7 +427,9 @@ interface ReglaSub {
         @case ('reglas') {
           <span [class]="cambiosRegla() ? BARRA_ESTADO_HAY : BARRA_ESTADO">{{ textoCambios(cambiosRegla()) }}</span>
           <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC + ' ' + BOTON_APAGADO" [disabled]="!cambiosRegla() || guardando()" (click)="reglasCambiadas.set({})">Descartar</button>
+          @if (puede('CONFIGURAR')) {
           <button type="button" appBoton [class]="'px-4! ' + BOTON_APAGADO" [disabled]="!cambiosRegla() || guardando()" (click)="guardarReglas()"><lucide-angular name="check" [size]="16" class="flex"></lucide-angular>Guardar cambios</button>
+          }
         }
         @case ('base') {
           @if (cambiosBase()) {
@@ -426,7 +439,9 @@ interface ReglaSub {
             <span [class]="BARRA_ESTADO">Sin cambios</span>
           }
           <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC + ' ' + BOTON_APAGADO" [disabled]="!cambiosBase() || guardando()" (click)="baseCambiada.set({})">Descartar</button>
+          @if (puede('CONFIGURAR')) {
           <button type="button" appBoton [class]="'px-4! ' + BOTON_APAGADO" [disabled]="!cambiosBase() || !!errorBase() || guardando()" (click)="guardarBase()"><lucide-angular name="check" [size]="16" class="flex"></lucide-angular>Guardar cambios</button>
+          }
         }
         @case ('cal') {
           <span [class]="BARRA_ESTADO">{{ listaCal().length === 1 ? '1 día marcado desde ' + mesNombre() : listaCal().length + ' días marcados desde ' + mesNombre() }}</span>
@@ -443,6 +458,13 @@ interface ReglaSub {
   `
 })
 export class ControlConfiguracionComponent implements OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CONFIGURAR' | 'VACACIONES'): boolean {
+    return this.menusAcc.puede('CONTROL_ASISTENCIA', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly toast = inject(ToastService);
 
@@ -848,6 +870,7 @@ export class ControlConfiguracionComponent implements OnDestroy {
   });
 
   nuevoDia(fecha: string): void {
+    if (!this.puede('CONFIGURAR')) return; // REQ-058: marcar días es configurar
     this.importando.set(false);
     this.error.set('');
     this.formDia.set({ fecha, idSubcartera: this.ambito().idSubcartera ?? null, idTipoDia: this.tiposCalendario()[0]?.id ?? 0, nombre: '', motivo: '' });

@@ -5,7 +5,7 @@
   <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
     <div>
       <h1 class="!m-0 text-xl font-extrabold tracking-[-0.015em]">Configuración de Menú</h1>
-      <p class="mt-1 text-[12.5px] text-[#5f6c80] dark:text-slate-400">Qué elementos del menú ve cada rol y en qué orden</p>
+      <p class="mt-1 text-[12.5px] text-[#5f6c80] dark:text-slate-400">Qué elementos del menú ve cada rol, qué puede hacer en cada uno y en qué orden</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       @if (hasChanges()) {
@@ -70,8 +70,11 @@
   <p class="mb-3 flex items-start gap-2 text-[12px] leading-[1.5] text-[#5f6c80] dark:text-slate-400">
     <lucide-angular name="info" [size]="14" class="mt-0.5 shrink-0"></lucide-angular>
     <span>
-      Mostrar y ocultar se guarda por rol con
+      Mostrar, ocultar y las
+      <b class="font-bold text-[#334155] dark:text-slate-200">Acciones</b>
+      de cada elemento se guardan por rol con
       <b class="font-bold text-[#334155] dark:text-slate-200">Guardar cambios</b>.
+      Al ocultar un elemento se quitan sus acciones.
       Mover un elemento de grupo aplica a
       <b class="font-bold text-[#334155] dark:text-slate-200">todos los roles</b> y se guarda al instante.
     </span>
@@ -189,11 +192,24 @@
           <lucide-angular name="unlink" [size]="15"></lucide-angular>
         </button>
       }
-      @if (visible) {
-        <button type="button" (click)="moveToHidden(f.item)" [class]="claseTextoBtn">
-          <lucide-angular name="eye-off" [size]="13"></lucide-angular>
-          Ocultar
+      @if (visible && accionesDe(f.item).length > 0) {
+        <!-- REQ-058: qué puede hacer el rol dentro de la opción -->
+        <button type="button" (click)="alternarPanelAcciones(f.item)" [class]="claseTextoBtn"
+                [attr.aria-expanded]="accionesAbiertas() === f.item.codigo"
+                [attr.aria-controls]="'mc-acciones-' + f.item.codigo"
+                title="Qué puede hacer este rol dentro de la opción">
+          <lucide-angular name="list-checks" [size]="13"></lucide-angular>
+          Acciones {{ nMarcadas(f.item) }}/{{ accionesDe(f.item).length }}
         </button>
+      }
+      @if (visible) {
+        <!-- REQ-058: al ADMIN no se le oculta lo que ya ve -->
+        @if (sePuedeOcultar(f.item)) {
+          <button type="button" (click)="moveToHidden(f.item)" [class]="claseTextoBtn">
+            <lucide-angular name="eye-off" [size]="13"></lucide-angular>
+            Ocultar
+          </button>
+        }
       } @else {
         <button type="button" (click)="moveToVisible(f.item)" [class]="claseTextoBtn">
           <lucide-angular name="eye" [size]="13"></lucide-angular>
@@ -201,6 +217,27 @@
         </button>
       }
     </div>
+
+    @if (visible && accionesAbiertas() === f.item.codigo) {
+      <div [id]="'mc-acciones-' + f.item.codigo" role="group" [attr.aria-label]="'Acciones de ' + f.item.etiqueta"
+           [class]="'mc-fade flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#eef1f5] bg-[#f8fafc] py-2.5 pr-3 dark:border-slate-800 dark:bg-slate-800/40 '
+                    + (f.nested ? 'pl-[68px]' : 'pl-[42px]')">
+        <span [class]="claseLabel">Puede</span>
+        @for (a of accionesDe(f.item); track a.codigo) {
+          <label [class]="'inline-flex items-center gap-2 text-[12.5px] font-semibold '
+                          + (esRolAdmin() ? 'cursor-default ' : 'cursor-pointer ')
+                          + (accionCambiada(f.item, a.codigo) ? 'text-[#b45309] dark:text-amber-300' : 'text-[#0f172a] dark:text-slate-100')">
+            <input type="checkbox" class="h-[15px] w-[15px] shrink-0 accent-[#15803d]"
+                   [checked]="marcada(f.item, a.codigo)" [disabled]="esRolAdmin()"
+                   (change)="alternarAccion(f.item, a.codigo)"/>
+            {{ a.etiqueta }}
+          </label>
+        }
+        @if (esRolAdmin()) {
+          <span class="text-[11.5px] text-[#5f6c80] dark:text-slate-400">El ADMIN siempre puede todo; no se edita.</span>
+        }
+      </div>
+    }
   </ng-template>
 
   <!-- ============ Diálogo: mover a un grupo ============ -->

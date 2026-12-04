@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, TemplateRef, ViewChild, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { ToastService } from '../../shared/services/toast.service';
@@ -106,7 +107,9 @@ const esDeRrhh = (j: Justificacion): boolean =>
                               }
                               @if (s.motivoResolucion) { <p [class]="DETALLE_SUB">Motivo: {{ s.motivoResolucion }}</p> }
                               @if (s.estado === 'REVISADA' && !s.semanaCerrada) {
+                                @if (puede('JUSTIFICACIONES')) {
                                 <app-decidir-solicitud id="ca-motivo" textoSi="Aprobar" [guardando]="guardando()" [error]="error()" (si)="decidir(s, true, $event)" (no)="decidir(s, false, $event)" />
+                                }
                               }
                             </app-detalle-solicitud>
                           </td>
@@ -130,13 +133,22 @@ const esDeRrhh = (j: Justificacion): boolean =>
 
     <div appTarjeta [class]="BARRA">
       <span [class]="cuenta('apr') ? BARRA_ESTADO_HAY : BARRA_ESTADO">{{ cuenta('apr') === 1 ? '1 solicitud por aprobar' : cuenta('apr') + ' solicitudes por aprobar' }}</span>
+      @if (puede('EXPORTAR')) {
       <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="excel()">
         <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar Excel
       </button>
+      }
     </div>
   `
 })
 export class ControlSolicitudesComponent implements OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'JUSTIFICACIONES' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('CONTROL_ASISTENCIA', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly toast = inject(ToastService);
 

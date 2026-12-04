@@ -1,4 +1,5 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -56,6 +57,13 @@ const LUNES_A_SABADO = [1, 2, 3, 4, 5, 6];
   styles: [EUI_ANIM]
 })
 export class EntregablesReporteComponent {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR'): boolean {
+    return this.menusAcc.puede('MANT_ENTREGABLES_REPORTE', accion);
+  }
 
   readonly ui = EUI;
   readonly segmento = euiSegmento;

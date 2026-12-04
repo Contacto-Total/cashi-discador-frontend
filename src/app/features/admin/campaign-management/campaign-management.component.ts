@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewEncapsulation, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -77,6 +78,12 @@ export class CampaignManagementComponent implements OnInit, OnDestroy {
 
   // REQ-038: el botón de contingencia solo sale si un ADMIN se la habilitó a este usuario.
   private readonly contingencia = inject(CampaignContingenciaService);
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: lo que el rol puede hacer en Gestión de Campañas (Configuración Menú › Acciones). */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'ACTIVAR'): boolean {
+    return this.menus.puede('CAMP_GESTION', accion);
+  }
   contingenciaHabilitada = false;
 
   constructor(
