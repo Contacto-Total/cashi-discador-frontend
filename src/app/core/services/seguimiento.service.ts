@@ -7,7 +7,7 @@ import {
   AvisoReasignacion,
   CoberturaSeguimiento,
   DiagnosticoReparto,
-  EstadoMotor,
+  InicioSeguimiento,
   MiEstadoSeguimiento,
   MiListaSeguimiento,
   PadronCliente,
@@ -16,13 +16,13 @@ import {
 } from '../models/seguimiento.model';
 
 /**
- * Seguimiento por periodos. Reemplaza a la configuracion por subcartera que
- * usaba RecordatoriosService: ahora la lista sale de un periodo que el
- * supervisor activa, se guarda en BD y se reparte por round robin cada dia.
+ * Seguimiento por periodos: la lista sale de un periodo que el supervisor activa,
+ * se guarda en BD y se reparte cada dia.
  *
- * RecordatoriosService sigue existiendo porque el flujo de llamada del asesor
- * (iniciar / siguiente / llamar-directo / completar) entra por los endpoints
- * viejos, que ya leen de estas tablas.
+ * De RecordatoriosService solo quedan dos cosas del flujo del asesor: completar
+ * (cerrar el cliente al tipificar) y detener (salir del seguimiento). El resto
+ * -iniciar, siguiente, llamar-directo- era el seguimiento antiguo y se borro en el
+ * punto 2 del plan del 04/12.
  */
 @Injectable({ providedIn: 'root' })
 export class SeguimientoService {
@@ -133,27 +133,18 @@ export class SeguimientoService {
   // ==================== MINIDISCADOR ====================
 
   /**
-   * El estado del motor, TOLERANTE: devuelve null si falla.
+   * INICIAR SEGUIMIENTO: la accion explicita del asesor (punto 1 del plan del
+   * 04/12).
    *
-   * Lo usa la tarjeta del tablero, donde un fallo no puede tumbar la pantalla.
-   * La pantalla de seguimiento NO lo usa: ahi un null se interpretaba como
-   * "motor apagado" y abria el flujo manual, con los dos marcando a la vez al
-   * mismo cliente (hallazgo 6.1). Para eso esta estadoMotorEstricto().
+   * Entrar a la pantalla no marca nada; esto si. El backend valida periodo ACTIVO,
+   * horario vigente y lista con clientes, y responde 400 con el motivo: NO se
+   * traga el error, porque el motivo es justo lo que el asesor tiene que leer.
    */
-  estadoMotor(): Observable<EstadoMotor | null> {
-    return this.http.get<EstadoMotor>(`${this.baseUrl}/motor`).pipe(
-      catchError(() => of(null))
+  iniciarSeguimiento(idAsesor: number, idSubcartera?: number | null): Observable<InicioSeguimiento> {
+    const params = idSubcartera ? `?idSubcartera=${idSubcartera}` : '';
+    return this.http.post<InicioSeguimiento>(
+      `${this.baseUrl}/motor/iniciar/${idAsesor}${params}`, {}
     );
-  }
-
-  /**
-   * El estado del motor SIN tragarse el error (hallazgo 6.1).
-   *
-   * Si la consulta falla, falla: la pantalla del asesor tiene que mostrar el
-   * mensaje y un boton de Reintentar, y NO asumir que el motor esta apagado.
-   */
-  estadoMotorEstricto(): Observable<EstadoMotor> {
-    return this.http.get<EstadoMotor>(`${this.baseUrl}/motor`);
   }
 
   /**
@@ -174,15 +165,6 @@ export class SeguimientoService {
    */
   pausarSeguimiento(idAsesor: number, pausado: boolean): Observable<any> {
     return this.http.post(`${this.baseUrl}/motor/pausa/${idAsesor}`, { pausado });
-  }
-
-  /**
-   * Prende o apaga el minidiscador en caliente. Solo ADMIN.
-   *
-   * Apagarlo no cuelga lo que ya esta en vuelo: deja de marcar mas.
-   */
-  habilitarMotor(habilitado: boolean): Observable<EstadoMotor> {
-    return this.http.post<EstadoMotor>(`${this.baseUrl}/motor/habilitar`, { habilitado });
   }
 
   // ==================== LISTA DEL ASESOR ====================

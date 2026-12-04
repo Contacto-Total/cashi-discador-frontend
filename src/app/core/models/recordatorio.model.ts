@@ -81,25 +81,12 @@ export interface EstadoDiscadoRecordatorios {
   fechaFin: string | null;
 }
 
-export interface IniciarDialerResponse {
-  success: boolean;
-  mensaje: string;
-  estado: EstadoDiscadoRecordatorios;
-}
-
-export interface SiguienteRecordatorioResponse {
-  /**
-   * La ventana de horario se cerró mientras el asesor trabajaba (REQ-023 fase 5).
-   *
-   * Viene con hayMas=false, pero NO es "terminaste": quedan clientes y mañana se
-   * siguen. El backend responde 200 y no 400 porque esto se consulta en bucle.
-   */
-  fueraDeHorario?: boolean;
-  recordatorio: RecordatorioPromesa | null;
-  estado: EstadoDiscadoRecordatorios | null;
-  hayMas: boolean;
-}
-
+/**
+ * Lo unico que sigue entrando por el dialer viejo: cerrar el cliente al
+ * tipificar. IniciarDialerResponse, SiguienteRecordatorioResponse,
+ * EstadoDialerResponse y ResultadoLlamadaAMD se borraron con el seguimiento
+ * antiguo (punto 2 del plan del 04/12): sus endpoints ya no existen.
+ */
 export interface CompletarRecordatorioResponse {
   success: boolean;
   mensaje: string;
@@ -107,27 +94,3 @@ export interface CompletarRecordatorioResponse {
   terminado: boolean;
 }
 
-export interface EstadoDialerResponse {
-  activo: boolean;
-  estado: EstadoDiscadoRecordatorios | null;
-}
-
-// ==================== AMD INTERFACES ====================
-
-export interface ResultadoLlamadaAMD {
-  estado: 'HUMANO' | 'BUZON' | 'NO_CONTESTO' | 'ERROR';
-  mensaje: string;
-  callUuid: string | null;
-  agentUuid: string | null;
-  razonAMD: string | null;
-  recordatorio: RecordatorioPromesa | null;
-
-  // Indicadores booleanos
-  esHumano: boolean;
-  esBuzon: boolean;
-  noContesto: boolean;
-  esError: boolean;
-
-  // Estado del dialer (si aplica)
-  estadoDialer: EstadoDiscadoRecordatorios | null;
-}

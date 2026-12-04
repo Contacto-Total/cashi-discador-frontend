@@ -74,11 +74,17 @@ export const MOTIVOS_REASIGNACION: Record<string, string> = {
 /** Valores de estado_cliente_calculado. Menor prioridad = mejor. */
 export type EstadoSegmento = 'CD' | 'CI' | 'PR' | 'NC';
 
+/**
+ * SOLO CD Y PR (punto 3.1 del plan del 04/12).
+ *
+ * CI y NC se quitaron de la pantalla: con CI entraban clientes de los que solo se
+ * hablo con un tercero, y con NC el que nunca contesto, que no tiene nada que
+ * seguir. El tipo sigue teniendo los cuatro valores porque la columna de la base
+ * los tiene y un periodo viejo puede traerlos.
+ */
 export const ESTADOS_SEGMENTO: { valor: EstadoSegmento; etiqueta: string }[] = [
   { valor: 'CD', etiqueta: 'CD - Contacto Directo' },
-  { valor: 'CI', etiqueta: 'CI - Contacto Indirecto' },
-  { valor: 'PR', etiqueta: 'PR - Promesa Rota' },
-  { valor: 'NC', etiqueta: 'NC - No Contactado' }
+  { valor: 'PR', etiqueta: 'PR - Promesa Rota' }
 ];
 
 export const CAMPOS_SEGMENTO: { valor: string; etiqueta: string }[] = [
@@ -384,8 +390,16 @@ export interface FilaMiLista {
  * refresca cada 3 segundos y la foto tiene que ser coherente consigo misma.
  */
 export interface MiEstadoSeguimiento {
-  motorPrendido: boolean;
   pausado: boolean;
+  /**
+   * El asesor YA pulso "Iniciar seguimiento" (punto 1 del plan del 04/12).
+   *
+   * Entrar a la pantalla no marca nada, asi que hace falta distinguir los dos
+   * momentos: antes se ve el boton, despues "Marcando N clientes" y Pausar. Sale de
+   * la sesion y no del estado, para que sobreviva a un F5 mientras el asesor esta
+   * EN_LLAMADA o TIPIFICANDO, que son parte del ciclo.
+   */
+  iniciado: boolean;
   tieneLista: boolean;
   idLista?: number;
   corteInicio: string | null;
@@ -405,12 +419,19 @@ export interface MiEstadoSeguimiento {
   filas: FilaMiLista[];
 }
 
-export interface EstadoMotor {
-  /** Arranca APAGADO por configuracion: subir el jar no empieza a marcar. */
-  habilitado: boolean;
-  asesoresConSesion: number;
-  llamadasEnVuelo: number;
-  clientesEnCola: number;
+/**
+ * La respuesta de "Iniciar seguimiento".
+ *
+ * Ya no hay EstadoMotor ni interruptor que consultar (punto 1 del plan del
+ * 04/12): el marcado arranca con este boton y para este asesor.
+ */
+export interface InicioSeguimiento {
+  success: boolean;
+  idLista: number;
+  total: number;
+  /** "HH:mm:ss" del corte horario en el que acaba de entrar. */
+  corteInicio: string | null;
+  corteFin: string | null;
 }
 
 /** Lo que el asesor todavia no vio en su tarjeta. */
