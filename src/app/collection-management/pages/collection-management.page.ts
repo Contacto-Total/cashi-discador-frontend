@@ -36,7 +36,6 @@ import { StatusAlarmClockComponent } from '../../shared/components/status-alarm-
 import { AutorizacionService } from '../../core/services/autorizacion.service';
 import { RecordatoriosService } from '../../core/services/recordatorios.service';
 import { MatDialog } from '@angular/material/dialog';
-import { RecordatoriosModalComponent } from '../../shared/components/recordatorios-modal/recordatorios-modal.component';
 import { ComprobanteService } from '../services/comprobante.service';
 import { ComprobanteUploadDialogComponent, ComprobanteUploadDialogData, ComprobanteUploadDialogResult } from '../components/comprobante-upload-dialog/comprobante-upload-dialog.component';
 import { VoucherPaymentDialogComponent, VoucherPaymentDialogData, VoucherPaymentDialogResult } from '../components/voucher-payment-dialog/voucher-payment-dialog.component';
@@ -7750,35 +7749,32 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
       console.log('✅ Desbloqueando llamadas entrantes - tipificación completada');
     }, 100);
 
-    // Verificar si estamos en modo recordatorio dialer.
+    // AL TIPIFICAR UNA LLAMADA DEL SEGUIMIENTO SE VUELVE A SEGUIMIENTO (hallazgo
+    // A1, punto 1.5 del plan del 04/12).
     //
-    // EN MODO MOTOR NO se vuelve a /seguimiento a pedir el siguiente: el motor ya
-    // esta marcando por su cuenta y pedirle el siguiente seria el flujo manual, que
-    // responde 409 (hallazgo 1.9). El asesor vuelve al tablero y el motor le
-    // conectara la proxima llamada cuando contesten.
-    const recordatorioEnCurso = sessionStorage.getItem('recordatorioEnCurso');
-    if (recordatorioEnCurso && !esDeEsteCliente) {
-      sessionStorage.removeItem('recordatorioEnCurso');
-    } else if (recordatorioEnCurso && !ctxSeg?.origenMotor) {
-      console.log('🔔 Modo recordatorio dialer activo, procesando siguiente...');
-      this.procesarSiguienteRecordatorio(JSON.parse(recordatorioEnCurso));
-      return;
-    } else if (recordatorioEnCurso) {
-      sessionStorage.removeItem('recordatorioEnCurso');
-    }
+    // Antes caia siempre en el tablero: el asesor tenia que volver a entrar al
+    // modulo cliente por cliente, y mientras tanto el motor le seguia marcando,
+    // asi que la siguiente llamada le entraba en una pantalla que no era la del
+    // seguimiento. Su sesion sigue abierta y el estado lo devuelve
+    // finalizarTipificacion a SEGUIMIENTO, no a DISPONIBLE.
+    //
+    // Ya NO se pide "el siguiente cliente": ese era el seguimiento antiguo, que se
+    // borro en el punto 2. El motor marca por su cuenta.
+    const volverAlSeguimiento = esDeEsteCliente;
+    sessionStorage.removeItem('recordatorioEnCurso');
 
-    // Flujo normal: navegar PRIMERO, luego cambiar a DISPONIBLE
-    // Esto evita que el auto-dialer asigne una llamada mientras el agente aún está en esta pantalla
-    console.log('✅ Gestión guardada, navegando a agent-dashboard...');
+    const destino = volverAlSeguimiento ? '/seguimiento' : '/agent-dashboard';
+    console.log('✅ Gestión guardada, navegando a', destino);
 
     const currentUser = this.authService.getCurrentUser();
     const agentId = currentUser?.id || 1;
     setTimeout(() => {
       this.showSuccess.set(false);
-      console.log('🔄 Navegando a /agent-dashboard...');
-      this.router.navigate(['/agent-dashboard']).then(() => {
-        // Solo finalizar después de llegar al dashboard para no recibir otra llamada
-        // mientras la pantalla de gestión sigue abierta.
+      this.router.navigate([destino]).then(() => {
+        // Solo finalizar después de llegar al destino para no recibir otra llamada
+        // mientras la pantalla de gestión sigue abierta. finalizarTipificacion mira
+        // la sesión de seguimiento: si está abierta devuelve al asesor a SEGUIMIENTO
+        // y si no, a DISPONIBLE.
         this.agentStatusService.finalizarTipificacion(agentId).subscribe({
           next: () => console.log('✅ Tipificación finalizada; estado actualizado'),
           error: (err: any) => console.error('❌ Error finalizando tipificación:', err)
@@ -7786,38 +7782,6 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
       });
     // Fix temporal: reducción a 1 segundo
     }, 1000);
-  }
-
-  /**
-   * Procesa el siguiente recordatorio después de completar la tipificación.
-   * Navega a /seguimiento donde se maneja el flujo completo (completar actual, obtener siguiente, countdown, llamar).
-   */
-  private procesarSiguienteRecordatorio(recordatorioActual: any): void {
-    console.log('[CollectionManagement] Navegando a /seguimiento para siguiente recordatorio...');
-    setTimeout(() => {
-      this.showSuccess.set(false);
-      this.router.navigate(['/seguimiento']);
-    }, 1500);
-  }
-
-  /**
-   * @deprecated No longer used - seguimiento flow is handled by /seguimiento page
-   */
-  private mostrarCountdownYLlamar(recordatorio: any): void {
-    this.router.navigate(['/seguimiento']);
-  }
-
-  /**
-   * @deprecated No longer used - seguimiento flow is handled by /seguimiento page
-   */
-  private mostrarModalRecordatoriosFinalizado(agentId: number): void {
-    sessionStorage.removeItem('recordatorioEnCurso');
-    this.router.navigate(['/agent-dashboard']).then(() => {
-      this.agentService.changeAgentStatus(agentId, { estado: AgentState.DISPONIBLE }).subscribe({
-        next: () => console.log('Estado cambiado a DISPONIBLE'),
-        error: (err: any) => console.error('Error cambiando estado:', err)
-      });
-    });
   }
 
   private validateForm(): boolean {

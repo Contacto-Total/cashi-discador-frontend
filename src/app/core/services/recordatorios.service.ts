@@ -8,11 +8,7 @@ import {
   RegistrarRecordatorioRequest,
   ResultadoRecordatorio,
   EstadisticasRecordatorios,
-  IniciarDialerResponse,
-  SiguienteRecordatorioResponse,
-  CompletarRecordatorioResponse,
-  EstadoDialerResponse,
-  ResultadoLlamadaAMD
+  CompletarRecordatorioResponse
 } from '../models/recordatorio.model';
 
 export interface VerificacionHorarioResponse {
@@ -103,50 +99,15 @@ export class RecordatoriosService {
     return this.http.get<ResultadoRecordatorio[]>(`${this.baseUrl}/resultados-posibles`);
   }
 
-  // ==================== DIALER METHODS ====================
-
-  /**
-   * Inicia el discado automático de recordatorios
-   * @param idAgente ID del agente
-   * @param idSubcartera ID de la subcartera (opcional, para usar configuración de promesas)
-   */
-  /**
-   * El backend valida la ventana de horario del seguimiento, con la subcartera de la
-   * lista de hoy del asesor y no con la que se manda acá. Ver
-   * ManagementRecordV2Controller.rechazarSiFueraDeHorario.
-   */
-  iniciarDialer(idAgente: number, idSubcartera?: number): Observable<IniciarDialerResponse> {
-    const params = idSubcartera ? `?idSubcartera=${idSubcartera}` : '';
-    return this.http.post<IniciarDialerResponse>(`${this.baseUrl}/dialer/iniciar/${idAgente}${params}`, {});
-  }
-
-  /**
-   * Obtiene el siguiente recordatorio de la cola
-   */
-  obtenerSiguiente(idAgente: number): Observable<SiguienteRecordatorioResponse> {
-    return this.http.get<SiguienteRecordatorioResponse>(`${this.baseUrl}/dialer/siguiente/${idAgente}`);
-  }
-
-  /**
-   * Inicia una llamada con detección AMD para el recordatorio actual.
-   * El backend hace la llamada, analiza si es humano o buzón.
-   * - Si es buzón: auto-registra y pasa al siguiente
-   * - Si es humano: conecta al agente
-   */
-  iniciarLlamadaConAMD(idAgente: number): Observable<ResultadoLlamadaAMD> {
-    return this.http.post<ResultadoLlamadaAMD>(`${this.baseUrl}/dialer/llamar/${idAgente}`, {});
-  }
-
-  /**
-   * Inicia una llamada directa (sin AMD) para el recordatorio actual.
-   * Funciona como llamada manual: originate al agente, bridge al cliente.
-   * El agente escucha timbrar y tipifica SIEMPRE.
-   */
-  iniciarLlamadaDirecta(idAgente: number): Observable<{ success: boolean; callUuid: string; recordatorio: any; mensaje: string }> {
-    return this.http.post<{ success: boolean; callUuid: string; recordatorio: any; mensaje: string }>(
-      `${this.baseUrl}/dialer/llamar-directo/${idAgente}`, {}
-    );
-  }
+  // ==================== LO QUE QUEDA DEL SEGUIMIENTO ANTIGUO ====================
+  //
+  // El flujo de uno en uno se borro en el punto 2 del plan del 04/12, en el front y
+  // en el back: iniciarDialer, obtenerSiguiente, iniciarLlamadaConAMD y
+  // iniciarLlamadaDirecta llamaban a endpoints que ya no existen. Era un segundo
+  // marcador sobre la misma lista del minidiscador.
+  //
+  // Quedan los dos que el modulo nuevo sigue usando: completar (cerrar el cliente
+  // al tipificar) y detener (salir del seguimiento).
 
   /**
    * Marca el recordatorio actual como completado
@@ -191,13 +152,6 @@ export class RecordatoriosService {
    */
   detenerDialer(idAgente: number): Observable<any> {
     return this.http.delete(`${this.baseUrl}/dialer/detener/${idAgente}`);
-  }
-
-  /**
-   * Obtiene el estado actual del dialer
-   */
-  obtenerEstadoDialer(idAgente: number): Observable<EstadoDialerResponse> {
-    return this.http.get<EstadoDialerResponse>(`${this.baseUrl}/dialer/estado/${idAgente}`);
   }
 
   // ==================== HORARIOS METHODS ====================

@@ -23,7 +23,6 @@ import { AuthorizationNotificationComponent } from './shared/components/authoriz
 import { SupervisionPanelComponent } from './shared/components/supervision-panel/supervision-panel.component';
 import { PeripheralStatusBannerComponent } from './shared/components/peripheral-status-banner/peripheral-status-banner.component';
 import { PeripheralHealthService } from './core/services/peripheral-health.service';
-import { RecordatoriosModalComponent } from './shared/components/recordatorios-modal/recordatorios-modal.component';
 import { RecordatoriosService } from './core/services/recordatorios.service';
 import { SupervisionService } from './core/services/supervision.service';
 import { ToastNotificationComponent } from './shared/components/toast-notification/toast-notification.component';
@@ -714,8 +713,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
       console.log('📞 Escuchando llamadas entrantes...');
 
-      // Verificar recordatorios pendientes después de conectar
-      this.verificarRecordatoriosPendientes(user);
     } catch (error) {
       console.error('❌ Error al conectar a FreeSWITCH:', error);
     }
@@ -747,46 +744,6 @@ export class AppComponent implements OnInit, OnDestroy {
       default:
         console.warn('[BOT-AGENDA] evento no manejado:', tipo, cliente);
     }
-  }
-
-  /**
-   * Verifica si el agente tiene recordatorios pendientes.
-   * Ya NO abre modal automático - el botón en agent-dashboard reemplaza esa funcionalidad.
-   */
-  private verificarRecordatoriosPendientes(user: any): void {
-    // No-op: la funcionalidad de recordatorios se maneja ahora desde
-    // el botón "Seguimiento" en el agent-dashboard y la pantalla /seguimiento.
-  }
-
-  /**
-   * Inicia una llamada de recordatorio de promesa de pago
-   */
-  private iniciarLlamadaRecordatorio(recordatorio: any, idAgente: number): void {
-    const telefono = recordatorio.telefono;
-
-    if (!telefono) {
-      console.error('❌ No hay teléfono para el recordatorio');
-      return;
-    }
-
-    console.log(`📞 Llamando a ${recordatorio.nombreCliente} (${telefono}) para recordatorio de cuota ${recordatorio.numeroCuota}`);
-
-    // Guardar datos del recordatorio para usarlos después de la tipificación
-    sessionStorage.setItem('recordatorioEnCurso', JSON.stringify({
-      idCuota: recordatorio.idCuota,
-      idAgente: idAgente,
-      idCliente: recordatorio.idCliente,
-      nombreCliente: recordatorio.nombreCliente,
-      telefono: telefono,
-      monto: recordatorio.monto,
-      numeroCuota: recordatorio.numeroCuota,
-      totalCuotas: recordatorio.totalCuotas
-    }));
-
-    // Iniciar la llamada directamente - el estado EN_LLAMADA se establecerá
-    // automáticamente cuando FreeSWITCH detecte CHANNEL_ANSWER
-    console.log('📞 Iniciando llamada de recordatorio...');
-    this.sipService.call(telefono);
   }
 
 
