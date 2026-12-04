@@ -353,8 +353,14 @@ export interface TarjetaSublista {
   intensidad: number;
   total: number;
   trabajados: number;
-  /** MARCANDO solo la que tiene el turno de la cascada. */
-  estado: 'MARCANDO' | 'EN_ESPERA' | 'TERMINADA';
+  /**
+   * MARCANDO solo la que tiene el turno de la cascada.
+   *
+   * SIN_CLIENTES es la sublista vacia, y no es lo mismo que TERMINADA: con 0
+   * clientes la tarjeta decia "Terminada · 0 de 0 trabajados", que se lee como
+   * "ya la trabajaste".
+   */
+  estado: 'MARCANDO' | 'EN_ESPERA' | 'TERMINADA' | 'SIN_CLIENTES';
 }
 
 export interface LlamadaEnCurso {

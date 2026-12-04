@@ -9,7 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { SipService } from '../../core/services/sip.service';
 import { Subscription, interval } from 'rxjs';
 import { AgentState } from '../../core/models/agent-status.model';
-import { MiEstadoSeguimiento } from '../../core/models/seguimiento.model';
+import { FilaMiLista, MiEstadoSeguimiento } from '../../core/models/seguimiento.model';
 import { ToastService } from '../../shared/services/toast.service';
 
 /**
@@ -127,14 +127,22 @@ type PageState = 'cargando' | 'listo' | 'error';
                   <span class="rounded px-[.4375rem] py-[.1875rem] text-[.6875rem] font-bold uppercase tracking-[.06em]"
                         [ngClass]="{
                           'bg-blue-600 text-white': s.estado === 'MARCANDO',
-                          'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-gray-300': s.estado === 'EN_ESPERA',
+                          'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-gray-300': s.estado === 'EN_ESPERA' || s.estado === 'SIN_CLIENTES',
                           'border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300': s.estado === 'TERMINADA'
                         }">
-                    {{ s.estado === 'MARCANDO' ? 'Marcando' : s.estado === 'TERMINADA' ? 'Terminada' : 'En espera' }}
+                    {{ etiquetaEstadoSublista(s.estado) }}
                   </span>
                 </div>
+                <!-- Con la sublista vacía no se promete nada: decir "Marcará 2 a la
+                     vez · 0 de 0 trabajados" sobre una lista en la que no le tocó
+                     ningún cliente parece que ya la trabajó. -->
                 <p class="m-0 mb-3 text-[.8125rem] text-slate-600 dark:text-gray-400">
-                  {{ s.estado === 'MARCANDO' ? 'Marca' : 'Marcará' }} {{ s.intensidad }} a la vez
+                  <ng-container *ngIf="s.estado !== 'SIN_CLIENTES'">
+                    {{ s.estado === 'MARCANDO' ? 'Marca' : 'Marcará' }} {{ s.intensidad }} a la vez
+                  </ng-container>
+                  <ng-container *ngIf="s.estado === 'SIN_CLIENTES'">
+                    Hoy no te tocó ninguno
+                  </ng-container>
                 </p>
                 <div class="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                   <div class="h-full rounded-full transition-all duration-500"
@@ -299,16 +307,21 @@ type PageState = 'cargando' | 'listo' | 'error';
                           [ngClass]="f.intentos > 0 ? 'text-slate-600 dark:text-gray-400' : 'text-slate-400'">
                         {{ f.intentos }}
                       </td>
+                      <!-- EN_LLAMADA es un estado de la tabla, no lo que el cliente
+                           está viviendo: con el teléfono sonando la lista decía "En
+                           llamada", que es lo que el asesor lee como "ya está
+                           hablando". Se cruza con EN CURSO para decir lo que de
+                           verdad pasa: Timbrando, Revisando buzón o Hablando. -->
                       <td class="border-b border-slate-100 p-2.5 dark:border-slate-700/50">
                         <span class="rounded-full px-[.6875rem] py-1 text-xs font-semibold"
                               [ngClass]="{
-                                'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300': f.estado === 'COMPLETADA',
-                                'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300': f.estado === 'EN_LLAMADA',
-                                'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300': f.estado === 'EN_ESPERA',
+                                'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300': f.estado === 'COMPLETADA' || enCursoDe(f) === 'CONECTADO',
+                                'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300': f.estado === 'EN_ESPERA' || enCursoDe(f) === 'REVISANDO_BUZON',
+                                'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300': f.estado === 'EN_LLAMADA' && enCursoDe(f) !== 'REVISANDO_BUZON' && enCursoDe(f) !== 'CONECTADO',
                                 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-gray-300': f.estado === 'PENDIENTE',
                                 'bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-gray-400': f.estado === 'SIN_TRABAJAR' || f.estado === 'DESCARTADA'
                               }">
-                          {{ etiquetaEstadoItem(f.estado) }}
+                          {{ etiquetaFila(f) }}
                         </span>
                       </td>
                     </tr>
@@ -588,6 +601,42 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       case 'ESPERANDO_ASESOR': return 'Esperándote';
       case 'CONECTADO': return 'Conectado';
       default: return estado;
+    }
+  }
+
+  /** El chip de la tarjeta de sublista. */
+  etiquetaEstadoSublista(estado: string): string {
+    switch (estado) {
+      case 'MARCANDO': return 'Marcando';
+      case 'TERMINADA': return 'Terminada';
+      case 'SIN_CLIENTES': return 'Sin clientes';
+      default: return 'En espera';
+    }
+  }
+
+  /**
+   * En qué anda ahora mismo la llamada de esta fila, si es una de las abiertas.
+   *
+   * La tabla solo sabe que el ítem está EN_LLAMADA, que cubre desde el primer
+   * tono hasta la conversación. EN CURSO sí lo sabe, y es la misma foto: se
+   * cruzan por idItem.
+   */
+  enCursoDe(fila: FilaMiLista): string | null {
+    const c = (this.miEstado?.enCurso || []).find(x => x.idItem === fila.idItem);
+    return c ? c.estado : null;
+  }
+
+  /** Lo que se lee en la columna Estado de la lista. */
+  etiquetaFila(fila: FilaMiLista): string {
+    if (fila.estado !== 'EN_LLAMADA') return this.etiquetaEstadoItem(fila.estado);
+    switch (this.enCursoDe(fila)) {
+      case 'TIMBRANDO': return 'Timbrando';
+      case 'REVISANDO_BUZON': return 'Revisando buzón';
+      case 'ESPERANDO_ASESOR': return 'Esperándote';
+      case 'CONECTADO': return 'Hablando';
+      // Sin cruce: la llamada salió pero el motor todavía no la anotó, o ya la
+      // cerró y la lista aún no se refrescó. "Llamando" es verdad en los dos.
+      default: return 'Llamando';
     }
   }
 
