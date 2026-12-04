@@ -17,7 +17,7 @@ export interface DatosIzipay {
 
 @Injectable({ providedIn: 'root' })
 export class EnlaceIzipayService {
-  private readonly baseUrl = `${environment.gatewayUrl}/enlace-izipay`;
+  private readonly baseUrl = `${environment.gatewayUrl}/v2/enlace-izipay`;
 
   constructor(private http: HttpClient) {}
 
