@@ -91,12 +91,6 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
   seguimientoEnEspera: number = 0;
   /** "HH:MM" del próximo corte, para decirle al asesor cuándo vuelve a marcarse. */
   seguimientoProximoCorte: string | null = null;
-  /**
-   * La subcartera tiene al menos un horario activo. Sin horarios la tarjeta de
-   * seguimiento no se muestra: la ventana de atencion se abre poniendo horarios,
-   * no quitandolos.
-   */
-  recordatoriosConHorario: boolean = false;
 
   /**
    * Clientes que le cambiaron de dueño y todavía no vio (REQ-023).
@@ -373,7 +367,7 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
     if (!this.userId || !this.subPortfolioId) {
       this.recordatoriosPendientes = 0;
       this.recordatoriosHabilitado = false;
-      this.recordatoriosConHorario = false;
+      this.dentroDeHorario = false;
       return;
     }
 
@@ -391,10 +385,10 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
     this.seguimientoService.miLista(this.userId, idSubcartera, false).subscribe(lista => {
       // SIN LISTA LA TARJETA NO DESAPARECE: dice que hoy no le tocó nadie.
       //
-      // Rechazo de QA del 02/12. Esconderla deja al asesor sin saber si el módulo
-      // existe, si se cayó o si simplemente no le asignaron clientes, y sin forma de
-      // preguntar. Lo único que la esconde es que la subcartera no tenga NINGÚN
-      // horario configurado, que es la restricción del Word.
+      // Esconderla deja al asesor sin saber si el módulo existe, si se cayó o si
+      // simplemente no le asignaron clientes, y sin forma de preguntar. Lo único que
+      // la esconde es estar fuera de la ventana horaria, que es la regla del Word
+      // (punto 3.4): fuera de hora no puede entrar, así que la tarjeta no está.
       if (!lista) {
         this.recordatoriosPendientes = 0;
         this.recordatoriosHabilitado = false;
@@ -402,12 +396,10 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
         this.seguimientoProximoCorte = null;
         this.recordatoriosService.verificarHorario(idSubcartera).subscribe({
           next: horario => {
-            this.recordatoriosConHorario = horario.tieneConfiguracion;
             this.dentroDeHorario = horario.permitido;
             this.cdr.markForCheck();
           },
           error: () => {
-            this.recordatoriosConHorario = false;
             this.dentroDeHorario = false;
             this.cdr.markForCheck();
           }
@@ -422,27 +414,22 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
       this.seguimientoEnEspera = lista.enEspera ?? 0;
       this.seguimientoProximoCorte = lista.proximoCorte ?? null;
 
-      // El horario sigue mandando: la ventana la define la subcartera y el
-      // período no la reemplaza. Dos cosas distintas, y la tarjeta las muestra
-      // distinto: sin horarios configurados no aparece, y con horarios fuera de
-      // hora aparece apagada con el motivo.
+      // EL HORARIO ES LO QUE DECIDE SI LA TARJETA SE VE (punto 3.4). La ventana la
+      // define la subcartera y el período no la reemplaza.
+      //
+      // DENTRO DE HORARIO y HABILITADO son dos cosas distintas: dentro de hora la
+      // tarjeta aparece aunque el asesor no tenga clientes, y entonces lo dice; el
+      // botón además exige tener a quién llamar.
       this.recordatoriosService.verificarHorario(idSubcartera).subscribe({
         next: horario => {
-          this.recordatoriosConHorario = horario.tieneConfiguracion;
-          // DENTRO DE HORARIO y HABILITADO son dos cosas distintas, y mezclarlas era
-          // el bug: con 0 pendientes el botón se apaga (correcto) pero la pantalla
-          // decía "Fuera del horario de seguimiento" aunque fuera plena hora, y el
-          // mensaje de "no tienes clientes asignados hoy" no podía salir nunca
-          // porque colgaba de recordatoriosHabilitado, que en ese caso es false.
           this.dentroDeHorario = horario.permitido;
           this.recordatoriosHabilitado = horario.permitido && lista.pendientes > 0;
         },
         error: () => {
-          // Si no se puede verificar, la tarjeta queda APAGADA. Antes abría: el
-          // horario lo controlaba solo esta tarjeta, así que un fallo de red la
-          // dejaba habilitada y el asesor entraba fuera de hora. La tarjeta se
-          // sigue mostrando (para que vea que tiene pendientes) pero sin botón.
-          this.recordatoriosConHorario = true;
+          // Si no se puede verificar, no se abre: el horario lo controla solo esta
+          // tarjeta, así que un fallo de red la dejaba habilitada y el asesor entraba
+          // fuera de hora. El backend lo rechazaría igual al pulsar Iniciar, pero el
+          // asesor no tiene por qué descubrirlo ahí.
           this.dentroDeHorario = false;
           this.recordatoriosHabilitado = false;
         }
@@ -541,13 +528,17 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Hay promesas por llamar: «Llamada manual» y «Seguimiento» pasan a tarjetas aparte.
+   * DENTRO DE UN HORARIO ACTIVO: ahí se ve la tarjeta de seguimiento, y «Llamada
+   * manual» pasa a una tarjeta aparte (punto 3.4 del plan del 04/12).
    *
-   * También con el aviso de reasignación y cero pendientes: si no, el asesor al
-   * que le acaban de mover clientes no se enteraría hasta mañana.
+   * Antes dependía de tener pendientes, así que con 0 clientes la tarjeta
+   * DESAPARECÍA y el asesor no sabía si el módulo existía, si se había caído o si
+   * simplemente no le habían asignado nadie. Ahora el único motivo para que no
+   * esté es que no sea la hora, que es la regla del Word: fuera de la ventana no
+   * puede entrar.
    */
   get conSeguimiento(): boolean {
-    return this.recordatoriosPendientes > 0 || !!this.avisoSeguimiento;
+    return this.dentroDeHorario;
   }
 
   /** Lo controla el sistema: no se cambia a mano. */
