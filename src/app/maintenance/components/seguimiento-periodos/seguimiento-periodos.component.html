@@ -1,14 +1,18 @@
+<!-- Seguimiento: configuración del período, horarios y Cobertura.
+
+     El diseño sigue los prototipos aprobados Main.dc.html y Cobertura.dc.html
+     (punto 3 del plan del 04/12): fondo gris claro, tarjetas blancas con borde
+     fino y esquinas redondeadas, títulos de sección en mayúsculas grises, campos
+     de 44 px y el bloque Marcado resaltado en azul. La paleta y los componentes
+     son los de Cashi, en modo claro y oscuro. -->
 <div class="sp-contenedor">
 
   <header class="sp-cabecera">
     <div>
       <h1>Seguimiento</h1>
-      <p>
-        Un período es un mes. Al activarlo se genera el padrón de clientes del segmento y
-        cada cliente queda con un dueño: vigentes para quien sacó la promesa, rotas y
-        contacto directo repartidas en partes iguales. Los horarios son las ventanas en
-        las que el minidiscador marca.
-      </p>
+      <!-- El párrafo que decía "al activarlo cada cliente queda con un dueño" se
+           quitó: era FALSO. El dueño se asigna cuando el cliente entra a una
+           sublista, no al activar el período. -->
     </div>
   </header>
 
@@ -60,11 +64,8 @@
         <lucide-angular name="plus" [size]="16"></lucide-angular>
         Nuevo período
       </button>
-      <button type="button" class="sp-btn" *ngIf="tab === 'horarios'"
-              [disabled]="!selectedSubcartera || saving" (click)="crearHorariosDefecto()">
-        <lucide-angular name="wand-2" [size]="16"></lucide-angular>
-        Horarios por defecto
-      </button>
+      <!-- "Horarios por defecto" se quitó (3.1): creaba tres tramos y BORRABA los
+           que hubiera, que es lo último que se quiere en una subcartera en marcha. -->
       <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'horarios'"
               [disabled]="!selectedSubcartera || saving" (click)="nuevoHorario()">
         <lucide-angular name="plus" [size]="16"></lucide-angular>
@@ -87,7 +88,11 @@
     </button>
   </nav>
 
-  <!-- Períodos -->
+  <!-- ====================== PERÍODOS ======================
+       TRES COLUMNAS: Período, Estado y Acciones (3.1). Se quitaron Segmento,
+       Sublistas, Marcación, Reparto entre y Bajas: eran siete columnas de
+       configuración que ya se ven al abrir el período, y dejaban las acciones
+       fuera de la pantalla. -->
   <section class="sp-tarjeta" *ngIf="selectedSubcartera && tab === 'periodos'">
     <h2>Períodos de esta subcartera</h2>
 
@@ -101,11 +106,6 @@
         <tr>
           <th>Período</th>
           <th>Estado</th>
-          <th>Segmento</th>
-          <th>Sublistas que entran</th>
-          <th title="Intensidad vigentes / rotas / contacto directo">Marcación</th>
-          <th>Reparto entre</th>
-          <th>Bajas</th>
           <th class="sp-acciones-col">Acciones</th>
         </tr>
       </thead>
@@ -113,23 +113,7 @@
         <tr *ngFor="let p of periodos">
           <td class="sp-periodo">{{ nombreMes(p.mes) }} {{ p.anio }}</td>
           <td><span [class]="claseEstado(p.estado)">{{ p.estado }}</span></td>
-          <td class="sp-tenue">{{ descripcionSegmento(p) }}</td>
-          <td class="sp-tenue">{{ descripcionPromesas(p) }}</td>
-          <td class="sp-tenue">{{ descripcionMarcado(p) }}</td>
-          <td class="sp-tenue">{{ nombreGrupo(p.idGrupoAsesores) }}</td>
-          <td class="sp-tenue">
-            <span *ngIf="p.bajaPorCuotasMes">Cuotas del mes pagadas</span>
-            <span *ngIf="p.bajaPorCuotasMes && p.bajaPorPagoCumplido"> · </span>
-            <span *ngIf="p.bajaPorPagoCumplido">Deuda pagada</span>
-            <span *ngIf="!p.bajaPorCuotasMes && !p.bajaPorPagoCumplido">Ninguna</span>
-          </td>
           <td class="sp-acciones">
-            <!-- TAMBIÉN CON EL PERÍODO ACTIVO (rechazo de QA del 02/12).
-                 El Word pide poder cambiar el marcado "sin regenerar nada", y el
-                 formulario ya bloquea todo lo demás con soloMarcado: con ACTIVO
-                 solo quedan habilitadas las intensidades, las vueltas, los minutos
-                 y los días para reasignar. CERRADO sigue fuera: editar() lo
-                 rechaza y ahí no hay nada que ajustar. -->
             <button type="button" class="sp-btn sp-btn-chico"
                     *ngIf="p.estado === 'BORRADOR' || p.estado === 'ACTIVO'"
                     [disabled]="saving" (click)="editar(p)">
@@ -157,25 +141,22 @@
     </table>
   </section>
 
-  <!-- Horarios -->
+  <!-- ====================== HORARIOS ====================== -->
   <section class="sp-tarjeta" *ngIf="selectedSubcartera && tab === 'horarios'">
     <h2>Horarios de esta subcartera</h2>
     <p class="sp-ayuda">
-      Fuera de estas ventanas el asesor no ve la tarjeta de seguimiento, y sin ningún
-      horario activo no la ve en ningún momento. Se guardan por subcartera, así que valen
-      para todos los períodos y no hay que rehacerlos cada mes.
+      Fuera de estas ventanas el asesor no puede entrar al seguimiento.
     </p>
 
     <p class="sp-vacio" *ngIf="horarios.length === 0">
-      Sin horarios: el asesor no ve la tarjeta de seguimiento. Los sugeridos son
-      8-9am, 2-3pm y 5-6pm.
+      Sin horarios: el asesor no puede entrar al seguimiento a ninguna hora.
     </p>
 
     <div class="sp-alerta sp-alerta-error" *ngIf="sinHorarioActivo">
       <lucide-angular name="alert-triangle" [size]="18"></lucide-angular>
       <span>
-        Los horarios están todos inactivos: los asesores de esta subcartera no ven el
-        seguimiento a ninguna hora. Activa al menos uno.
+        Los horarios están todos inactivos: los asesores de esta subcartera no pueden
+        entrar al seguimiento a ninguna hora. Activa al menos uno.
       </span>
     </div>
 
@@ -218,85 +199,15 @@
     </table>
   </section>
 
-  <!-- Minidiscador. Arriba de Cobertura porque si está apagado, todo lo que se ve
-       debajo está congelado y conviene saberlo antes de interpretar los números. -->
-  <section class="sp-tarjeta" *ngIf="motor && tab === 'periodos'">
-    <div class="sp-motor">
-      <div class="sp-motor-estado">
-        <span class="sp-punto" [class.sp-punto-on]="motor.habilitado"></span>
-        <div>
-          <h2>Minidiscador {{ motor.habilitado ? 'encendido' : 'apagado' }}</h2>
-          <p class="sp-ayuda" *ngIf="motor.habilitado">
-            {{ motor.asesoresConSesion }} asesor(es) en seguimiento ·
-            {{ motor.llamadasEnVuelo }} llamada(s) en vuelo ·
-            {{ motor.clientesEnCola }} en cola
-          </p>
-          <p class="sp-ayuda" *ngIf="!motor.habilitado">
-            No está marcando. Arranca apagado a propósito: subir una versión nueva no
-            tiene que empezar a llamar solo.
-          </p>
-        </div>
-      </div>
-      <button type="button" class="sp-btn sp-btn-chico"
-              [class.sp-btn-primario]="!motor.habilitado"
-              [class.sp-btn-peligro]="motor.habilitado"
-              *ngIf="esAdmin" [disabled]="cambiandoMotor" (click)="alternarMotor()">
-        <lucide-angular [name]="motor.habilitado ? 'power-off' : 'power'" [size]="14"></lucide-angular>
-        {{ motor.habilitado ? 'Apagar' : 'Encender' }}
-      </button>
-      <p class="sp-ayuda" *ngIf="!esAdmin">El interruptor es solo de administración.</p>
-    </div>
-  </section>
-
-  <!-- Cese e ingreso. Solo señala: mover clientes es el botón, y es del supervisor. -->
+  <!-- ====================== CESE E INGRESO ======================
+       El aviso en UNA línea, solo cesados e ingresos, "Ver qué se movería" con su
+       tabla y "Aplicar" (3.1). Las cuatro viñetas de diagnóstico y los dos
+       párrafos de ayuda se quitaron. -->
   <section class="sp-tarjeta" *ngIf="diagnostico && hayQueRecalcular && tab === 'periodos'">
     <div class="sp-alerta sp-alerta-aviso">
       <lucide-angular name="users" [size]="18"></lucide-angular>
-      <span>
-        El reparto de este período no está al día. El sistema lo señala pero
-        <strong>no mueve nada</strong>: recalcular es tu decisión.
-      </span>
+      <span>{{ avisoDeReparto }}</span>
     </div>
-
-    <ul class="sp-diagnostico">
-      <li *ngIf="diagnostico.cesados.length > 0">
-        <strong>{{ diagnostico.cesados.length }} asesor(es) cesados en Personal</strong>
-        siguen siendo dueños de clientes:
-        <span class="sp-tenue">
-          <ng-container *ngFor="let c of diagnostico.cesados; let i = index">
-            {{ i > 0 ? ' · ' : '' }}{{ c.nombre }} ({{ c.clientes }})
-          </ng-container>
-        </span>
-        <p class="sp-ayuda">
-          Esos clientes no se llaman: su dueño ya no puede entrar al sistema.
-        </p>
-      </li>
-      <li *ngIf="diagnostico.porDebajo.length > 0">
-        <strong>{{ diagnostico.porDebajo.length }} asesor(es) por debajo</strong> de los
-        {{ diagnostico.justoPorAsesor }} clientes que les tocarían:
-        <span class="sp-tenue">
-          <ng-container *ngFor="let c of diagnostico.porDebajo; let i = index">
-            {{ i > 0 ? ' · ' : '' }}{{ c.nombre }} ({{ c.clientes }})
-          </ng-container>
-        </span>
-      </li>
-      <li *ngIf="diagnostico.porEncima.length > 0">
-        <strong>{{ diagnostico.porEncima.length }} asesor(es) por encima</strong>:
-        <span class="sp-tenue">
-          <ng-container *ngFor="let c of diagnostico.porEncima; let i = index">
-            {{ i > 0 ? ' · ' : '' }}{{ c.nombre }} ({{ c.clientes }}, {{ c.movibles }} movibles)
-          </ng-container>
-        </span>
-      </li>
-      <li *ngIf="diagnostico.sinFichaEnPersonal.length > 0">
-        <strong>{{ diagnostico.sinFichaEnPersonal.length }} usuario(s) con rol de asesor
-        sin ficha vigente en Personal</strong>
-        <span class="sp-tenue">({{ nombresDeAsesores(diagnostico.sinFichaEnPersonal) }})</span>
-        <p class="sp-ayuda">
-          No entran al reparto. Se arregla en Personal, no aquí.
-        </p>
-      </li>
-    </ul>
 
     <div class="sp-padron-busca">
       <button type="button" class="sp-btn sp-btn-chico" [disabled]="recalculando"
@@ -313,13 +224,8 @@
     </div>
 
     <ng-container *ngIf="vistaPrevia">
-      <p class="sp-ayuda">
-        Vista previa: todavía no se movió nada. Nunca se toca un cliente con promesa en
-        juego ni uno con gestión conectada este mes.
-      </p>
       <p class="sp-vacio" *ngIf="vistaPrevia.movimientos.length === 0">
-        No hay clientes movibles. Los del asesor cesado tampoco se pueden mover si ya
-        tienen una gestión conectada en el período.
+        No hay clientes que se puedan mover.
       </p>
       <table class="sp-tabla" *ngIf="vistaPrevia.movimientos.length > 0">
         <thead>
@@ -342,33 +248,36 @@
     </ng-container>
   </section>
 
-  <!-- Cobertura -->
-  <section class="sp-tarjeta" *ngIf="cobertura && tab === 'periodos'">
-    <h2>Cobertura del {{ cobertura.fecha | date:'dd/MM/yyyy' }}</h2>
+  <!-- ====================== COBERTURA (prototipo Cobertura.dc.html) ====================== -->
+  <section class="sp-tarjeta sp-cobertura" *ngIf="cobertura && tab === 'periodos'">
+    <div class="sp-cobertura-titulo">
+      <h2>Cobertura del {{ cobertura.fecha | date:'dd/MM/yyyy' }}</h2>
+      <span class="sp-tenue">{{ nombreSubcartera }}</span>
+    </div>
 
+    <!-- CINCO TARJETAS, las del prototipo. "Reasignados", no "Cambiaron de dueño
+         hoy": son los cambios de dueño de VERDAD, sin contar la primera asignación
+         del mes ni el paso de una sublista a otra. -->
     <div class="sp-metricas">
       <div class="sp-metrica">
-        <span class="sp-metrica-valor">{{ cobertura.padronActivo }}</span>
         <span class="sp-metrica-label">En la lista</span>
+        <span class="sp-metrica-valor">{{ cobertura.padronActivo }}</span>
       </div>
       <div class="sp-metrica">
-        <span class="sp-metrica-valor">{{ cobertura.padronExcluido }}</span>
         <span class="sp-metrica-label">Dados de baja</span>
+        <span class="sp-metrica-valor">{{ cobertura.padronExcluido }}</span>
       </div>
-      <div class="sp-metrica" *ngIf="cobertura.lista">
-        <span class="sp-metrica-valor">{{ cobertura.lista.totalItems }}</span>
-        <span class="sp-metrica-label">Repartidos hoy</span>
-      </div>
-      <div class="sp-metrica" *ngIf="cobertura.lista">
-        <span class="sp-metrica-valor">{{ cobertura.lista.totalAsesores }}</span>
-        <span class="sp-metrica-label">Asesores</span>
-      </div>
-      <!-- Se muestra SIEMPRE, aunque esté en 0 (hallazgo 5.7): el prototipo la
-           tiene fija y un 0 también es información. Antes desaparecía y el
-           supervisor no sabía si no hubo reasignaciones o si la tarjeta no existía. -->
       <div class="sp-metrica">
+        <span class="sp-metrica-label">Repartidos hoy</span>
+        <span class="sp-metrica-valor">{{ cobertura.lista?.totalItems ?? 0 }}</span>
+      </div>
+      <div class="sp-metrica">
+        <span class="sp-metrica-label">Asesores</span>
+        <span class="sp-metrica-valor">{{ cobertura.lista?.totalAsesores ?? 0 }}</span>
+      </div>
+      <div class="sp-metrica sp-metrica-destacada">
+        <span class="sp-metrica-label">Reasignados</span>
         <span class="sp-metrica-valor">{{ totalReasignados }}</span>
-        <span class="sp-metrica-label">Cambiaron de dueño hoy</span>
       </div>
     </div>
 
@@ -377,352 +286,156 @@
       «Regenerar lista».
     </p>
 
-    <!-- Desglose por sublista. El total del día no explica nada por sí solo: cada
-         sublista se marca con otra intensidad y por eso avanza a otro ritmo. -->
+    <!-- REPARTIDO HOY POR SUBLISTA: tres bloques con su total, su barra y
+         "Intensidad N · M trabajados". La tabla de nueve columnas se quitó: nadie
+         lee nueve números por fila, y los tres que importan son estos. -->
     <ng-container *ngIf="cobertura.desglose && cobertura.desglose.length > 0">
-      <h3>Hoy, por sublista</h3>
-      <table class="sp-tabla">
-        <thead>
-          <tr>
-            <th>Sublista</th>
-            <th title="Llamadas a la vez por asesor">Intens.</th>
-            <th>En la lista</th>
-            <th>Por llamar</th>
-            <th title="Se le acabaron las vueltas de este corte; vuelve en el siguiente">En espera</th>
-            <th>En llamada</th>
-            <th>Trabajados</th>
-            <th>Sin trabajar</th>
-            <th>Avance</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let d of cobertura.desglose">
-            <td>{{ etiquetaSublista(d.sublista) }}</td>
-            <td class="sp-tenue">{{ d.intensidad ?? '-' }}</td>
-            <td>{{ d.total }}</td>
-            <td>{{ d.pendientes }}</td>
-            <td>{{ d.enEspera }}</td>
-            <td>{{ d.enLlamada }}</td>
-            <td>{{ d.completadas }}</td>
-            <td>{{ d.sinTrabajar }}</td>
-            <td>
-              <div class="sp-barra">
-                <div class="sp-barra-relleno" [style.width.%]="avanceSublista(d)"></div>
-              </div>
-              <span class="sp-tenue">{{ avanceSublista(d) }}%</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <h3>Repartido hoy por sublista</h3>
+      <div class="sp-sublistas">
+        <div class="sp-sublista" *ngFor="let d of cobertura.desglose">
+          <div class="sp-sublista-cabecera">
+            <span class="sp-sublista-nombre">{{ etiquetaSublista(d.sublista) }}</span>
+            <span class="sp-sublista-total">{{ d.total }}</span>
+          </div>
+          <div class="sp-barra sp-barra-gruesa">
+            <div class="sp-barra-relleno" [class]="claseBarraSublista(d.sublista)"
+                 [style.width.%]="avanceSublista(d)"></div>
+          </div>
+          <p class="sp-ayuda">
+            Intensidad {{ d.intensidad ?? '-' }} · {{ d.completadas }} trabajados
+          </p>
+        </div>
+      </div>
     </ng-container>
 
-    <div *ngIf="cobertura.reasignaciones?.length" class="sp-exclusiones">
-      <h3>Por qué cambiaron de dueño</h3>
-      <ul>
-        <li *ngFor="let r of cobertura.reasignaciones">
-          <strong>{{ r.total }}</strong> — {{ etiquetaReasignacion(r.motivo) }}
-        </li>
-      </ul>
-    </div>
-
-    <div *ngIf="cobertura.exclusiones.length > 0" class="sp-exclusiones">
-      <h3>Por qué salieron del padrón</h3>
-      <ul>
-        <li *ngFor="let e of cobertura.exclusiones">
-          <strong>{{ e.total }}</strong> — {{ etiquetaMotivo(e.motivo) }}
-        </li>
-      </ul>
-    </div>
-
-    <table class="sp-tabla" *ngIf="cobertura.asesores.length > 0">
+    <!-- DETALLE POR ASESOR: siete columnas. Las cuatro extra -En espera, Quedó sin
+         llamar, Bajas y Recibidos hoy- se quitaron. -->
+    <h3 *ngIf="cobertura.asesores.length > 0">Detalle por asesor</h3>
+    <table class="sp-tabla sp-tabla-asesores" *ngIf="cobertura.asesores.length > 0">
       <thead>
-        <!-- Las tres columnas por sublista son el "DETALLE POR ASESOR" del
-             prototipo (image3): cuántas vigentes, rotas y de contacto directo le
-             tocaron hoy a cada uno (hallazgo 5.7). -->
         <tr>
           <th>Asesor</th>
-          <th title="Promesas vigentes que le tocaron hoy">Vigentes</th>
-          <th title="Promesas rotas que le tocaron hoy">Rotas</th>
-          <th title="Clientes ya contactados este mes, sin promesa por trabajar">Contacto directo</th>
-          <th>Trabajados</th>
-          <th title="Lo que todavía no se tocó hoy: por llamar, en espera y en llamada">Sin trabajar</th>
-          <th title="Se le acabaron las vueltas de este corte; vuelve en el siguiente">En espera</th>
-          <th title="Cerró el día sin que nadie los llamara">Quedó sin llamar</th>
-          <th title="Salieron del padrón">Bajas</th>
-          <th title="Clientes que le llegaron hoy por una reasignación">Recibidos hoy</th>
+          <th class="sp-num">Vigentes</th>
+          <th class="sp-num">Rotas</th>
+          <th class="sp-num">Contacto directo</th>
+          <th class="sp-num">Trabajados</th>
+          <th class="sp-num">Sin trabajar</th>
           <th>Avance</th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let a of cobertura.asesores">
-          <td>{{ a.asesor }}</td>
-          <td>{{ a.vigentes ?? 0 }}</td>
-          <td>{{ a.rotas ?? 0 }}</td>
-          <td>{{ a.contactoDirecto ?? 0 }}</td>
-          <td>{{ a.completadas }}</td>
-          <td class="sp-tenue">{{ a.porTrabajar ?? 0 }}</td>
-          <td>{{ a.enEspera }}</td>
-          <td>{{ a.sinTrabajar }}</td>
-          <td>{{ a.descartadas }}</td>
+          <td class="sp-asesor">{{ a.asesor }}</td>
+          <td class="sp-num">{{ a.vigentes ?? 0 }}</td>
+          <td class="sp-num">{{ a.rotas ?? 0 }}</td>
+          <td class="sp-num">{{ a.contactoDirecto ?? 0 }}</td>
+          <td class="sp-num">{{ a.completadas }}</td>
+          <td class="sp-num sp-tenue">{{ a.porTrabajar ?? 0 }}</td>
           <td>
-            <span *ngIf="a.recibidosHoy > 0" class="chip chip-activo">+{{ a.recibidosHoy }}</span>
-            <span *ngIf="!a.recibidosHoy" class="sp-tenue">-</span>
-          </td>
-          <td>
-            <div class="sp-barra">
-              <div class="sp-barra-relleno" [style.width.%]="avance(a)"></div>
+            <div class="sp-avance">
+              <div class="sp-barra">
+                <div class="sp-barra-relleno" [class.sp-barra-flojo]="avance(a) < 50"
+                     [style.width.%]="avance(a)"></div>
+              </div>
+              <span class="sp-avance-pct" [class.sp-avance-flojo]="avance(a) < 50">{{ avance(a) }} %</span>
             </div>
-            <span class="sp-tenue">{{ avance(a) }}%</span>
           </td>
         </tr>
       </tbody>
     </table>
 
-    <p class="sp-tenue" *ngIf="cobertura.asesores.length > 0" style="margin-top:.5rem">
+    <p class="sp-tenue sp-nota" *ngIf="cobertura.asesores.length > 0">
       Las listas quedan desparejas a propósito: el asesor que genera más promesas acumula
       más vigentes y recibe menos contacto directo.
     </p>
-
-    <!-- Baja manual (Word 4.8). Vive aquí porque se decide mirando el avance del día. -->
-    <div class="sp-padron">
-      <div class="sp-padron-cabecera">
-        <h3>Baja manual del padrón</h3>
-        <button type="button" class="sp-btn sp-btn-chico" [disabled]="saving"
-              (click)="alternarPadron()">
-          <lucide-angular [name]="mostrarPadron ? 'chevron-up' : 'chevron-down'" [size]="14"></lucide-angular>
-          {{ mostrarPadron ? 'Ocultar' : 'Buscar clientes' }}
-        </button>
-      </div>
-
-      <ng-container *ngIf="mostrarPadron">
-        <p class="sp-ayuda">
-          Sacar a un cliente lo retira del padrón por el resto del mes y descarta lo que
-          tenga pendiente en la lista de hoy. Lo que ya está en llamada o trabajado no se
-          toca, y la baja no se puede deshacer desde la pantalla.
-        </p>
-
-        <div class="sp-padron-busca">
-          <input type="text" [(ngModel)]="buscaPadron" [ngModelOptions]="{standalone: true}"
-                 placeholder="Documento o nombre…" (keyup.enter)="cargarPadron()">
-          <button type="button" class="sp-btn sp-btn-chico" [disabled]="cargandoPadron"
-                  (click)="cargarPadron()">
-            <lucide-angular name="search" [size]="14"></lucide-angular>
-            Buscar
-          </button>
-          <button type="button" class="sp-btn sp-btn-chico sp-btn-peligro"
-                  [disabled]="saving || documentosElegidos.length === 0" (click)="darDeBaja()">
-            <lucide-angular name="user-minus" [size]="14"></lucide-angular>
-            Dar de baja ({{ documentosElegidos.length }})
-          </button>
-        </div>
-
-        <p class="sp-vacio" *ngIf="cargandoPadron">Cargando…</p>
-        <p class="sp-vacio" *ngIf="!cargandoPadron && padron.length === 0">
-          Sin resultados. Sin texto se listan los primeros 100 clientes activos del padrón.
-        </p>
-
-        <table class="sp-tabla" *ngIf="!cargandoPadron && padron.length > 0">
-          <thead>
-            <tr>
-              <th class="sp-acciones-col"></th>
-              <th>Documento</th>
-              <th>Cliente</th>
-              <th>Entró como</th>
-              <th>Estado</th>
-              <th>Motivo de la baja</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let c of padron" [class.sp-fila-inactiva]="c.estado !== 'ACTIVO'">
-              <td>
-                <input type="checkbox" [disabled]="c.estado !== 'ACTIVO'"
-                       [(ngModel)]="elegidos[c.documentoCliente]"
-                       [ngModelOptions]="{standalone: true}">
-              </td>
-              <td>{{ c.documentoCliente }}</td>
-              <td>{{ c.nombreCliente || '(sin nombre)' }}</td>
-              <td class="sp-tenue">{{ c.estadoSegmento || '-' }}</td>
-              <td>
-                <span [class]="c.estado === 'ACTIVO' ? 'chip chip-activo' : 'chip chip-cerrado'">
-                  {{ c.estado }}
-                </span>
-              </td>
-              <td class="sp-tenue">
-                {{ c.motivoExclusion ? etiquetaMotivo(c.motivoExclusion) : '-' }}
-                <span *ngIf="c.excluidoPor"> · {{ c.excluidoPor }}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </ng-container>
-    </div>
   </section>
 
-  <!-- Modal -->
+  <!-- ====================== EL FORMULARIO (prototipo Main.dc.html) ====================== -->
   <div class="sp-modal-fondo" *ngIf="showModal" (click)="cerrarModal()">
-    <div class="sp-modal" (click)="$event.stopPropagation()">
+    <div class="sp-modal sp-modal-ancho" (click)="$event.stopPropagation()">
       <header>
-        <h2>{{ editMode ? 'Editar período' : 'Nuevo período' }}</h2>
+        <div class="sp-modal-titulo">
+          <h2>Seguimiento · {{ soloMarcado ? 'Editar marcado' : (editMode ? 'Editar período' : 'Nuevo período') }}</h2>
+          <span class="sp-tenue">{{ nombreSubcartera }}</span>
+        </div>
         <button type="button" (click)="cerrarModal()">
           <lucide-angular name="x" [size]="18"></lucide-angular>
         </button>
       </header>
 
-      <div class="sp-modal-cuerpo">
+      <div class="sp-modal-cuerpo sp-grid">
 
-        <div class="sp-fila">
-          <label>
-            <span>Año</span>
-            <!-- Con el período ACTIVO el back los ignora, así que la pantalla no
-                 puede ofrecerlos: decía "actualizado" y el mes seguía siendo el
-                 mismo (hallazgo A6). -->
-            <input type="number" [(ngModel)]="form.anio" min="2024" max="2100"
-                   [disabled]="soloMarcado">
-          </label>
-          <label>
-            <span>Mes</span>
-            <select [(ngModel)]="form.mes" [disabled]="soloMarcado">
-              <option *ngFor="let m of [1,2,3,4,5,6,7,8,9,10,11,12]" [ngValue]="m">
-                {{ nombreMes(m) }}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <fieldset [disabled]="soloMarcado">
-          <legend>Segmento: qué clientes forman el padrón</legend>
-          <p class="sp-ayuda">
-            Sale de <code>estado_cliente_calculado</code>. Estos clientes se mantienen todo
-            el mes; lo que rota cada día es cuál de sus promesas toca llamar.
-          </p>
-          <label>
-            <span>Campo</span>
-            <select [(ngModel)]="form.segmentoCampo">
-              <option *ngFor="let c of camposSegmento" [ngValue]="c.valor">{{ c.etiqueta }}</option>
-            </select>
-          </label>
-          <div class="sp-checks">
-            <label class="sp-check" *ngFor="let e of estadosSegmento">
-              <input type="checkbox" [(ngModel)]="valoresSeleccionados[e.valor]"
-                     [ngModelOptions]="{standalone: true}">
-              <span>{{ e.etiqueta }}</span>
+        <!-- ============ 1 · MES ============ -->
+        <section class="sp-bloque" *ngIf="!soloMarcado">
+          <h3>Mes</h3>
+          <div class="sp-fila">
+            <label>
+              <span>Año</span>
+              <input type="number" [(ngModel)]="form.anio" min="2024" max="2100">
+            </label>
+            <label>
+              <span>Mes</span>
+              <select [(ngModel)]="form.mes">
+                <option *ngFor="let m of [1,2,3,4,5,6,7,8,9,10,11,12]" [ngValue]="m">
+                  {{ nombreMes(m) }}
+                </option>
+              </select>
             </label>
           </div>
-        </fieldset>
+        </section>
 
-        <!-- CON EL PERÍODO ACTIVO SOLO SE EDITA EL MARCADO (REQ-023, hallazgo 4.1).
-             El padrón se armó con esta regla: cambiarla dejaría un padrón que no se
-             corresponde con su propia configuración y el histórico mentiría. -->
-        <p class="sp-aviso" *ngIf="soloMarcado">
-          El período está <strong>ACTIVO</strong>: solo se puede cambiar el bloque de
-          <strong>Marcación automática</strong>. El segmento, las sublistas, el grupo y el
-          mes quedan como están, porque el padrón ya se armó con ellos.
-        </p>
+        <!-- ============ 2 · SEGMENTO ============ -->
+        <section class="sp-bloque" *ngIf="!soloMarcado">
+          <h3>Segmento: qué clientes forman la lista</h3>
+          <div class="sp-fila">
+            <label>
+              <span>Campo</span>
+              <select [(ngModel)]="form.segmentoCampo">
+                <option *ngFor="let c of camposSegmento" [ngValue]="c.valor">{{ c.etiqueta }}</option>
+              </select>
+            </label>
+            <div class="sp-valores">
+              <span class="sp-valores-label">Valores</span>
+              <!-- SOLO CD Y PR (3.1). CI y NC se quitaron: con CI entraban clientes
+                   de los que solo se habló con un tercero, y con NC entraba el que
+                   nunca contestó, que no tiene nada que seguir. -->
+              <div class="sp-chips">
+                <label class="sp-chip-check" *ngFor="let e of estadosSegmento">
+                  <input type="checkbox" [(ngModel)]="valoresSeleccionados[e.valor]"
+                         [ngModelOptions]="{standalone: true}">
+                  <span>{{ e.valor }}</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        <fieldset [disabled]="soloMarcado">
-          <legend>Sublistas: qué entra a la lista de cada día</legend>
-          <p class="sp-ayuda">
-            Un cliente cae en <strong>una sola</strong>. El minidiscador las recorre en
-            este orden y no pasa a la siguiente hasta que la de arriba se queda sin
-            nadie a quien llamar.
-          </p>
-
-          <label class="sp-check">
-            <input type="checkbox" [(ngModel)]="form.incluyeVigentes"
-                   [ngModelOptions]="{standalone: true}">
-            <span>1 · Promesas vigentes</span>
-          </label>
-          <p class="sp-ayuda" *ngIf="form.incluyeVigentes">
-            El dueño es el asesor que sacó la promesa, y no cambia mientras la promesa
-            siga en pie.
-          </p>
-          <label *ngIf="form.incluyeVigentes">
-            <span>Días hacia adelante (0 = solo las que vencen hoy)</span>
-            <input type="number" [(ngModel)]="form.diasVigentesAdelante" min="0">
-          </label>
-
+        <!-- ============ 3 · PROMESAS ============ -->
+        <section class="sp-bloque" *ngIf="!soloMarcado">
+          <h3>Promesas: qué entra a la lista de cada día</h3>
           <label class="sp-check">
             <input type="checkbox" [(ngModel)]="form.incluyeVencidas"
                    [ngModelOptions]="{standalone: true}">
-            <span>2 · Promesas rotas</span>
+            <span>Promesas vencidas (rotas)</span>
           </label>
-          <p class="sp-ayuda" *ngIf="form.incluyeVencidas">
-            Las que cayeron dentro del mes en curso, menos las de ayer (período de
-            gracia). Se reparten en partes iguales la primera vez y después el cliente
-            se queda con ese asesor, salvo que el contador se lo quite.
-          </p>
-
           <label class="sp-check">
-            <input type="checkbox" [(ngModel)]="form.incluyeContactoDirecto"
+            <input type="checkbox" [(ngModel)]="form.incluyeVigentes"
                    [ngModelOptions]="{standalone: true}">
-            <span>3 · Contacto directo</span>
+            <span>Promesas vigentes</span>
           </label>
-          <p class="sp-ayuda" *ngIf="form.incluyeContactoDirecto">
-            Clientes del segmento que no tienen ninguna promesa. Se reparten en partes
-            iguales la primera vez y se quedan con ese asesor: nadie pierde un contacto
-            directo por no cerrar.
-          </p>
-          <p class="sp-ayuda" *ngIf="!form.incluyeContactoDirecto">
-            Apagado, los clientes sin promesa no entran a ninguna lista: nadie los llama
-            y su dueño no se revisa en el reparto de cada día.
-          </p>
-        </fieldset>
+          <!-- SIN CASILLA DE CONTACTO DIRECTO (3.1): va siempre incluido. Apagarlo
+               dejaba a los clientes sin promesa fuera de toda lista, que es
+               justamente la tercera sublista del Word. -->
+          <label>
+            <span>Días hacia adelante (0 = solo las que vencen hoy)</span>
+            <input type="number" class="sp-corto" [(ngModel)]="form.diasVigentesAdelante"
+                   min="0" max="30">
+          </label>
+        </section>
 
-        <fieldset>
-          <legend>Marcación automática</legend>
-          <p class="sp-ayuda">
-            La <strong>intensidad</strong> es cuántas llamadas a la vez se abren por
-            asesor en esa sublista. Más intensidad conecta más rápido y también deja más
-            gente esperando en la cola.
-          </p>
-          <div class="sp-fila">
-            <label>
-              <span>Vigentes</span>
-              <input type="number" [(ngModel)]="form.intensidadVigentes" min="1" max="5">
-              <small class="sp-ayuda">1 a 5</small>
-            </label>
-            <label>
-              <span>Rotas</span>
-              <input type="number" [(ngModel)]="form.intensidadRotas" min="1" max="5">
-              <small class="sp-ayuda">1 a 5</small>
-            </label>
-            <label>
-              <span>Contacto directo</span>
-              <input type="number" [(ngModel)]="form.intensidadContactoDirecto" min="1" max="10">
-              <small class="sp-ayuda">1 a 10</small>
-            </label>
-          </div>
-
-          <div class="sp-fila">
-            <label>
-              <span>Vueltas por corte horario</span>
-              <input type="number" [(ngModel)]="form.vueltasPorCorte" min="1" max="5">
-              <small class="sp-ayuda">1 a 5 · iguales para las tres sublistas</small>
-            </label>
-            <label>
-              <span>Minutos mínimos entre dos intentos</span>
-              <input type="number" [(ngModel)]="form.minutosEntreIntentos" min="0" max="120">
-              <small class="sp-ayuda">0 a 120 · al mismo cliente</small>
-            </label>
-            <label>
-              <span>Días de contacto sin promesa para reasignar</span>
-              <input type="number" [(ngModel)]="form.diasContactoSinPromesa" min="1" max="10">
-              <small class="sp-ayuda">1 a 10 · el cliente pasa a otro asesor</small>
-            </label>
-          </div>
-          <p class="sp-ayuda">
-            Los minutos mandan sobre las vueltas: con 20 minutos, un cliente no recibe
-            dos llamadas seguidas aunque le queden vueltas. Con 0 no hay espera. Las
-            vueltas se reinician en cada corte horario.
-          </p>
-          <p class="sp-ayuda" *ngIf="soloMarcado">
-            <strong>Esto sí se puede cambiar con el período activo.</strong> El motor usa
-            los valores nuevos en el siguiente tick, sin regenerar la lista ni el padrón.
-          </p>
-        </fieldset>
-
-        <fieldset [disabled]="soloMarcado">
-          <legend>Reparto y reasignación</legend>
+        <!-- ============ 4 · REPARTO ============ -->
+        <section class="sp-bloque" *ngIf="!soloMarcado">
+          <h3>Reparto</h3>
           <label>
             <span>Grupo de asesores</span>
             <select [(ngModel)]="form.idGrupoAsesores">
@@ -733,67 +446,84 @@
             </select>
           </label>
           <p class="sp-ayuda">
-            El pool sale de <strong>Personal</strong>: fichas vigentes en la subcartera
-            con rol de asesor. El grupo, si eliges uno, filtra dentro de ese pool. El
-            dueño de un cliente ya no cambia cada mañana: se queda con él.
+            El reparto equitativo solo se aplica la primera vez que el cliente entra:
+            después conserva a su asesor.
           </p>
+        </section>
 
-          <!-- "Días con contacto y sin promesa" YA NO VIVE AQUÍ (hallazgo A6): en el
-               Word es parte del bloque MARCADO, va de 1 a 10 y se puede cambiar con
-               el período ACTIVO. Aquí quedaba bloqueado junto con el resto del
-               reparto, que es justo lo contrario. -->
-          <div class="sp-fila">
+        <!-- ============ 5 · MARCADO (resaltado) ============ -->
+        <section class="sp-bloque sp-bloque-ancho sp-bloque-marcado">
+          <h3>Marcado</h3>
+          <p class="sp-ayuda">
+            Cuántos clientes marca a la vez el minidiscador en cada sublista, y cada
+            cuánto puede volver a llamar al mismo cliente.
+          </p>
+          <div class="sp-grid-marcado">
             <label>
-              <span>Días para liberar huérfanos</span>
-              <input type="number" [(ngModel)]="form.diasLiberarHuerfanos" min="1" max="10">
-              <small class="sp-ayuda">1 a 10</small>
+              <span>Intensidad · Promesas vigentes</span>
+              <input type="number" [(ngModel)]="form.intensidadVigentes" min="1" max="5">
+              <small>1 a 5</small>
+            </label>
+            <label>
+              <span>Intensidad · Promesas rotas</span>
+              <input type="number" [(ngModel)]="form.intensidadRotas" min="1" max="5">
+              <small>1 a 5</small>
+            </label>
+            <label>
+              <span>Intensidad · Contacto directo</span>
+              <input type="number" [(ngModel)]="form.intensidadContactoDirecto" min="1" max="10">
+              <small>1 a 10</small>
+            </label>
+            <label>
+              <span>Vueltas por corte horario</span>
+              <input type="number" [(ngModel)]="form.vueltasPorCorte" min="1" max="5">
+              <small>1 a 5 · iguales para las tres sublistas</small>
+            </label>
+            <label>
+              <span>Minutos mínimos entre dos intentos</span>
+              <input type="number" [(ngModel)]="form.minutosEntreIntentos" min="0" max="120">
+              <small>0 a 120 · al mismo cliente</small>
+            </label>
+            <label>
+              <span>Días de contacto sin promesa para reasignar</span>
+              <input type="number" [(ngModel)]="form.diasContactoSinPromesa" min="1" max="10">
+              <small>1 a 10 · el cliente pasa a otro asesor</small>
             </label>
           </div>
-          <p class="sp-ayuda">
-            El contador es <strong>solo de promesas rotas</strong>: cuando el asesor
-            conecta con el cliente ese número de días y no deja promesa, el cliente pasa
-            a otro asesor y nunca vuelve al anterior. No tienen que ser días seguidos, y
-            una promesa pone el contador a cero. Una llamada manual o del discador no lo
-            mueve.
-          </p>
-          <p class="sp-ayuda">
-            Los huérfanos son los clientes de un asesor que cesó. Pasados esos días sin
-            que nadie recalcule, el sistema los libera solo y lo registra.
-          </p>
-        </fieldset>
+        </section>
 
-        <fieldset [disabled]="soloMarcado">
-          <legend>Bajas: cuándo sale un cliente del padrón</legend>
-          <label class="sp-check">
-            <input type="checkbox" [(ngModel)]="form.bajaPorCuotasMes"
-                   [ngModelOptions]="{standalone: true}">
-            <span>Cuando todas sus cuotas de este mes estén PAGADA</span>
-          </label>
-          <label class="sp-check">
-            <input type="checkbox" [(ngModel)]="form.bajaPorPagoCumplido"
-                   [ngModelOptions]="{standalone: true}">
-            <span>Cuando tenga <code>pago_cumplido = 1</code> en la base</span>
-          </label>
-          <p class="sp-ayuda">
-            La primera es inmediata (la ve el discador). La segunda solo se mueve con la
-            carga diaria de la base, así que puede tardar hasta un día.
-          </p>
-        </fieldset>
+        <!-- ============ 6 · BAJAS ============ -->
+        <section class="sp-bloque sp-bloque-ancho" *ngIf="!soloMarcado">
+          <h3>Bajas: cuándo sale un cliente de la lista</h3>
+          <div class="sp-bajas">
+            <label class="sp-check">
+              <input type="checkbox" [(ngModel)]="form.bajaPorCuotasMes"
+                     [ngModelOptions]="{standalone: true}">
+              <span>Cuando todas sus cuotas de este mes estén pagadas</span>
+            </label>
+            <label class="sp-check">
+              <input type="checkbox" [(ngModel)]="form.bajaPorPagoCumplido"
+                     [ngModelOptions]="{standalone: true}">
+              <span>Cuando la base lo marque como pago cumplido</span>
+            </label>
+          </div>
+        </section>
       </div>
 
-      <!-- HALLAZGO #33: el aviso de error vive arriba de la pantalla, así que con el
-           modal abierto quedaba DETRÁS del fondo oscuro: el supervisor apretaba
-           Guardar, no pasaba nada visible y volvía a apretar. -->
+      <!-- El aviso de error vive dentro del modal: arriba de la pantalla quedaba
+           DETRÁS del fondo oscuro y el supervisor apretaba Guardar dos veces. -->
       <div class="sp-alerta sp-alerta-error sp-alerta-modal" *ngIf="error">
         <lucide-angular name="alert-circle" [size]="16"></lucide-angular>
         <span>{{ error }}</span>
       </div>
       <footer>
         <button type="button" class="sp-btn" (click)="cerrarModal()">Cancelar</button>
-        <!-- "Crear en BORRADOR" se queda: deja preparar el período del mes que viene
-             sin encenderlo. El botón del Word es el de al lado (hallazgo A5). -->
-        <button type="button" class="sp-btn" [disabled]="saving" (click)="guardar()">
-          {{ saving ? 'Guardando…' : (editMode ? 'Guardar' : 'Crear en BORRADOR') }}
+        <!-- DOS BOTONES Y NADA MÁS (3.1). "Crear en BORRADOR" se quitó: dejaba el
+             período configurado y apagado, y nadie se acordaba de activarlo.
+             Con el período ACTIVO el único gesto es guardar el marcado. -->
+        <button type="button" class="sp-btn sp-btn-primario" *ngIf="soloMarcado"
+                [disabled]="saving" (click)="guardar()">
+          {{ saving ? 'Guardando…' : 'Guardar marcado' }}
         </button>
         <button type="button" class="sp-btn sp-btn-primario" *ngIf="!soloMarcado"
                 [disabled]="saving" (click)="guardarYActivar()">
