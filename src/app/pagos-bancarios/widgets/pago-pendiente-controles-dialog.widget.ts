@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -253,6 +254,7 @@ function finDeMes(fechaIso: string): string {
                               <p class="text-xs text-slate-600 dark:text-slate-400">{{ describirCuotas(item) }}</p>
                             </div>
                             <div class="flex items-center gap-2">
+                              @if (puede('CORREGIR')) {
                               <button
                                 type="button"
                                 (click)="abrirModificar(item)"
@@ -264,6 +266,8 @@ function finDeMes(fechaIso: string): string {
                               >
                                 Modificar
                               </button>
+                              }
+                              @if (puede('CORREGIR')) {
                               <button
                                 type="button"
                                 (click)="abrirEliminar(item)"
@@ -275,6 +279,7 @@ function finDeMes(fechaIso: string): string {
                               >
                                 Eliminar
                               </button>
+                              }
                             </div>
                           </div>
 
@@ -321,7 +326,8 @@ function finDeMes(fechaIso: string): string {
                 }
               </section>
 
-              <!-- Otros controles -->
+              <!-- Otros controles (REQ-058: acción «Corregir cuotas») -->
+              @if (puede('CORREGIR')) {
               <section aria-labelledby="ppc-controles-titulo">
                 <h3 id="ppc-controles-titulo" class="text-sm font-bold text-slate-900 dark:text-white">Otras acciones</h3>
                 <p class="text-xs text-slate-600 dark:text-slate-400">{{ pago ? 'Los formularios vienen con la fecha y el monto del banco.' : 'Los formularios vienen con la fecha y el monto de la cuota. Cámbialos por los datos reales del pago.' }}</p>
@@ -514,6 +520,7 @@ function finDeMes(fechaIso: string): string {
                   </div>
                 </div>
               </section>
+              }
             }
           </div>
 
@@ -529,6 +536,13 @@ function finDeMes(fechaIso: string): string {
   `
 })
 export class PagoPendienteControlesDialogWidget implements OnChanges {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   /** Pago a resolver. El diálogo está abierto mientras tenga valor. */
   @Input() pago: PagoBancoPorResolver | null = null;
   /** Corrección desde una cuota o un cliente, sin pago bancario. Abre el diálogo igual que `pago`. */

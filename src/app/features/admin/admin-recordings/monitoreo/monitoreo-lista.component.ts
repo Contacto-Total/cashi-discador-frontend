@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, effect, inject, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../../../core/services/menu-permission.service';
 import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { ToastService } from '../../../../shared/services/toast.service';
@@ -164,14 +165,22 @@ const esRevisada = (l: Llamada): boolean => l.estado !== 'POR_REVISAR';
       <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" [disabled]="!e.idSubcartera()" (click)="verRendimiento()">
         <lucide-angular name="gauge" [size]="16" class="flex"></lucide-angular>{{ e.asesor() ? 'Ver rendimiento' : 'Ver rendimiento del equipo' }}
       </button>
+      @if (puedeExcel()) {
       <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" [disabled]="!rango().length" (click)="excel()">
         <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar Excel
       </button>
+      }
     </div>
   `
 })
 export class MonitoreoListaComponent {
   private readonly servicio = inject(MonitoreoService);
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: descargar el Excel se da por rol en Configuración Menú › Acciones. */
+  puedeExcel(): boolean {
+    return this.menus.puede('GRABACIONES_DISCADOR', 'EXPORTAR');
+  }
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   protected readonly e = inject(MonitoreoEstado);

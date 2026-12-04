@@ -117,7 +117,7 @@
               </button>
 
               <!-- Excel: verde, la convención de planilla. Apagado con cambios sin guardar. -->
-              <button
+              <button *ngIf="puedeAccionReporte"
                 (click)="descargarExcel()"
                 [disabled]="!puedeDescargarExcel"
                 [title]="motivoExcel"
@@ -136,7 +136,7 @@
 
               <!-- Audio: gris, para que el verde del Excel no compita con nada. -->
               <button
-                *ngIf="player.partes.length"
+                *ngIf="player.partes.length && puedeAccionAudio"
                 (click)="descargarAudio()"
                 [disabled]="!puedeDescargarAudio"
                 [title]="motivoAudio"
@@ -192,7 +192,7 @@
                 <lucide-angular [img]="RotateCcw" [size]="12"></lucide-angular>
                 Reintentar
               </button>
-              <button *ngIf="puedeDescargar" (click)="descargarParteActual()"
+              <button *ngIf="puedeDescargar && puedeAccionAudio" (click)="descargarParteActual()"
                       class="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-full text-[11.5px] font-medium
                              bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300
                              ring-1 ring-slate-200 dark:ring-white/10 hover:bg-slate-200 dark:hover:bg-white/10
@@ -550,7 +550,7 @@
 
       <div class="flex items-center gap-2">
       <button
-        *ngIf="!cantidadCambios"
+        *ngIf="!cantidadCambios && puedeAccionEvaluar"
         (click)="revisar()"
         [disabled]="!puedeRevisar"
         title="Escuché el audio y estoy conforme con la evaluación"
@@ -565,7 +565,7 @@
       </button>
 
       <button
-        *ngIf="cantidadCambios"
+        *ngIf="cantidadCambios && puedeAccionEvaluar"
         (click)="guardar()"
         [disabled]="!puedeGuardar"
         class="h-9 inline-flex items-center gap-2 px-5 rounded-full text-[13px] font-medium

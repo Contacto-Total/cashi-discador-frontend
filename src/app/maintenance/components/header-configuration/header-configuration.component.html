@@ -241,17 +241,21 @@
     <!-- Pie de la tarjeta: queda fijo bajo la lista, que se desplaza por encima. -->
     @if (lista) {
       <div class="flex flex-none flex-wrap gap-2 border-t border-border pt-4">
+        @if (puede('EDITAR')) {
         <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="agregar()">
           <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar cabecera
         </button>
+        }
         <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="entradaArchivo.click()">
           <lucide-angular name="file-up" [size]="16"></lucide-angular>Importar desde archivo
         </button>
         <input #entradaArchivo type="file" accept=".csv,.xlsx,.xls" class="hidden" (change)="elegirArchivo(entradaArchivo)">
+        @if (puede('EDITAR')) {
         <button type="button" appBoton="secundario" appBotonAlto="chico" [disabled]="!otrasSubs().length" (click)="abrirCopiar()"
                 [title]="otrasSubs().length ? 'Copiar de otra subcartera' : 'Ninguna otra subcartera tiene esta carga configurada'">
           <lucide-angular name="copy" [size]="16"></lucide-angular>Copiar de otra subcartera
         </button>
+        }
         <button type="button" appBoton="secundario" appBotonAlto="chico" cdkOverlayOrigin #origenPlantilla="cdkOverlayOrigin"
                 aria-haspopup="menu" [attr.aria-expanded]="menuPlantilla()" (click)="menuPlantilla.set(!menuPlantilla())">
           <lucide-angular name="file-down" [size]="16"></lucide-angular>Descargar plantilla
@@ -261,12 +265,16 @@
                      cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop" (backdropClick)="menuPlantilla.set(false)" (detach)="menuPlantilla.set(false)">
           <div role="menu" aria-label="Descargar plantilla" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="menuPlantilla.set(false)"
                class="font-cashi cashi-pantalla flex w-64 flex-col rounded-lg border border-border bg-popover p-1 text-foreground antialiased shadow-[0_10px_28px_rgb(0_0_0/.18)]">
+            @if (puede('EXPORTAR')) {
             <button type="button" role="menuitem" [class]="OPCION_MENU" (click)="descargarExcel()">
               <lucide-angular name="file-down" [size]="16" class="flex flex-none text-muted-foreground"></lucide-angular>Excel (.xlsx)
             </button>
+            }
+            @if (puede('EXPORTAR')) {
             <button type="button" role="menuitem" [class]="OPCION_MENU" (click)="descargarCsv()">
               <lucide-angular name="file-down" [size]="16" class="flex flex-none text-muted-foreground"></lucide-angular>CSV separado por punto y coma
             </button>
+            }
           </div>
         </ng-template>
       </div>
@@ -280,7 +288,10 @@
 <!-- Barra de cambios: una tarjeta aparte, siempre abajo. -->
 <div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium" [ngClass]="problemas().length ? 'text-(--ro)' : cambios() ? 'text-foreground' : 'text-muted-foreground'">{{ resumen() }}</span>
+  @if (puede('EDITAR')) {
   <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
+  }
+  @if (puede('EDITAR')) {
   <button type="button" appBoton class="flex-none px-4!" [disabled]="!cambios() || problemas().length > 0 || guardando()" (click)="guardar()">
     @if (guardando()) {
       <lucide-angular name="loader-2" [size]="16" class="animate-spin"></lucide-angular>Guardando
@@ -288,6 +299,7 @@
       <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios
     }
   </button>
+  }
 </div>
 
 <!-- ============ Diálogo: confirmar las eliminaciones ============ -->
@@ -319,7 +331,9 @@
       </div>
       <div [class]="ui.pie">
         <button type="button" appBoton="secundario" (click)="confirmarBorrado.set(null)">Cancelar</button>
+        @if (puede('EDITAR')) {
         <button type="button" appBoton="peligro" (click)="guardar(true)">Eliminar y guardar</button>
+        }
       </div>
     </div>
   </div>
@@ -564,9 +578,11 @@
           {{ columnasElegidas < columnas.length ? 'Marcar todas' : 'Desmarcar todas' }}
         </button>
         <button type="button" appBoton="secundario" (click)="columnasArchivo.set(null)">Cancelar</button>
+        @if (puede('EDITAR')) {
         <button type="button" appBoton [disabled]="!columnasElegidas" (click)="agregarDelArchivo()">
           Agregar {{ columnasElegidas }} {{ columnasElegidas === 1 ? 'cabecera' : 'cabeceras' }}
         </button>
+        }
       </div>
     </div>
   </div>
@@ -622,9 +638,11 @@
       </div>
       <div [class]="ui.pie">
         <button type="button" appBoton="secundario" (click)="copiar.set(false)">Cancelar</button>
+        @if (puede('EDITAR')) {
         <button type="button" appBoton [disabled]="!copiarVista()?.headersToImport?.length" (click)="confirmarCopia()">
           Agregar {{ copiarVista()?.headersToImport?.length || '' }} {{ copiarVista()?.headersToImport?.length === 1 ? 'cabecera' : 'cabeceras' }}
         </button>
+        }
       </div>
     </div>
   </div>

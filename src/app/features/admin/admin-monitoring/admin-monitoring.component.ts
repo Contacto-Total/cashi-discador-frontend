@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
@@ -11,6 +11,7 @@ import { Subscription, interval } from 'rxjs';
 import { AdminMonitoringService, ActiveCall } from '../../../core/services/admin-monitoring.service';
 import { WebsocketService } from '../../../core/services/websocket.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 
 @Component({
   selector: 'app-admin-monitoring',
@@ -44,6 +45,13 @@ export class AdminMonitoringComponent implements OnInit, OnDestroy {
   private refreshInterval: any;
   private clearCooldownTimer: ReturnType<typeof setInterval> | null = null;
   private recargaPendiente: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: supervisar y limpiar se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'ESCUCHAR' | 'LIMPIAR'): boolean {
+    return this.menus.puede('MONITOREO_LLAMADAS', accion);
+  }
 
   constructor(
     private adminMonitoringService: AdminMonitoringService,

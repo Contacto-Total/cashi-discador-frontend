@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -454,6 +455,13 @@ function finDeMes(fechaIso: string): string {
   `
 })
 export class CorreccionIbkWidget implements OnChanges {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   @Input({ required: true }) contexto!: ContextoAjuste;
   @Input() documentoInicial: string | null = null;
   @Input() esAdmin = false;
@@ -618,12 +626,12 @@ export class CorreccionIbkWidget implements OnChanges {
     const a = p.acciones;
     const conciliado = p.procesado || p.enlaces.length > 0;
     const lista: { id: OpcionBanco; titulo: string; aplica: boolean }[] = [
-      { id: 'resolver', titulo: 'Resolver', aplica: a.resolver },
-      { id: 'noCorresponde', titulo: 'No corresponde', aplica: a.noCorresponde },
-      { id: 'restaurar', titulo: 'Volver a pendientes', aplica: a.restaurar },
+      { id: 'resolver', titulo: 'Resolver', aplica: a.resolver && this.puede('CORREGIR') },
+      { id: 'noCorresponde', titulo: 'No corresponde', aplica: a.noCorresponde && this.puede('NO_CORRESPONDE') },
+      { id: 'restaurar', titulo: 'Volver a pendientes', aplica: a.restaurar && this.puede('NO_CORRESPONDE') },
       { id: 'desconciliar', titulo: 'Desconciliar', aplica: this.esAdmin && (a.desconciliar || (conciliado && !!a.motivoNoDesconciliar)) },
       { id: 'voluntario', titulo: 'Registrar como voluntario', aplica: this.esAdmin && a.pagoVoluntario },
-      { id: 'mes', titulo: 'Cambiar mes en que cuenta', aplica: this.puedeCambiarMes && a.cambiarPeriodo }
+      { id: 'mes', titulo: 'Cambiar mes en que cuenta', aplica: this.puedeCambiarMes && a.cambiarPeriodo && this.puede('CONSOLIDADO') }
     ];
     return lista.filter(o => o.aplica);
   }
@@ -685,7 +693,9 @@ export class CorreccionIbkWidget implements OnChanges {
   }
 
   opcionesCuota(f: FilaCuota): OpcionCuota[] {
+    // Eliminar un voluntario sin banco aquí es solo del ADMIN (queda fijo, REQ-058). El resto es «Corregir cuotas».
     if (f.voluntarioSinBanco) return this.esAdmin ? ['eliminarVoluntario'] : [];
+    if (!this.puede('CORREGIR')) return [];
     if (f.sinVerificar) {
       const regularizable = String(f.promesa.estadoPago).toUpperCase() === 'PAGADA' && f.promesa.cuotas.length === 1 && String(f.cuota.estado).toUpperCase() === 'PAGADA';
       return ['modificar', 'eliminar', ...(regularizable ? ['regularizar' as const] : [])];

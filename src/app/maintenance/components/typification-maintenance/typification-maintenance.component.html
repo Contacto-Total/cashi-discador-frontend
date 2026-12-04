@@ -145,7 +145,7 @@
               @let grupo = grupoDe(f.node);
               <select [class]="LISTA_BASE" [ngClass]="grupo ? 'border-(--campo-ln)! bg-(--campo)! text-foreground!' : 'border-(--am-ln)! bg-(--am-bg)! text-(--am)!'"
                       [attr.aria-label]="'Grupo base de ' + nombre(f)" [title]="grupo ? 'Sus opciones cuentan como ' + (grupo | nombrePropio:'oracion') : 'Sin grupo base'"
-                      (change)="elegirGrupo(f, $any($event.target).value)">
+                      [disabled]="!puede('EDITAR')" (change)="elegirGrupo(f, $any($event.target).value)">
                 @if (!grupo) {
                   <option value="" selected>Elegir grupo</option>
                 }
@@ -158,7 +158,7 @@
             } @else {
               @let opciones = opcionesBase(f);
               <select [class]="LISTA_BASE" [ngClass]="baseDe(f) === null ? 'border-(--am-ln)! bg-(--am-bg)! text-(--am)!' : 'border-(--campo-ln)! bg-(--campo)! text-foreground!'"
-                      [attr.aria-label]="'Tipificación base de ' + nombre(f)" [title]="rotuloBase(f) | nombrePropio:'oracion'" (change)="elegirBase(f, $any($event.target).value)">
+                      [attr.aria-label]="'Tipificación base de ' + nombre(f)" [title]="rotuloBase(f) | nombrePropio:'oracion'" [disabled]="!puede('EDITAR')" (change)="elegirBase(f, $any($event.target).value)">
                 <option value="" [selected]="baseDe(f) === null">Sin asignar</option>
                 @if (f.ancestros[0] && grupoDe(f.ancestros[0])) {
                   @for (b of opciones; track b.id) {
@@ -179,12 +179,14 @@
             }
 
             <button type="button" role="switch" [class]="INTERRUPTOR" [ngClass]="habilitada(f) ? 'bg-brand after:translate-x-3.5' : 'bg-(--campo-ln)'"
-                    [attr.aria-checked]="habilitada(f)" [attr.aria-label]="'Habilitada en esta subcartera: ' + nombre(f)" (click)="alternarHabilitada(f)"></button>
+                    [attr.aria-checked]="habilitada(f)" [attr.aria-label]="'Habilitada en esta subcartera: ' + nombre(f)" [disabled]="!puede('ACTIVAR')" (click)="alternarHabilitada(f)"></button>
 
+            @if (puede('EDITAR')) {
             <button type="button" [class]="ICONO" [attr.aria-expanded]="abierta() === f.node.typification.id"
                     [attr.aria-label]="'Editar ' + nombre(f)" title="Editar" (click)="editar(f)">
               <lucide-angular name="pencil" [size]="16"></lucide-angular>
             </button>
+            }
           </div>
 
           <!-- Edición en su sitio, debajo de la fila. Los campos solo toman el valor al nacer. -->
@@ -216,21 +218,29 @@
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  @if (puede('EDITAR')) {
                   <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="openAdditionalFieldsDialog(f.node.typification)">
                     <lucide-angular name="sliders-horizontal" [size]="16"></lucide-angular>Montos
                   </button>
+                  }
                   @if (personalizada(f)) {
+                    @if (puede('EDITAR')) {
                     <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="quitarPersonalizacion(f)">
                       <lucide-angular name="corner-up-left" [size]="16"></lucide-angular>Quitar personalización
                     </button>
+                    }
                   }
                   <span class="ml-auto text-[.75rem] font-medium text-muted-foreground">Catálogo · afecta a todas las carteras</span>
+                  @if (puede('CREAR')) {
                   <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="openCreateChildDialog(f.node.typification)">
                     <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar hija
                   </button>
+                  }
+                  @if (puede('EDITAR')) {
                   <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="openEditDialog(f.node.typification)">
                     <lucide-angular name="pencil" [size]="16"></lucide-angular>Editar en el catálogo
                   </button>
+                  }
                   @if (f.node.typification.esSistema) {
                     <button type="button" appBoton="secundario" appBotonAlto="chico" disabled>
                       <lucide-angular name="lock" [size]="16"></lucide-angular>Del sistema
@@ -293,20 +303,28 @@
     @if (datosActual()) {
       <div class="flex flex-none flex-wrap gap-2 border-t border-border pt-4">
         @if (vista() === 'canales') {
+          @if (puede('EDITAR')) {
           <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="agregarCanal()">
             <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar canal
           </button>
+          }
         } @else if (vista() === 'arbol') {
+          @if (puede('CREAR')) {
           <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="openCreateRootDialog()">
             <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar tipificación
           </button>
+          }
+          @if (puede('CREAR')) {
           <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="openCreateCategoryDialog()">
             <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar categoría
           </button>
+          }
         } @else {
+          @if (puede('EDITAR')) {
           <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="agregarMotivo()">
             <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar motivo
           </button>
+          }
         }
       </div>
     }
@@ -319,10 +337,14 @@
 <!-- Barra de cambios: una tarjeta aparte, siempre abajo. -->
 <div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium" [ngClass]="hayInvalido() ? 'text-(--ro)' : cambios() ? 'text-foreground' : 'text-muted-foreground'">{{ resumen() }}</span>
+  @if (puede('EDITAR') || puede('ACTIVAR')) {
   <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
+  }
+  @if (puede('EDITAR') || puede('ACTIVAR')) {
   <button type="button" appBoton class="flex-none px-4!" [disabled]="!cambios() || hayInvalido() || guardando()" (click)="guardar()">
     <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios
   </button>
+  }
 </div>
 
 <!-- ============ Diálogo: eliminar del catálogo ============ -->
@@ -377,6 +399,7 @@
         <div [class]="ui.pie">
           <button type="button" (click)="cerrarEliminar()" [disabled]="eliminando()" appBoton="secundario">Cerrar</button>
           @if (!eliminarYaDeshabilitada) {
+            @if (puede('ACTIVAR')) {
             <button type="button" (click)="deshabilitarEnSubcartera()" [disabled]="eliminando()" appBoton="primario">
               @if (eliminando()) {
                 <lucide-angular name="loader-2" [size]="15" class="animate-spin"></lucide-angular>
@@ -385,6 +408,7 @@
                 Deshabilitar en esta subcartera
               }
             </button>
+            }
           }
         </div>
       }

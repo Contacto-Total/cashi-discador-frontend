@@ -11,11 +11,13 @@
       <h1 [class]="ui.titulo">Mantenimiento de entregables</h1>
       <p class="!m-0 text-[12.5px] text-[#5f6c80] dark:text-slate-400">{{ resumen() }}</p>
     </div>
+    @if (puede('CREAR')) {
     <button type="button" (click)="nuevo()" [class]="ui.primario"
             [disabled]="!seleccion()?.idSubcartera || cargando() || consultas().length === 0">
       <lucide-angular name="plus" [size]="15"></lucide-angular>
       Nuevo entregable
     </button>
+    }
   </div>
 
   <div class="mb-4">
@@ -65,7 +67,9 @@
                 <td [class]="ui.td + ' text-left'"><span [class]="ui.mono + ' text-[11px]'">{{ f.e.patronArchivo }}</span></td>
                 <td [class]="ui.td + ' text-left'"><span [class]="claseEstado(f.e.activo)">{{ f.e.activo ? 'Activo' : 'Inactivo' }}</span></td>
                 <td [class]="ui.td + ' text-right'">
+                  @if (puede('EDITAR')) {
                   <button type="button" (click)="editar(f.e)" [class]="ui.chico" [attr.aria-label]="'Editar ' + f.e.nombre">Editar</button>
+                  }
                 </td>
               </tr>
             } @empty {

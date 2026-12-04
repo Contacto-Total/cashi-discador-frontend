@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { LucideAngularModule } from 'lucide-angular';
 import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -215,7 +216,9 @@ const ESTADO_SOLICITUD: Record<string, [string, TonoPill]> = {
             <div [class]="DESLIZA">
               <app-detalle-solicitud [solicitud]="s" [segunda]="segundaDe(s)" [aviso]="avisoTele()" (certificado)="verCertificado(s)">
                 @if (s.estado === 'PENDIENTE' && !s.semanaCerrada) {
+                  @if (puede('REVISAR')) {
                   <app-decidir-solicitud id="eq-motivo" textoSi="Conforme" [guardando]="guardando()" [error]="errorRevision()" (si)="conforme(s, $event)" (no)="rechazar(s, $event)" />
+                  }
                 }
               </app-detalle-solicitud>
             </div>
@@ -254,6 +257,13 @@ const ESTADO_SOLICITUD: Record<string, [string, TonoPill]> = {
   `
 })
 export class AsistenciaEquipoComponent implements OnInit, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'REVISAR'): boolean {
+    return this.menusAcc.puede('ASISTENCIA_EQUIPO', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);

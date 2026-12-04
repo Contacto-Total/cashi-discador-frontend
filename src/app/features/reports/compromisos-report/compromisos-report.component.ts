@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -184,6 +185,7 @@ import { AppDatePipe, AppNumberPipe } from '@/shared/pipes/format.pipes';
               }
               Buscar
             </button>
+            @if (puedeExportar('EXPORTAR')) {
             <button (click)="exportarExcel()"
               [disabled]="loading() || data().length === 0"
               class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold
@@ -192,6 +194,7 @@ import { AppDatePipe, AppNumberPipe } from '@/shared/pipes/format.pipes';
               <lucide-angular name="download" [size]="18"></lucide-angular>
               Excel
             </button>
+            }
           </div>
         </div>
 
@@ -441,6 +444,13 @@ import { AppDatePipe, AppNumberPipe } from '@/shared/pipes/format.pipes';
   styles: []
 })
 export class CompromisosReportComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puedeExportar(accion: 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('REPORTE_COMPROMISOS', accion);
+  }
   loading = signal(false);
   data = signal<ReporteGestionesDTO[]>([]);
   metricas = signal<ResumenMetricas | null>(null);

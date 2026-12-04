@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -95,6 +96,13 @@ interface RepartoAsesor {
   styleUrls: ['./bot-agenda.component.css'],
 })
 export class BotAgendaComponent implements OnInit, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'RECORDAR'): boolean {
+    return this.menusAcc.puede('BOT_AGENDA', accion);
+  }
   readonly ui = CLASES;
   readonly tipos = TIPOS;
   readonly clavesTipo = ['PROMESA', 'SIN_CERRAR', 'CITA', 'CON_INTENCION'];

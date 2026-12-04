@@ -1,4 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { FormatService } from '@/shared/services/format.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +19,13 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
   styleUrls: ['./meta-productividad.component.css']
 })
 export class MetaProductividadComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR'): boolean {
+    return this.menusAcc.puede('MANT_METAS', accion);
+  }
   metas: MetaProductividad[] = [];
   tenants: Tenant[] = [];
   portfolios: Portfolio[] = [];

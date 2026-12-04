@@ -98,12 +98,16 @@
                [ngClass]="[f.cambiada ? 'bg-[color-mix(in_srgb,var(--ok-bg)_45%,transparent)]' : 'hover:bg-muted/55', n === 0 && panel() === 'mon' ? 'mt-1.5' : '']">
             <div class="flex items-center gap-0.5">
               <span class="min-w-5 text-right text-[.75rem] font-semibold text-muted-foreground tabular-nums">{{ n + 1 }}</span>
+              @if (puede('EDITAR')) {
               <button type="button" [class]="ICONO" [disabled]="n === 0" [attr.aria-label]="'Subir ' + f.cabecera.codigo" (click)="mover(f.cabecera.id, -1)">
                 <lucide-angular name="chevron-up" [size]="14" class="flex"></lucide-angular>
               </button>
+              }
+              @if (puede('EDITAR')) {
               <button type="button" [class]="ICONO" [disabled]="ultimo" [attr.aria-label]="'Bajar ' + f.cabecera.codigo" (click)="mover(f.cabecera.id, 1)">
                 <lucide-angular name="chevron-down" [size]="14" class="flex"></lucide-angular>
               </button>
+              }
             </div>
             <div class="flex min-w-0 flex-col">
               <span class="flex min-w-0 items-center gap-2">
@@ -127,9 +131,11 @@
                 }
               </select>
             }
+            @if (puede('EDITAR')) {
             <button type="button" [class]="QUITAR" [attr.aria-label]="'Quitar ' + f.cabecera.codigo" title="Quitar" (click)="quitar(f.cabecera.id)">
               <lucide-angular name="x" [size]="16" class="flex"></lucide-angular>
             </button>
+            }
           </div>
         }
         @if (agregando()) {
@@ -184,10 +190,12 @@
 
     @if (hayLista) {
       <div class="flex flex-none flex-wrap gap-2 border-t border-border pt-4">
+        @if (puede('EDITAR')) {
         <button #botonAgregar type="button" appBoton="secundario" appBotonAlto="chico" [ngClass]="agregando() ? 'invisible' : ''"
                 [disabled]="!opcionesAgregar().length" (click)="abrirAgregar()">
           <lucide-angular name="plus" [size]="16"></lucide-angular>Agregar columna
         </button>
+        }
       </div>
     }
   </section>
@@ -199,7 +207,10 @@
 <!-- Barra de cambios: una tarjeta aparte, siempre abajo. -->
 <div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium" [ngClass]="cambios() ? 'text-foreground' : 'text-muted-foreground'">{{ resumen() }}</span>
+  @if (puede('EDITAR')) {
   <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
+  }
+  @if (puede('EDITAR')) {
   <button type="button" appBoton class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="guardar()">
     @if (guardando()) {
       <lucide-angular name="loader-2" [size]="16" class="animate-spin"></lucide-angular>Guardando
@@ -207,4 +218,5 @@
       <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios
     }
   </button>
+  }
 </div>

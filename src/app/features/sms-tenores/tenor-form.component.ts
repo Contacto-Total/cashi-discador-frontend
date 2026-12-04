@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -319,6 +320,7 @@ interface ParteMensaje {
               </div>
               <div class="flex items-center justify-between gap-2.5 border-t border-[#eef1f5] pt-3 dark:border-slate-800">
                 <span class="text-xs text-[#5f6c80] dark:text-slate-400">{{ pendiente() ? 'Hay cambios sin recalcular' : 'Calculado con la carga vigente' }}</span>
+                @if (puede('EDITAR')) {
                 <button type="button" (click)="recalcular()" [disabled]="calculando() || !plantilla.trim()"
                         class="inline-flex h-7 items-center gap-1.5 rounded-[7px] border px-[11px] text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
                         [ngClass]="pendiente() ? 'border-[#2563eb] bg-[#2563eb] text-white hover:bg-[#1d4ed8]' : 'border-[#8491a3] bg-white text-[#334155] hover:bg-[#f4f6f9] dark:border-slate-600 dark:bg-transparent dark:text-slate-200 dark:hover:bg-slate-800'">
@@ -327,6 +329,7 @@ interface ParteMensaje {
                   </span>
                   Recalcular
                 </button>
+                }
               </div>
             </section>
 
@@ -557,6 +560,7 @@ interface ParteMensaje {
                class="btn flex h-10 items-center justify-center rounded-[10px] px-4 text-[13.5px] font-semibold text-[#334155] transition-colors hover:bg-[#eef1f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] dark:text-slate-300 dark:hover:bg-slate-800">
               Cancelar
             </a>
+            @if (puede('EXPORTAR')) {
             <button type="button" (click)="generarArchivo()" [disabled]="!editando() || descargando()"
                     [attr.title]="editando() ? null : 'Guarda el tenor para poder generar el archivo'"
                     class="flex h-10 items-center justify-center gap-2 rounded-[10px] border border-[#8491a3] bg-white px-4 text-[13.5px] font-semibold text-[#0f172a] transition-colors hover:bg-[#f4f6f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-transparent dark:text-slate-100 dark:hover:bg-slate-800">
@@ -565,6 +569,8 @@ interface ParteMensaje {
               </span>
               Generar archivo
             </button>
+            }
+            @if (editando() ? puede('EDITAR') : puede('CREAR')) {
             <button type="button" (click)="guardar()" [disabled]="guardando()"
                     class="flex h-10 items-center justify-center gap-[9px] rounded-[10px] bg-[#0f172a] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1e293b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
               <span class="inline-flex" [class.animate-spin]="guardando()">
@@ -572,6 +578,7 @@ interface ParteMensaje {
               </span>
               {{ editando() ? 'Guardar cambios' : 'Guardar tenor' }}
             </button>
+            }
           </div>
         </main>
       } @else if (cargandoVariables()) {
@@ -766,6 +773,13 @@ interface ParteMensaje {
   `
 })
 export class TenorFormComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('GESTION_TENORES', accion);
+  }
   private readonly api = inject(SmsTenoresService);
   private readonly tenants = inject(TenantService);
   private readonly portafolios = inject(PortfolioService);

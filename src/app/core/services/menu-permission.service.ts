@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, BehaviorSubject, catchError, combineLatest, map, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -14,6 +14,15 @@ export interface MenuItem {
   tipo: 'LINK' | 'DROPDOWN';
   visible?: boolean;
   children: MenuItem[];
+  /** REQ-058: acciones de la opción y si el rol las tiene (solo en la configuración por rol). */
+  acciones?: AccionMenu[];
+}
+
+/** Una acción dentro de una opción del menú: crear, editar, exportar o una propia del módulo. */
+export interface AccionMenu {
+  codigo: string;
+  etiqueta: string;
+  permitida: boolean;
 }
 
 export interface MenuConfigUpdate {
@@ -22,6 +31,8 @@ export interface MenuConfigUpdate {
     menuCodigo: string;
     visible: boolean;
     orden: number;
+    /** Acciones que el rol queda pudiendo hacer. Si la opción queda oculta, se quitan todas. */
+    acciones?: string[];
   }[];
 }
 
@@ -39,15 +50,62 @@ export class MenuPermissionService {
   private rutasEnCurso?: Observable<string[]>;
   private rutasControladas: string[] | null = null;
 
+  /**
+   * REQ-058: lo que el usuario puede hacer dentro de cada opción (código de opción → acciones).
+   * Mientras no llega, o si falla, no se muestra ningún botón de acción: el servidor valida igual.
+   */
+  private readonly misAcciones = signal<Record<string, string[]>>({});
+  private accionesEnCurso?: Observable<Record<string, string[]>>;
+
   constructor(private http: HttpClient) {}
 
   /**
    * Load visible menu for current user (called on app init)
    */
   loadVisibleMenu(): Observable<MenuItem[]> {
+    this.cargarAcciones();
     return this.http.get<MenuItem[]>(`${this.apiUrl}/visible`).pipe(
       tap(items => this.menuItemsSubject.next(items))
     );
+  }
+
+  /** Pide de nuevo las acciones del usuario. Va junto con el menú, que es cuando cambian. */
+  private cargarAcciones(): void {
+    const pedido = this.http.get<Record<string, string[]>>(`${this.apiUrl}/acciones`).pipe(
+      map(acciones => acciones ?? {}),
+      catchError(() => of({} as Record<string, string[]>)),
+      tap(acciones => this.misAcciones.set(acciones)),
+      shareReplay(1)
+    );
+    this.accionesEnCurso = pedido;
+    pedido.subscribe();
+  }
+
+  /**
+   * Las acciones del usuario, esperando a que lleguen si todavía no están. Lo usa el guard de las
+   * subpantallas que son una acción (nueva campaña, editar campaña...).
+   */
+  accionesAseguradas(): Observable<Record<string, string[]>> {
+    if (!this.accionesEnCurso) {
+      this.cargarAcciones();
+    }
+    return this.accionesEnCurso!;
+  }
+
+  /** Igual que {@link puede}, esperando a que lleguen las acciones. */
+  puedeAsegurado(menuCodigo: string, acciones: string[]): Observable<boolean> {
+    return this.accionesAseguradas().pipe(
+      map(mias => acciones.some(a => (mias[menuCodigo] ?? []).includes(a)))
+    );
+  }
+
+  /**
+   * REQ-058: el usuario puede hacer esa acción en esa opción del menú (se configura por rol en
+   * Configuración Menú › Acciones). Sirve para mostrar u ocultar el botón; es una señal, así que la
+   * plantilla se actualiza sola cuando llegan las acciones.
+   */
+  puede(menuCodigo: string, accion: string): boolean {
+    return (this.misAcciones()[menuCodigo] ?? []).includes(accion);
   }
 
   /**
@@ -158,6 +216,8 @@ export class MenuPermissionService {
   clearMenu(): void {
     this.menuItemsSubject.next([]);
     this.menuEnCurso = undefined;
+    this.misAcciones.set({});
+    this.accionesEnCurso = undefined;
   }
 }
 

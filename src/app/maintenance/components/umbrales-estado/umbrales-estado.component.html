@@ -138,8 +138,12 @@
 <!-- Barra de cambios: una tarjeta aparte, siempre abajo. -->
 <div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium" [ngClass]="hayInvalido() ? 'text-(--ro)' : cambios() ? 'text-foreground' : 'text-muted-foreground'">{{ resumen() }}</span>
+  @if (puede('EDITAR')) {
   <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
+  }
+  @if (puede('EDITAR')) {
   <button type="button" appBoton class="flex-none px-4!" [disabled]="!cambios() || hayInvalido() || guardando()" (click)="guardar()">
     <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios
   </button>
+  }
 </div>

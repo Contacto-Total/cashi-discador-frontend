@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { NgClass } from '@angular/common';
 import { forkJoin } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
@@ -67,6 +68,13 @@ const igual = (a: Valor | undefined, b: Valor | undefined): boolean => JSON.stri
   host: { class: 'cashi-pantalla @container/umbrales flex min-h-0 flex-1 flex-col gap-3' }
 })
 export class UmbralesEstadoComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'EDITAR'): boolean {
+    return this.menusAcc.puede('MANT_UMBRALES_ESTADO', accion);
+  }
   private readonly api = inject(UmbralesEstadoService);
   private readonly avisos = inject(ToastService);
   private readonly nombre = new NombrePropioPipe();
@@ -267,6 +275,7 @@ export class UmbralesEstadoComponent implements OnInit {
   }
 
   alternarTope(e: string): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     const antes = this.valor(e);
     this.modificar(e, v => v.activo ? { ...v, activo: false } : { ...v, ...(tiemposValidos(v) ? {} : TIEMPOS_INICIALES), activo: true });
     // Si tomó los tiempos iniciales, los campos se crean de nuevo para mostrarlos.
@@ -276,6 +285,7 @@ export class UmbralesEstadoComponent implements OnInit {
   }
 
   alternar(e: string, campo: 'supervisor' | 'sonido'): void {
+    if (!this.puede('EDITAR')) return; // REQ-058
     if (this.valor(e).activo) {
       this.modificar(e, v => ({ ...v, [campo]: !v[campo] }));
     }

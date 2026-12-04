@@ -1,4 +1,5 @@
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -87,11 +88,13 @@ const ESTILOS = {
               <lucide-angular name="users" [size]="15" class="block"></lucide-angular>
               Contactos de control
             </button>
+            @if (puede('CREAR')) {
             <a routerLink="/sms/tenores/nuevo"
                class="btn inline-flex h-[38px] items-center gap-[7px] rounded-lg bg-[#0f172a] px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1e293b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
               <lucide-angular name="plus" [size]="15" class="block"></lucide-angular>
               Nuevo tenor
             </a>
+            }
           </div>
         </div>
 
@@ -175,7 +178,9 @@ const ESTILOS = {
           <div class="aparecer flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-[#8491a3] bg-white px-6 py-12 text-center dark:border-slate-600 dark:bg-slate-900">
             <p class="text-[14.5px] font-semibold">{{ hayFiltros() ? 'Ningún tenor coincide con el filtro.' : estado() === 'ACTIVO' ? 'Todavía no hay tenores.' : 'No hay tenores archivados.' }}</p>
             @if (!hayFiltros() && estado() === 'ACTIVO') {
+              @if (puede('CREAR')) {
               <a routerLink="/sms/tenores/nuevo" class="btn text-[13px] font-semibold text-[#2563eb] hover:underline dark:text-blue-400">Crear el primero</a>
+              }
             }
           </div>
         } @else {
@@ -263,11 +268,14 @@ const ESTILOS = {
                         <lucide-angular name="eye" [size]="14" class="block"></lucide-angular>
                         Vista previa
                       </button>
+                      @if (puede('EDITAR')) {
                       <a [routerLink]="['/sms/tenores', t.id]" [class]="'btn ' + estilos.botonSecundario">
                         <lucide-angular name="pencil" [size]="14" class="block"></lucide-angular>
                         Editar
                       </a>
+                      }
                     } @else {
+                      @if (puede('ARCHIVAR')) {
                       <button type="button" (click)="desarchivar(t)" [disabled]="ocupado() === t.id" [class]="estilos.botonSecundario"
                               title="Vuelve a la lista de activos y se recalcula su conteo">
                         <span class="inline-flex" [class.animate-spin]="ocupado() === t.id">
@@ -275,11 +283,14 @@ const ESTILOS = {
                         </span>
                         Desarchivar
                       </button>
+                      }
                     }
+                    @if (puede('ELIMINAR')) {
                     <button type="button" (click)="eliminar(t)" [disabled]="ocupado() === t.id"
                             [class]="estilos.botonEliminar" aria-label="Eliminar tenor" title="Eliminar tenor">
                       <lucide-angular name="trash-2" [size]="14" class="block"></lucide-angular>
                     </button>
+                    }
                   </div>
                 </div>
               </article>
@@ -393,10 +404,12 @@ const ESTILOS = {
                             <span class="text-[12px] italic text-[#8491a3] dark:text-slate-500">Sin correo</span>
                           }
                         </div>
+                        @if (puede('EDITAR')) {
                         <button type="button" (click)="editarContacto(c)" [disabled]="guardandoContacto()" [class]="estilos.botonSecundario">
                           <lucide-angular name="pencil" [size]="14" class="block"></lucide-angular>
                           Editar
                         </button>
+                        }
                       </li>
                     }
                   } @empty {
@@ -406,6 +419,7 @@ const ESTILOS = {
               }
             </div>
 
+            @if (puede('EDITAR')) {
             <form class="flex flex-col gap-2.5 border-t border-[#e6e9ee] bg-[#f8fafc] px-5 py-4 dark:border-slate-800 dark:bg-slate-950/40" (ngSubmit)="agregarContacto()">
               <span [class]="estilos.etiqueta">Agregar contacto</span>
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-[1.4fr_1fr_1fr]">
@@ -435,6 +449,7 @@ const ESTILOS = {
                 Agregar
               </button>
             </form>
+            }
           </div>
         </div>
       }
@@ -464,11 +479,13 @@ const ESTILOS = {
               <div class="flex flex-col gap-0.5 rounded-[10px] border border-[#eef1f5] bg-[#f8fafc] px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40">
                 <span class="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">Último conteo</span>
                 <span class="text-[15px] font-semibold tabular-nums">{{ t.conteoCalculadoAt ? (t.conteoCalculadoAt | date: 'dd/MM HH:mm') : 'Pendiente' }}</span>
+                @if (puede('EDITAR')) {
                 <button type="button" (click)="recalcular(t)" [disabled]="ocupado() === t.id"
                         class="inline-flex w-fit items-center gap-1 text-[11px] font-semibold text-[#2563eb] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:opacity-50 dark:text-blue-400">
                   <span class="inline-flex" [class.animate-spin]="ocupado() === t.id"><lucide-angular name="refresh-cw" [size]="11" class="block"></lucide-angular></span>
                   Recalcular
                 </button>
+                }
               </div>
             </div>
 
@@ -567,20 +584,25 @@ const ESTILOS = {
             </div>
 
             <div class="flex flex-wrap items-center gap-1">
+            @if (puede('ARCHIVAR')) {
             <button type="button" (click)="archivar(t)" [disabled]="ocupado() === t.id"
                     class="inline-flex w-fit items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12.5px] font-semibold text-[#5f6c80] transition-colors hover:bg-[#fef2f2] hover:text-[#b91c1c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:opacity-50 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400">
               <lucide-angular name="archive" [size]="13" class="block"></lucide-angular>
               Archivar este tenor
             </button>
+            }
+            @if (puede('ELIMINAR')) {
             <button type="button" (click)="eliminar(t)" [disabled]="ocupado() === t.id"
                     class="inline-flex w-fit items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12.5px] font-semibold text-[#b91c1c] transition-colors hover:bg-[#fef2f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40">
               <lucide-angular name="trash-2" [size]="13" class="block"></lucide-angular>
               Eliminar este tenor
             </button>
+            }
             </div>
           </div>
 
           <div class="flex gap-2 border-t border-[#e6e9ee] px-5 py-4 dark:border-slate-800">
+            @if (puede('EXPORTAR')) {
             <button type="button" (click)="descargar(t)" [disabled]="ocupado() === t.id || previewTotal() === 0"
                     class="flex h-[42px] flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#0f172a] text-[13.5px] font-semibold text-white transition-colors hover:bg-[#1e293b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
               <span class="inline-flex" [class.animate-spin]="ocupado() === t.id">
@@ -588,11 +610,14 @@ const ESTILOS = {
               </span>
               Descargar archivo
             </button>
+            }
+            @if (puede('EDITAR')) {
             <a [routerLink]="['/sms/tenores', t.id]"
                class="btn flex h-[42px] items-center justify-center gap-2 rounded-[10px] border border-[#8491a3] bg-white px-4 text-[13.5px] font-semibold !text-[#0f172a] transition-colors hover:bg-[#f4f6f9] hover:!no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] dark:border-slate-600 dark:bg-transparent dark:!text-slate-100 dark:hover:bg-slate-800">
               <lucide-angular name="pencil" [size]="14" class="block"></lucide-angular>
               Editar
             </a>
+            }
           </div>
         </aside>
       }
@@ -600,6 +625,13 @@ const ESTILOS = {
   `
 })
 export class TenoresListaComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'ARCHIVAR' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('GESTION_TENORES', accion);
+  }
   private readonly api = inject(SmsTenoresService);
   private readonly tenants = inject(TenantService);
   private readonly portafolios = inject(PortfolioService);

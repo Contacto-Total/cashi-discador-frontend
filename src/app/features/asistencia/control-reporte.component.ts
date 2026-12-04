@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, TemplateRef, ViewChild, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { LucideAngularModule } from 'lucide-angular';
 import { ToastService } from '../../shared/services/toast.service';
@@ -204,9 +205,11 @@ interface FilaPersona {
               <span [class]="BUSCAR_ICONO"><lucide-angular name="search" [size]="16" class="flex"></lucide-angular></span>
               <input [class]="BUSCAR_CAMPO" placeholder="Buscar asesor" aria-label="Buscar asesor" [value]="busqueda()" (input)="busqueda.set($any($event.target).value); pagina.set(1)">
             </div>
+            @if (puede('EXPORTAR')) {
             <button type="button" appBoton="secundario" [class]="'h-[2.375rem]! flex-none px-4! ' + BOTON_SEC" (click)="excel()">
               <lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar Excel
             </button>
+            }
           </div>
 
           <div #zona [class]="ZONA">
@@ -263,10 +266,14 @@ interface FilaPersona {
     <div appTarjeta [class]="BARRA">
       @if (persona()) {
         <span [class]="errorCambios() ? BARRA_ESTADO_MAL : cambios().length ? BARRA_ESTADO_HAY : BARRA_ESTADO">{{ errorCambios() || textoCambios() }}</span>
+        @if (puede('MARCACIONES')) {
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC + ' ' + BOTON_APAGADO" [disabled]="!cambios().length || guardando()" (click)="descartar()">Descartar</button>
+        }
+        @if (puede('MARCACIONES')) {
         <button type="button" appBoton [class]="'px-4! ' + BOTON_APAGADO" [disabled]="!cambios().length || guardando()" (click)="guardar()">
           <lucide-angular name="check" [size]="16" class="flex"></lucide-angular>Guardar cambios
         </button>
+        }
       } @else {
         <span [class]="BARRA_ESTADO">{{ lista().length === 1 ? '1 asesor' : lista().length + ' asesores' }}</span>
       }
@@ -274,6 +281,13 @@ interface FilaPersona {
   `
 })
 export class ControlReporteComponent implements OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'MARCACIONES' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('CONTROL_ASISTENCIA', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly toast = inject(ToastService);
 

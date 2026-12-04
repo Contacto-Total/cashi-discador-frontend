@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, ViewEncapsulation } from '@angular/core';
+import { Component, OnInit, signal, ViewEncapsulation, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -29,12 +30,14 @@ import { Tenant } from '../../models/tenant.model';
             </div>
           </div>
 
+          @if (puede('CREAR')) {
           <button (click)="openCreateDialog()"
                   [disabled]="selectedPortfolioId === 0"
                   class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-lg font-semibold hover:shadow-lg transition-all hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 cursor-pointer">
             <lucide-angular name="plus" [size]="18"></lucide-angular>
             <span>Nueva Subcartera</span>
           </button>
+          }
         </div>
       </div>
 
@@ -186,6 +189,7 @@ import { Tenant } from '../../models/tenant.model';
                           <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox"
                                    [checked]="subPortfolio.isActive"
+                                   [disabled]="!puede('ACTIVAR')"
                                    (change)="toggleSubPortfolioStatus(subPortfolio)"
                                    class="sr-only peer">
                             <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-800 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
@@ -193,16 +197,20 @@ import { Tenant } from '../../models/tenant.model';
                         </td>
                         <td class="px-6 py-3">
                           <div class="flex items-center gap-3">
+                            @if (puede('EDITAR')) {
                             <button (click)="editSubPortfolio(subPortfolio)"
                                     class="text-emerald-400 hover:text-emerald-500 transition-colors cursor-pointer"
                                     title="Editar">
                               <lucide-angular name="edit" [size]="18"></lucide-angular>
                             </button>
+                            }
+                            @if (puede('ELIMINAR')) {
                             <button (click)="deleteSubPortfolio(subPortfolio)"
                                     class="text-red-400 hover:text-red-500 transition-colors cursor-pointer"
                                     title="Eliminar">
                               <lucide-angular name="trash-2" [size]="18"></lucide-angular>
                             </button>
+                            }
                           </div>
                         </td>
                       </tr>
@@ -322,6 +330,13 @@ import { Tenant } from '../../models/tenant.model';
   `
 })
 export class SubPortfolioMaintenanceComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'ACTIVAR'): boolean {
+    return this.menusAcc.puede('MANT_SUBCARTERAS', accion);
+  }
   tenants = signal<Tenant[]>([]);
   portfolios = signal<Portfolio[]>([]);
   subPortfolios = signal<SubPortfolio[]>([]);

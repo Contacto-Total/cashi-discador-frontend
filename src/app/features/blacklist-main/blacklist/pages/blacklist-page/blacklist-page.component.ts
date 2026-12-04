@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { BlacklistTableComponent } from "../../components/blacklist-table/blacklist-table.component";
 import { AddToBlacklistFormComponent } from '../../components/add-to-blacklist-form/add-to-blacklist-form.component';
@@ -15,6 +16,13 @@ import { LucideAngularModule } from 'lucide-angular';
   styleUrl: './blacklist-page.component.css'
 })
 export class BlacklistMainPageComponent implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CREAR'): boolean {
+    return this.menusAcc.puede('BLACKLIST_MAIN', accion);
+  }
   blacklistRows: BlacklistResponse[] = [];
 
   constructor(

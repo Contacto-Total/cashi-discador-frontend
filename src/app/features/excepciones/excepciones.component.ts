@@ -7,6 +7,7 @@ import { ExcepcionesService, ExcepcionPendiente } from './excepciones.service';
 import { ExcepcionesReportService, ReporteExcepcionDTO, ResumenMetricas } from '../reports/excepciones-report/excepciones-report.service';
 import { FormatService } from '@/shared/services/format.service';
 import { AuthService } from '../../core/services/auth.service';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entregables-report/filtro-subcartera.component';
 
 @Component({
@@ -142,12 +143,14 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
                           <button (click)="verDetalle(excepcion)" class="p-2 text-blue-600 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded-lg transition-colors" title="Ver detalle">
                             <lucide-angular name="eye" [size]="18"></lucide-angular>
                           </button>
-                          <button (click)="aprobar(excepcion)" [disabled]="procesando()" class="p-2 text-green-600 hover:bg-green-100 dark:hover:bg-green-900/30 rounded-lg transition-colors disabled:opacity-50" title="Aprobar">
-                            <lucide-angular name="check" [size]="18"></lucide-angular>
-                          </button>
-                          <button (click)="rechazar(excepcion)" [disabled]="procesando()" class="p-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:opacity-50" title="Rechazar">
-                            <lucide-angular name="x" [size]="18"></lucide-angular>
-                          </button>
+                          @if (puede('APROBAR')) {
+                            <button (click)="aprobar(excepcion)" [disabled]="procesando()" class="p-2 text-green-600 hover:bg-green-100 dark:hover:bg-green-900/30 rounded-lg transition-colors disabled:opacity-50" title="Aprobar">
+                              <lucide-angular name="check" [size]="18"></lucide-angular>
+                            </button>
+                            <button (click)="rechazar(excepcion)" [disabled]="procesando()" class="p-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:opacity-50" title="Rechazar">
+                              <lucide-angular name="x" [size]="18"></lucide-angular>
+                            </button>
+                          }
                         </div>
                       </td>
                     </tr>
@@ -199,10 +202,12 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
               </button>
             </div>
             <div class="flex items-end">
+              @if (puede('EXPORTAR')) {
               <button (click)="exportarExcel()" [disabled]="cargandoHistorial() || historialData().length === 0" class="w-full bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium flex items-center justify-center gap-2 disabled:opacity-50">
                 <lucide-angular name="download" [size]="18"></lucide-angular>
                 Exportar Excel
               </button>
+              }
             </div>
           </div>
         </div>
@@ -471,14 +476,16 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
                   </div>
                 }
                 <div class="flex gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <button (click)="aprobar(excepcionSeleccionada()!)" [disabled]="procesando()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 px-4 rounded-lg font-medium flex items-center justify-center gap-2 disabled:opacity-50">
-                    <lucide-angular name="check" [size]="18"></lucide-angular>
-                    Aprobar
-                  </button>
-                  <button (click)="rechazar(excepcionSeleccionada()!)" [disabled]="procesando()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 px-4 rounded-lg font-medium flex items-center justify-center gap-2 disabled:opacity-50">
-                    <lucide-angular name="x" [size]="18"></lucide-angular>
-                    Rechazar
-                  </button>
+                  @if (puede('APROBAR')) {
+                    <button (click)="aprobar(excepcionSeleccionada()!)" [disabled]="procesando()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 px-4 rounded-lg font-medium flex items-center justify-center gap-2 disabled:opacity-50">
+                      <lucide-angular name="check" [size]="18"></lucide-angular>
+                      Aprobar
+                    </button>
+                    <button (click)="rechazar(excepcionSeleccionada()!)" [disabled]="procesando()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 px-4 rounded-lg font-medium flex items-center justify-center gap-2 disabled:opacity-50">
+                      <lucide-angular name="x" [size]="18"></lucide-angular>
+                      Rechazar
+                    </button>
+                  }
                 </div>
               </div>
             }
@@ -543,6 +550,12 @@ export class ExcepcionesComponent implements OnInit {
 
   private sanitizer = inject(DomSanitizer);
   private auth = inject(AuthService);
+  private menus = inject(MenuPermissionService);
+
+  /** REQ-058: aprobar/rechazar y exportar se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'APROBAR' | 'EXPORTAR'): boolean {
+    return this.menus.puede('EXCEPCIONES', accion);
+  }
   correoDesde = signal('');
   correoHasta = signal('');
   correoCartera = signal('');

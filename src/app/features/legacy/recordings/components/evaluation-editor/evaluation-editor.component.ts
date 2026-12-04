@@ -1,4 +1,5 @@
-import { Component, EventEmitter, HostListener, Input, OnDestroy, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnDestroy, Output, inject } from '@angular/core';
+import { MenuPermissionService } from '../../../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -183,6 +184,28 @@ export class EvaluationEditorComponent implements OnDestroy {
 
   /** El borrador que se restauró al abrir, para el aviso de arriba. Null si se empezó de cero. */
   borradorRetomado: EvaluationDraft | null = null;
+
+  private readonly menus = inject(MenuPermissionService);
+
+  /**
+   * REQ-058: lo que el rol puede hacer aquí se da en Configuración Menú › Acciones, en Grabaciones
+   * (modo legacy) o en Grabaciones Discador (modo discador).
+   */
+  private puedeAccion(accion: string): boolean {
+    return this.menus.puede(this.modo === 'legacy' ? 'GRABACIONES' : 'GRABACIONES_DISCADOR', accion);
+  }
+
+  get puedeAccionEvaluar(): boolean {
+    return this.puedeAccion('EVALUAR');
+  }
+
+  get puedeAccionReporte(): boolean {
+    return this.puedeAccion(this.modo === 'legacy' ? 'REPORTE' : 'EXPORTAR');
+  }
+
+  get puedeAccionAudio(): boolean {
+    return this.puedeAccion('DESCARGAR');
+  }
 
   constructor(
     private monitoreo: QualityMonitoringService,

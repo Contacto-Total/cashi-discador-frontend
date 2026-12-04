@@ -1,10 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { DragDropModule, CdkDragDrop, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { CampaignAdminService, GrupoAsesor, AsesorMiembro } from '../../../core/services/campaign-admin.service';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { TenantService } from '../../../maintenance/services/tenant.service';
 import { PortfolioService } from '../../../maintenance/services/portfolio.service';
 import { Tenant } from '../../../maintenance/models/tenant.model';
@@ -40,6 +41,13 @@ export class GruposCampanaComponent implements OnInit {
   grupoError: string | null = null;
   dndDisponibles: AsesorMiembro[] = [];
   dndSeleccionados: AsesorMiembro[] = [];
+
+  private readonly menus = inject(MenuPermissionService);
+
+  /** REQ-058: crear, editar y eliminar grupos es la acción «Administrar grupos» de Gestión de Campañas. */
+  get puedeGrupos(): boolean {
+    return this.menus.puede('CAMP_GESTION', 'GRUPOS');
+  }
 
   constructor(
     private campaignService: CampaignAdminService,

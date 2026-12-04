@@ -1,4 +1,5 @@
 import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { FormatService } from '@/shared/services/format.service';
@@ -454,6 +455,13 @@ import { AjustePagoBancoDialogWidget } from './ajuste-pago-banco-dialog.widget';
   `
 })
 export class ClienteResumenConciliacionDrawerWidget implements OnChanges, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   private fmt = inject(FormatService);
   private bcpPagosService = inject(BcpPagosService);
   private sanitizer = inject(DomSanitizer);
@@ -521,7 +529,7 @@ export class ClienteResumenConciliacionDrawerWidget implements OnChanges, OnDest
   }
 
   puedeRecalcular(): boolean {
-    return !!this.documentoActual() && !!this.contextoRecalculo();
+    return !!this.documentoActual() && !!this.contextoRecalculo() && this.puede('PAGO_CUMPLIDO');
   }
 
   recalcularPagoCumplido(): void {
@@ -553,7 +561,8 @@ export class ClienteResumenConciliacionDrawerWidget implements OnChanges, OnDest
   }
 
   permiteAjustes(): boolean {
-    return this.authService.esAdminOAdministracion() && !!this.contextoRecalculo();
+    // REQ-058: antes ADMIN o ADMINISTRACION fijo; ahora la acción «Desconciliar y voluntarios».
+    return this.puede('AJUSTES') && !!this.contextoRecalculo();
   }
 
   /** Gestión PAGO VOLUNTARIO del sistema cuyo pago no tiene pago del banco: queda suelta y bloquea el próximo enlace. */

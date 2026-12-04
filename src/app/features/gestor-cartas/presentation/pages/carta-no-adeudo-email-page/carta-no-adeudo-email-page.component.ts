@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../../../core/services/menu-permission.service';
 import { DomSanitizer, SafeHtml, SafeResourceUrl } from '@angular/platform-browser';
 import { LucideAngularModule } from 'lucide-angular';
 import {
@@ -145,6 +146,7 @@ type OrigenEnvio = 'pagos' | 'fallidos';
               (cambiarPagina)="cambiarPagina($event)"
               (verVistaPrevia)="generarVistaPrevia($event)"
               (todosCambiaron)="cambiarTodosCorreo($event)"
+              [mostrarAccion]="puede('VALIDACION')"
               (enviarValidacionPagos)="enviarAValidacionPagos($event)">
               @if (clienteCorreo(); as cliente) {
                 <section correoControls class="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/40">
@@ -197,6 +199,7 @@ type OrigenEnvio = 'pagos' | 'fallidos';
               descripcion="Rechazados en Validación de pagos. Corrige el correo y reenvíalos."
               (verVistaPrevia)="generarVistaPrevia($event)"
               (todosCambiaron)="cambiarTodosRechazados($event)"
+              [mostrarAccion]="puede('VALIDACION')"
               (enviarValidacionPagos)="reenviarRechazadosAValidacionPagos($event)">
               @if (clienteCorreo(); as cliente) {
                 <section correoControls class="mb-3 space-y-2">
@@ -333,7 +336,9 @@ type OrigenEnvio = 'pagos' | 'fallidos';
                       </div>
                       <div class="mt-1.5 flex gap-1.5">
                         <textarea #justificacion rows="2" placeholder="Justificación del rechazo" maxlength="300" class="min-w-0 flex-1 resize-none rounded-lg border border-slate-200 p-1.5 text-xs outline-none focus:border-rose-500 dark:border-slate-600 dark:bg-slate-700" (input)="justificacionRechazo.set(justificacion.value.trim())"></textarea>
+                        @if (puede('RECHAZAR')) {
                         <button type="button" [disabled]="!cliente.idSolicitud || !justificacionRechazo()" (click)="rechazarCliente(cliente)" class="self-start rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Rechazar</button>
+                        }
                       </div>
                     </section>
                     <app-cliente-resumen-conciliacion-lectura
@@ -400,7 +405,9 @@ type OrigenEnvio = 'pagos' | 'fallidos';
             <footer class="mt-3 flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-800">
               <input #correoPrueba type="email" placeholder="Correo para prueba" class="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs outline-none" (input)="correoPruebaEnvio.set(correoPrueba.value.trim())" />
               <button type="button" [disabled]="!correoPruebaEnvio()" class="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">Enviar prueba</button>
+              @if (puede('ENVIAR')) {
               <button type="button" (click)="abrirDialogoEnvio('pagos')" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">Enviar</button>
+              }
             </footer>
           } @else {
             <app-carta-no-adeudo-lista-widget
@@ -428,6 +435,7 @@ type OrigenEnvio = 'pagos' | 'fallidos';
               <p class="text-xs text-slate-600 dark:text-slate-300">
                 {{ todosFallidos() ? totalFallidos() : seleccionadosFallidos().length }} solicitud{{ (todosFallidos() ? totalFallidos() : seleccionadosFallidos().length) === 1 ? '' : 'es' }} seleccionada{{ (todosFallidos() ? totalFallidos() : seleccionadosFallidos().length) === 1 ? '' : 's' }}
               </p>
+              @if (puede('ENVIAR')) {
               <button
                 type="button"
                 class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
@@ -436,6 +444,7 @@ type OrigenEnvio = 'pagos' | 'fallidos';
                 <lucide-angular name="rotate-ccw" [size]="16"></lucide-angular>
                 Reintentar envío
               </button>
+              }
             </footer>
           }
         }
@@ -498,6 +507,7 @@ type OrigenEnvio = 'pagos' | 'fallidos';
                       <td class="px-4 py-3 text-slate-600 dark:text-slate-300">{{ formatearFecha(enviada.fechaEnvio) }}</td>
                       <td class="px-4 py-3 text-right">
                         @if (enviada.tipoSolicitud === 'ORIGINAL') {
+                          @if (puede('ENVIAR')) {
                           <button
                             type="button"
                             (click)="abrirDialogoCopia(enviada)"
@@ -505,6 +515,7 @@ type OrigenEnvio = 'pagos' | 'fallidos';
                             <lucide-angular name="copy" [size]="14"></lucide-angular>
                             Enviar copia
                           </button>
+                          }
                         }
                       </td>
                     </tr>
@@ -702,6 +713,13 @@ type OrigenEnvio = 'pagos' | 'fallidos';
   `
 })
 export class CartaNoAdeudoEmailPageComponent implements OnInit, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'ENVIAR' | 'VALIDACION' | 'RECHAZAR'): boolean {
+    return this.menusAcc.puede('CARTAS_NO_ADEUDO', accion);
+  }
   private readonly cartaNoAdeudoService = inject(CartaNoAdeudoService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly bcpPagosService = inject(BcpPagosService);

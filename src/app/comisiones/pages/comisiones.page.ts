@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewEncapsulation, afterRenderEffect, computed, inject, signal, viewChild, ElementRef
 } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AppNumberPipe, AppDateTimePipe } from '@/shared/pipes/format.pipes';
 import { ToastService } from '@/shared/services/toast.service';
@@ -93,28 +94,38 @@ interface OpcionSubcartera {
             <span class="cmx-right">
               @if (reporte(); as r) {
                 @if (r.periodo.fechaCalculo) {
+                  @if (puede('EXPORTAR')) {
                   <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="descargando()" (click)="descargarExcel(r)">
                     <cmx-icon name="download" [size]="15" /> {{ descargando() ? 'Generando…' : 'Excel de comisiones' }}
                   </button>
+                  }
                   @if (tieneBonos(r)) {
+                    @if (puede('EXPORTAR')) {
                     <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="descargando()" (click)="descargarExcelBonos(r)">
                       <cmx-icon name="download" [size]="15" /> Excel de bonos
                     </button>
+                    }
                   }
                 }
                 @if (r.periodo.estado === 'EN_CURSO') {
+                  @if (puede('RECALCULAR')) {
                   <button type="button" class="cmx-btn cmx-btn-act" [disabled]="procesando()" (click)="pedirRecalcular(r)">
                     <cmx-icon name="refresh" [size]="15" /> {{ recalculando() ? 'Recalculando…' : 'Recalcular' }}
                   </button>
+                  }
                   @if (r.periodo.fechaCalculo) {
+                    @if (puede('CERRAR')) {
                     <button type="button" class="cmx-btn cmx-btn-dark" [disabled]="procesando()" (click)="confirmandoRecalculo.set(false); confirmandoCierre.set(true)">
                       <cmx-icon name="lock" [size]="15" /> Cerrar periodo
                     </button>
+                    }
                   }
                 } @else {
+                  @if (puede('REABRIR')) {
                   <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="procesando()" (click)="reabrir(r)">
                     <cmx-icon name="unlock" [size]="15" /> {{ procesando() ? 'Reabriendo…' : 'Reabrir' }}
                   </button>
+                  }
                 }
               }
             </span>
@@ -188,14 +199,20 @@ interface OpcionSubcartera {
               <span class="cmx-banner-actions">
                 <button type="button" class="cmx-btn cmx-btn-sec" (click)="confirmandoCierre.set(false)">Cancelar</button>
                 @if (pendientes()) {
+                  @if (puede('CERRAR')) {
                   <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="procesando()" (click)="cerrar(r, false)">Cerrar sin recalcular</button>
+                  }
+                  @if (puede('CERRAR') && puede('RECALCULAR')) {
                   <button type="button" class="cmx-btn cmx-btn-dark" [disabled]="procesando()" (click)="cerrar(r, true)">
                     <cmx-icon name="refresh" [size]="15" /> {{ procesando() ? 'Cerrando…' : 'Recalcular y cerrar' }}
                   </button>
+                  }
                 } @else {
+                  @if (puede('CERRAR')) {
                   <button type="button" class="cmx-btn cmx-btn-dark" [disabled]="procesando()" (click)="cerrar(r, false)">
                     {{ procesando() ? 'Cerrando…' : sinConsolidado() ? 'Cerrar sin consolidado' : faltanDias() ? 'Cerrar de todas formas' : 'Cerrar periodo' }}
                   </button>
+                  }
                 }
               </span>
             </div>
@@ -209,9 +226,11 @@ interface OpcionSubcartera {
               </span>
               <span class="cmx-banner-actions">
                 <button type="button" class="cmx-btn cmx-btn-sec" (click)="confirmandoRecalculo.set(false)">Cancelar</button>
+                @if (puede('RECALCULAR')) {
                 <button type="button" class="cmx-btn cmx-btn-act" [disabled]="procesando()" (click)="confirmandoRecalculo.set(false); recalcular(r)">
                   <cmx-icon name="refresh" [size]="15" /> Recalcular sin consolidado
                 </button>
+                }
               </span>
             </div>
           } @else if (estado() === 'CERRADO' && reporte()) {
@@ -232,7 +251,9 @@ interface OpcionSubcartera {
               <span class="cmx-banner-tx"><b>{{ codigo() }} está configurado pero todavía no se recalcula.</b>
                 Pulsa Recalcular para tomar los pagos conciliados del mes y calcular las comisiones.</span>
               <span class="cmx-banner-actions">
+                @if (puede('RECALCULAR')) {
                 <button type="button" class="cmx-btn cmx-btn-act" [disabled]="procesando()" (click)="pedirRecalcular(reporte()!)"><cmx-icon name="refresh" [size]="15" /> Recalcular</button>
+                }
               </span>
             </div>
           } @else if (estado() === 'ABIERTO' && pendientes()) {
@@ -241,7 +262,9 @@ interface OpcionSubcartera {
               <span class="cmx-banner-tx">Hay <b>{{ pendientes() }}</b> desde el último recálculo
                 ({{ reporte()!.periodo.fechaCalculo | appDateTime }}). Los resultados todavía no los incluyen.</span>
               <span class="cmx-banner-actions">
+                @if (puede('RECALCULAR')) {
                 <button type="button" class="cmx-btn cmx-btn-act" [disabled]="procesando()" (click)="pedirRecalcular(reporte()!)"><cmx-icon name="refresh" [size]="15" /> Recalcular</button>
+                }
               </span>
             </div>
           } @else if (estado() === 'ABIERTO' && !esMesActual()) {
@@ -333,7 +356,7 @@ interface OpcionSubcartera {
               @switch (vistaActual()) {
                 @case ('bonos') {
                   @if (reporte(); as r) {
-                    <cmx-bonos-tab [reporte]="r" [soloLectura]="estado() === 'CERRADO'" (guardado)="alGuardarBonos($event)" />
+                    <cmx-bonos-tab [reporte]="r" [soloLectura]="estado() === 'CERRADO' || !puede('BONOS')" (guardado)="alGuardarBonos($event)" />
                   } @else {
                     <div class="cmx-empty cmx-enter">
                       <span class="cmx-empty-mark"><cmx-icon name="gift" [size]="20" /></span>
@@ -344,7 +367,7 @@ interface OpcionSubcartera {
                   }
                 }
                 @case ('config') {
-                  <cmx-configuracion-tab [vista]="v" [soloLectura]="estado() === 'CERRADO'" (guardado)="alGuardar($event)" />
+                  <cmx-configuracion-tab [vista]="v" [soloLectura]="estado() === 'CERRADO' || !puede('CONFIGURAR')" (guardado)="alGuardar($event)" />
                 }
                 @default {
                   @if (reporte(); as r) {
@@ -356,7 +379,7 @@ interface OpcionSubcartera {
                         <cmx-historial-tab [reporte]="r" />
                       }
                       @default {
-                        <cmx-resultados-tab [reporte]="r" [puedeAgregar]="estado() === 'ABIERTO'"
+                        <cmx-resultados-tab [reporte]="r" [puedeAgregar]="estado() === 'ABIERTO' && puede('PARTICIPANTES')"
                                             (agregar)="agregando.set(true)" (verSustento)="verSustento($event)" />
                       }
                     }
@@ -401,6 +424,13 @@ interface OpcionSubcartera {
   `
 })
 export class ComisionesPage implements OnInit {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CONFIGURAR' | 'PARTICIPANTES' | 'RECALCULAR' | 'CERRAR' | 'REABRIR' | 'BONOS' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('COMISIONES', accion);
+  }
   private readonly service = inject(ComisionesService);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);

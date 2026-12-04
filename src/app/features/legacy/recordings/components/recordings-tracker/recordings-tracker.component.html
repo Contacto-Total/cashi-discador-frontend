@@ -106,7 +106,7 @@
         <div class="flex flex-col gap-1">
           <label class="text-slate-400 text-xs font-medium">Descargar de forma masiva</label>
           <div class="flex gap-2 items-end flex-shrink-0">
-             <button
+             <button *ngIf="puede('DESCARGAR')"
               (click)="massiveDownloadAudios()"
               [disabled]="isDownloadingMassive || gestiones.length === 0"
               class="h-10 inline-flex items-center gap-1.5 px-3 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white text-sm font-medium rounded transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-500/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 whitespace-nowrap cursor-pointer">
@@ -114,7 +114,7 @@
               Audios
             </button>
 
-            <button
+            <button *ngIf="puede('REPORTE')"
               (click)="massiveDownloadReports()"
               [disabled]="isDownloadingMassive || gestiones.length === 0"
               class="h-10 inline-flex items-center gap-1.5 px-3 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-sm font-medium rounded transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-emerald-500/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 whitespace-nowrap cursor-pointer">
@@ -330,7 +330,7 @@
                 chevron de al lado despliega la lista para elegir de a una.
               -->
               <div class="inline-flex items-center gap-1">
-                <button
+                <button *ngIf="puede('DESCARGAR')"
                   (click)="downloadAudio(gestion)"
                   class="relative inline-flex items-center justify-center w-7 h-7 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 rounded transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-indigo-500/30 cursor-pointer"
                   [title]="cantidadAudios(gestion) > 1
@@ -375,7 +375,7 @@
             </td>
             <td class="px-2 py-2 text-center border-b border-slate-700">
               <button
-                *ngIf="canDownloadReport(gestion.resultado)"
+                *ngIf="canDownloadReport(gestion.resultado) && puede('REPORTE')"
                 (click)="downloadReport(gestion)"
                 class="inline-flex items-center justify-center w-7 h-7 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 rounded transition-all hover:-translate-y-0.5 hover:shadow-md hover:shadow-emerald-500/30 cursor-pointer"
                 title="Descargar reporte">
@@ -406,7 +406,7 @@
                   <span *ngIf="audio.duracion" class="text-slate-600 dark:text-slate-400 text-[11px] font-mono whitespace-nowrap shrink-0">
                     {{ audio.duracion }}
                   </span>
-                  <button
+                  <button *ngIf="puede('DESCARGAR')"
                     (click)="downloadAudioSuelto(gestion, audio, i)"
                     class="shrink-0 inline-flex items-center justify-center w-6 h-6 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 rounded transition-colors cursor-pointer"
                     title="Descargar este audio">

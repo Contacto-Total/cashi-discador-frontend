@@ -330,10 +330,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let agente of agentesMonitoreo; trackBy: trackByAgente" class="agente-row clickable-row"
+              <tr *ngFor="let agente of agentesMonitoreo; trackBy: trackByAgente" class="agente-row" [class.clickable-row]="puede('CAMBIAR_ESTADO')"
                   [class.alert-row]="agente.excedeTiempoMaximo"
-                  (click)="openChangeStatusModal(agente)"
-                  title="Click para cambiar estado">
+                  (click)="puede('CAMBIAR_ESTADO') && openChangeStatusModal(agente)"
+                  [attr.title]="puede('CAMBIAR_ESTADO') ? 'Click para cambiar estado' : null">
                 <td class="agente-info">
                   <div class="agente-extension">SIP/{{ agente.sipExtension }}</div>
                   <div class="agente-nombre">{{ agente.nombreCompleto }}</div>

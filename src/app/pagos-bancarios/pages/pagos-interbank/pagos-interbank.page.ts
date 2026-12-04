@@ -1,4 +1,5 @@
 import { AfterViewChecked, Component, ElementRef, EventEmitter, Injector, OnDestroy, OnInit, Output, ViewChild, afterNextRender, computed, inject, signal } from '@angular/core';
+import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
@@ -164,11 +165,11 @@ function tonoDe(categoria: string | null | undefined): Tono {
                     <span class="block truncate text-[.75rem] text-muted-foreground">{{ fechaCorta(f.fecha).slice(0, 5) }}{{ f.montoAsesor !== null ? ', asesor ' + monto(f.montoAsesor, f.moneda) : '' }}</span>
                   </div>
                   <div class="text-right">
-                    @if (f.accion === 'resolver') {
+                    @if (f.accion === 'resolver' && puede('CORREGIR')) {
                       <button type="button" appBoton="secundario" appBotonAlto="chico" [attr.aria-expanded]="abierta() === f.clave" (click)="alternarResolver(f)">Resolver</button>
                     } @else if (f.accion === 'cliente') {
                       <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="verCliente(f.documento)">Ver cliente</button>
-                    } @else if (f.accion === 'restaurar') {
+                    } @else if (f.accion === 'restaurar' && puede('NO_CORRESPONDE')) {
                       <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="restaurar(f)">Volver a pendientes</button>
                     }
                   </div>
@@ -227,9 +228,11 @@ function tonoDe(categoria: string | null | undefined): Tono {
               <div class="flex justify-between gap-3"><span class="flex-none text-muted-foreground">Usuario</span><span class="min-w-0 truncate text-right font-semibold">{{ ultimoArchivo()?.subidoPorNombre || '—' }}</span></div>
               <div class="flex justify-between gap-3"><span class="flex-none text-muted-foreground">Nuevos</span><span class="min-w-0 text-right font-semibold">{{ nuevosDelArchivo() }}</span></div>
             </div>
+            @if (puede('CARGAR_IBK')) {
             <button type="button" appBoton appBotonAlto="grande" class="w-full flex-none" [disabled]="!contexto()" (click)="abrirCarga()">
               <lucide-angular name="upload" [size]="16"></lucide-angular>Subir nuevo archivo
             </button>
+            }
           </section>
           }
         </div>
@@ -238,9 +241,11 @@ function tonoDe(categoria: string | null | undefined): Tono {
       <div appTarjeta class="font-cashi mt-[.75rem] flex flex-none flex-wrap items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
         <span class="mr-auto font-medium" [ngClass]="totalPendientes() ? 'text-foreground' : 'text-muted-foreground'">{{ textoPendientes() }}</span>
         <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!contexto()" (click)="abrirCorreccion(null)">Corrección de pagos</button>
+        @if (puede('REEVALUAR')) {
         <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="reevaluando() || !contexto()" (click)="reevaluar()">
           <lucide-angular [name]="reevaluando() ? 'loader-2' : 'refresh-cw'" [size]="16" [class.animate-spin]="reevaluando()"></lucide-angular>Reevaluar pendientes
         </button>
+        }
       </div>
     }
 
@@ -359,7 +364,7 @@ function tonoDe(categoria: string | null | undefined): Tono {
                   @if (f.fila?.retenerRevision) { <span class="mt-[.25rem] text-[.75rem] text-muted-foreground">Retenido</span> }
                 </div>
                 <div class="flex flex-col items-end gap-1.5">
-                  @if (f.grupo === 'rev') {
+                  @if (f.grupo === 'rev' && puede('CORREGIR')) {
                     <button type="button" appBoton="secundario" appBotonAlto="chico" [attr.aria-expanded]="abierta() === f.clave" (click)="alternarResolverCarga(f)">Resolver</button>
                   } @else {
                     @if (f.documento && f.fila && f.grupo !== 'nc') {
@@ -435,14 +440,18 @@ function tonoDe(categoria: string | null | undefined): Tono {
             <label class="flex items-center gap-2"><input type="checkbox" class="size-4 accent-ring" [(ngModel)]="alertasRevisadas">Revisé el pago con alerta</label>
           }
           <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="guardando()" (click)="cambiarArchivo()">Descartar</button>
+          @if (puede('APROBAR')) {
           <button type="button" appBoton class="flex-none px-4!" [disabled]="!puedeGuardar()" (click)="guardar()">
             <lucide-angular [name]="guardando() ? 'loader-2' : 'check'" [size]="16" [class.animate-spin]="guardando()"></lucide-angular>Guardar carga
           </button>
+          }
         } @else {
           <span class="mr-auto font-medium" [ngClass]="archivo() ? 'text-foreground' : 'text-muted-foreground'">{{ archivo() ? 'Archivo listo' : 'Sin archivo' }}</span>
+          @if (puede('CARGAR_IBK')) {
           <button type="button" appBoton class="flex-none px-4!" [disabled]="!archivo() || procesando()" (click)="procesar()">
             <lucide-angular [name]="procesando() ? 'loader-2' : 'upload'" [size]="16" [class.animate-spin]="procesando()"></lucide-angular>Procesar archivo
           </button>
+          }
         }
       </div>
     }
@@ -538,6 +547,13 @@ function tonoDe(categoria: string | null | undefined): Tono {
   `
 })
 export class PagosInterbankPage implements OnInit, AfterViewChecked, OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CARGAR_BCP' | 'CARGAR_IBK' | 'APROBAR' | 'MANUAL' | 'NO_CORRESPONDE' | 'REEVALUAR' | 'PAGO_CUMPLIDO' | 'CORREGIR' | 'CONSOLIDADO' | 'AJUSTES'): boolean {
+    return this.menusAcc.puede('PAGOS_BANCARIOS', accion);
+  }
   readonly PASOS = ['Elegir archivo', 'Revisar', 'Guardado'];
   readonly ETIQUETA = 'm-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!';
   /** El tema antiguo fija con !important el aspecto de los campos: de ahí los `!`. */

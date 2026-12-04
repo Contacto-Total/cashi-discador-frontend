@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, TemplateRef, ViewChild, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { catchError, forkJoin, of } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
@@ -245,7 +246,9 @@ type Vista = 'semana' | 'cerradas';
       @if (vista() === 'cerradas') {
         @if (abierta(); as c) {
           <span [class]="BARRA_ESTADO">Cerrada el {{ c.cerradoEn ? corta(c.cerradoEn.slice(0, 10)) : '—' }} por {{ c.cerradoPor ?? 'RR.HH.' }}</span>
+          @if (puede('EXPORTAR')) {
           <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="excelCierre(c)"><lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar Excel</button>
+          }
         } @else {
           <span [class]="BARRA_ESTADO">{{ cerradas().length === 1 ? '1 semana cerrada' : cerradas().length + ' semanas cerradas' }}</span>
         }
@@ -255,7 +258,9 @@ type Vista = 'semana' | 'cerradas';
       } @else if (cierre(); as c) {
         <span [class]="BARRA_ESTADO">Cerrada el {{ c.cerradoEn ? corta(c.cerradoEn.slice(0, 10)) : '—' }} por {{ c.cerradoPor ?? 'RR.HH.' }}</span>
         <ng-container *ngTemplateOutlet="verCerradas" />
+        @if (puede('EXPORTAR')) {
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="excel()"><lucide-angular name="download" [size]="16" class="flex"></lucide-angular>Descargar Excel</button>
+        }
       } @else if (confirmando()) {
         <span [class]="BARRA_ESTADO_HAY">Al cerrar, nadie puede corregir marcas ni resolver solicitudes de esta semana</span>
         <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" [disabled]="guardando()" (click)="confirmando.set(false)">Cancelar</button>
@@ -266,12 +271,21 @@ type Vista = 'semana' | 'cerradas';
         @if (porAprobar().length && !pronto()) {
           <button type="button" appBoton="secundario" [class]="'px-4! ' + BOTON_SEC" (click)="irA.emit('solicitudes')">Ver solicitudes</button>
         }
+        @if (puede('CIERRE')) {
         <button type="button" appBoton [class]="'px-4! ' + BOTON_APAGADO" [disabled]="pronto() || bloqueos().length > 0 || cargando()" (click)="confirmando.set(true)">Cerrar la semana</button>
+        }
       }
     </div>
   `
 })
 export class ControlCierreComponent implements OnDestroy {
+
+  private readonly menusAcc = inject(MenuPermissionService);
+
+  /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
+  puede(accion: 'CIERRE' | 'EXPORTAR'): boolean {
+    return this.menusAcc.puede('CONTROL_ASISTENCIA', accion);
+  }
   private readonly servicio = inject(AsistenciaService);
   private readonly toast = inject(ToastService);
 
