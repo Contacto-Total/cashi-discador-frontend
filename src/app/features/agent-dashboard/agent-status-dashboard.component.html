@@ -70,22 +70,16 @@
         <div appTarjetaLuz class="flex-1 justify-between">
           <ng-container *ngTemplateOutlet="llamadaManual"></ng-container>
         </div>
-        <!-- Sin horarios activos en la subcartera la tarjeta no se muestra; con horarios
-             fuera de la ventana se ve apagada y dice por qué. -->
-        <div appTarjetaLuz class="flex-1 justify-between" *ngIf="recordatoriosConHorario">
+        <!-- La tarjeta se ve SOLO dentro de un horario activo (punto 3.4): fuera de
+             la ventana el asesor no puede entrar, así que no hay nada que ofrecerle.
+             Con 0 clientes NO desaparece: lo dice. -->
+        <div appTarjetaLuz class="flex-1 justify-between">
           <div>
-            <app-titulo-tarjeta titulo="Seguimiento de promesas"></app-titulo-tarjeta>
-            <p class="m-0 mt-[.75rem] text-[.875rem] text-muted-foreground">Clientes con promesas de pago pendientes de cobrar.</p>
-            <!-- HALLAZGO 6.7: decía "Fuera del horario" incluso cuando el motivo real
-                 era que el asesor no tiene nada asignado hoy. Son dos cosas distintas y
-                 el asesor no sabía a quién preguntarle. -->
-            <!-- Tres motivos distintos para que el botón esté apagado, y cada uno
-                 dice lo suyo. Antes el primero se comía a los otros dos: con 0
-                 clientes a plena hora decía "Fuera del horario". -->
-            <p *ngIf="!dentroDeHorario" class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
-              Fuera del horario de seguimiento
-            </p>
-            <p *ngIf="dentroDeHorario && recordatoriosPendientes === 0"
+            <app-titulo-tarjeta titulo="Seguimiento"></app-titulo-tarjeta>
+            <!-- "Tu lista de seguimiento de hoy", no "promesas de pago": también
+                 incluye el contacto directo, que son clientes sin ninguna promesa. -->
+            <p class="m-0 mt-[.75rem] text-[.875rem] text-muted-foreground">Tu lista de seguimiento de hoy.</p>
+            <p *ngIf="recordatoriosPendientes === 0"
                class="m-0 mt-[.5rem] text-[.75rem] text-muted-foreground">
               No tienes clientes asignados hoy
             </p>
@@ -132,9 +126,12 @@
               </div>
             </div>
           </div>
+          <!-- ENTRA A LA PANTALLA, no inicia el marcado (punto 1 del plan del
+               04/12): allí el asesor ve sus tres sublistas y su lista de hoy, y
+               decide con «Iniciar seguimiento». -->
           <button type="button" appBoton appBotonAlto="grande" class="mt-[.75rem] w-full"
                   [disabled]="!recordatoriosHabilitado || loading || enEstadoDeSistema" (click)="enterSeguimiento()">
-            <lucide-angular name="bell-ring" [size]="16"></lucide-angular>Seguimiento ({{ recordatoriosPendientes }})
+            <lucide-angular name="bell-ring" [size]="16"></lucide-angular>Entrar al seguimiento ({{ recordatoriosPendientes }})
           </button>
         </div>
       </div>
