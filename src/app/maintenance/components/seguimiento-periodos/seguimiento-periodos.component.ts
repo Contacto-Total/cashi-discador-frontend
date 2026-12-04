@@ -659,9 +659,14 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   alternarHorario(h: ConfiguracionHorarioRecordatorio): void {
     if (!h.id) return;
+    this.error = null;
     this.recordatoriosService.cambiarEstadoHorario(h.id, !h.activo).subscribe({
       next: () => this.cargarHorarios(),
-      error: () => this.error = 'No se pudo cambiar el estado del horario'
+      // EL MOTIVO SE MUESTRA. Encender un corte que empieza dentro de 10 minutos
+      // se rechaza, y con el texto genérico el supervisor volvía a darle al botón
+      // sin entender qué pasaba.
+      error: err => this.error = err?.error?.message || err?.error?.mensaje
+        || 'No se pudo cambiar el estado del horario'
     });
   }
 
