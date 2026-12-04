@@ -39,7 +39,19 @@ import { EnlaceIzipayService, DatosIzipay } from './enlace-izipay.service';
             <tbody>
               <tr>
                 @for (f of filas(d); track f[0]) {
-                  <td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-900 dark:text-gray-100 whitespace-nowrap">{{ f[1] }}</td>
+                  <td class="border border-gray-300 dark:border-gray-600 px-3 py-2 text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                    @if (f[0] === 'FACILIDAD') {
+                      <select [ngModel]="facilidad()" (ngModelChange)="facilidad.set($event)"
+                              class="border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 text-gray-900 dark:text-white">
+                        <option value="">Seleccione</option>
+                        @for (o of facilidades; track o) {
+                          <option [value]="o">{{ o }}</option>
+                        }
+                      </select>
+                    } @else {
+                      {{ f[1] }}
+                    }
+                  </td>
                 }
               </tr>
             </tbody>
@@ -65,6 +77,22 @@ export class EnlaceIzipayPage {
   readonly datos = signal<DatosIzipay | null>(null);
   readonly error = signal('');
   readonly aviso = signal('');
+  readonly facilidad = signal('');
+  readonly facilidades = [
+    'AUTORIZACION',
+    'CONVENIO',
+    'LTD',
+    'LTD ESPECIAL',
+    'LTD PLUS',
+    'LTD FERIA',
+    'PAGO A CTA-AUTORIZACION',
+    'PAGO A CTA-CONVENIO',
+    'PAGO A CTA-LTD',
+    'PAGO A CTA-LTD ESPECIAL',
+    'PAGO A CTA-LTD PLUS',
+    'PAGO A CTA-LTD FERIA',
+    'CONVENIO CUOTA INICIAL'
+  ];
 
   constructor(private service: EnlaceIzipayService) {}
 
@@ -74,6 +102,7 @@ export class EnlaceIzipayPage {
     this.cargando.set(true);
     this.error.set('');
     this.datos.set(null);
+    this.facilidad.set('');
     this.service.buscarPorDni(doc).subscribe({
       next: (d) => { this.datos.set(d); this.cargando.set(false); },
       error: () => { this.error.set('No se encontraron datos para ese DNI.'); this.cargando.set(false); }
@@ -86,7 +115,7 @@ export class EnlaceIzipayPage {
       ['DNI', d.dni],
       ['NOMBRE COMPLETO DEL CLIENTE', d.nombreCompleto],
       ['NUM_CUENTA_PMCP', d.numCuentaPmcp],
-      ['FACILIDAD', d.facilidad],
+      ['FACILIDAD', this.facilidad()],
       ['FECHA DE VENCIMIENTO', d.fechaVencimiento],
       ['IMPORTE DE PDP', d.importe],
       ['CELULAR', d.celular],
@@ -109,6 +138,10 @@ export class EnlaceIzipayPage {
   async copiarTabla(): Promise<void> {
     const d = this.datos();
     if (!d) return;
+    if (!this.facilidad()) {
+      this.avisar('Selecciona la facilidad antes de copiar.');
+      return;
+    }
     try {
       await navigator.clipboard.write([new ClipboardItem({
         'text/html': new Blob([this.tablaHtml(d)], { type: 'text/html' }),
