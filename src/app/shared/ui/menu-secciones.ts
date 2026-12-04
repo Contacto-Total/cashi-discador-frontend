@@ -12,7 +12,7 @@ export interface SeccionMenu {
  * así una pantalla nueva nunca desaparece del menú.
  */
 const SECCIONES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
-  ['Operación', ['COBRANZA', 'GESTION_MANUAL', 'CONSULTA_CLIENTE', 'WHATSAPP', 'GESTION_PROMESAS', 'EXCEPCIONES']],
+  ['Operación', ['COBRANZA', 'GESTION_MANUAL', 'CONSULTA_CLIENTE', 'WHATSAPP', 'WHATSAPP_OFICIAL', 'GESTION_PROMESAS', 'EXCEPCIONES']],
   ['Mi trabajo', ['MI_ASISTENCIA', 'RANKING_EQUIPO', 'MIS_COMISIONES']],
   ['Supervisión', ['MONITOREO', 'PRODUCTIVIDAD_AGENTES', 'GRABACIONES', 'GRABACIONES_DISCADOR', 'REPORTES']],
   ['Campañas', ['CAMPANAS', 'GENERACION_CAMPANAS', 'GESTION_TENORES', 'BOT_VOZ', 'BOT_FERIADO', 'BOT_AGENDA', 'PLANTILLAS_SPEECH']],
