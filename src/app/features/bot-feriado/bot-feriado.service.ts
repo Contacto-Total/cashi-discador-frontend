@@ -106,6 +106,8 @@ export interface FeriadoReporteFila {
   opcionFecha: number;
   opcionCanales: number;
   opcionAsesor: number;
+  opcionDescuento: number;
+  opcionCarta: number;
   solicitudesAsesor: number;
   duracionPromedioSeg: number | null;
 }
@@ -128,6 +130,8 @@ export interface FeriadoResumenLlamadas {
   fecha: number;
   canales: number;
   asesor: number;
+  descuento: number;
+  carta: number;
   duracionProm: number | null;
   porEstado: Record<string, number>;
   porHora: { hora: number; marcadas: number; contestadas: number }[];

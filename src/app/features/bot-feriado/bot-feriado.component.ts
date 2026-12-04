@@ -40,10 +40,12 @@ const ORDEN_ESTADO = ['COMPLETADA', 'COLGO_CLIENTE', 'SIN_RESPUESTA', 'SIN_IDENT
   'OCUPADO', 'NUMERO_INVALIDO', 'ERROR'];
 
 const OPCIONES = [
-  { clave: '1', campo: 'deuda', etiqueta: '1 · Deuda', muestra: 'bg-[#2563eb] dark:bg-blue-400', trazo: 'stroke-[#2563eb] dark:stroke-blue-400' },
-  { clave: '2', campo: 'fecha', etiqueta: '2 · Fecha de pago', muestra: 'bg-[#d97706] dark:bg-amber-400', trazo: 'stroke-[#d97706] dark:stroke-amber-400' },
-  { clave: '3', campo: 'canales', etiqueta: '3 · Dónde pagar', muestra: 'bg-[#15803d] dark:bg-emerald-400', trazo: 'stroke-[#15803d] dark:stroke-emerald-400' },
-  { clave: '4', campo: 'asesor', etiqueta: '4 · Asesor', muestra: 'bg-[#7c3aed] dark:bg-violet-400', trazo: 'stroke-[#7c3aed] dark:stroke-violet-400' },
+  { clave: '1', campo: 'deuda', etiqueta: 'Deuda', corta: 'Deuda', muestra: 'bg-[#2563eb] dark:bg-blue-400', trazo: 'stroke-[#2563eb] dark:stroke-blue-400' },
+  { clave: '2', campo: 'fecha', etiqueta: 'Fecha de pago', corta: 'Fecha', muestra: 'bg-[#d97706] dark:bg-amber-400', trazo: 'stroke-[#d97706] dark:stroke-amber-400' },
+  { clave: '3', campo: 'canales', etiqueta: 'Dónde pagar', corta: 'Pago', muestra: 'bg-[#15803d] dark:bg-emerald-400', trazo: 'stroke-[#15803d] dark:stroke-emerald-400' },
+  { clave: '4', campo: 'asesor', etiqueta: 'Asesor', corta: 'Asesor', muestra: 'bg-[#7c3aed] dark:bg-violet-400', trazo: 'stroke-[#7c3aed] dark:stroke-violet-400' },
+  { clave: 'D', campo: 'descuento', etiqueta: 'Campaña de descuento', corta: 'Desc.', muestra: 'bg-[#db2777] dark:bg-pink-400', trazo: 'stroke-[#db2777] dark:stroke-pink-400' },
+  { clave: 'C', campo: 'carta', etiqueta: 'Carta de no adeudo', corta: 'Carta', muestra: 'bg-[#0891b2] dark:bg-cyan-400', trazo: 'stroke-[#0891b2] dark:stroke-cyan-400' },
 ] as const;
 
 function hoyIso(desplazamiento = 0): string {
@@ -708,6 +710,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return [...veces.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([clave, n]) => ({ clave, veces: n }));
   }
 
+  cortaOpcion(o: string): string {
+    return OPCIONES.find((x) => x.clave === o)?.corta ?? o;
+  }
+
   muestraOpcion(o: string): string {
     return OPCIONES.find((x) => x.clave === o)?.muestra ?? 'bg-[#94a3b8]';
   }
@@ -726,7 +732,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
       { clave: 'identidad', etiqueta: 'Titular confirmado', valor: this.miles(r.identidad), detalle: `${this.pct(r.identidad, r.contestadas)} de las contestadas`,
         tono: 'text-[#1d4ed8] dark:text-blue-300', ayuda: 'Presionó 1 en el saludo' },
       { clave: 'asesor', etiqueta: 'Pidieron asesor', valor: this.miles(r.asesor), detalle: `${this.pct(r.asesor, r.identidad)} de los titulares`,
-        tono: 'text-[#6d28d9] dark:text-violet-300', ayuda: 'Presionó 4: quedan en Solicitudes de asesor' },
+        tono: 'text-[#6d28d9] dark:text-violet-300', ayuda: 'Pidió que un asesor lo llame: quedan en Solicitudes de asesor' },
       { clave: 'duracion', etiqueta: 'Duración promedio', valor: r.duracionProm != null ? this.duracion(r.duracionProm) : '—',
         detalle: 'de las contestadas', tono: '', ayuda: 'Promedio de las llamadas contestadas' },
     ];
@@ -736,7 +742,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
       { clave: 'contestadas', etiqueta: 'Contestaron', n: r.contestadas, barra: 'bg-[#d97706] dark:bg-amber-400', ayuda: 'Contestó una persona' },
       { clave: 'identidad', etiqueta: 'Titular', n: r.identidad, barra: 'bg-[#2563eb] dark:bg-blue-400', ayuda: 'Confirmó ser el titular' },
       { clave: 'menu', etiqueta: 'Usó el menú', n: r.usaronMenu, barra: 'bg-[#15803d] dark:bg-emerald-400', ayuda: 'Marcó al menos una opción' },
-      { clave: 'asesor', etiqueta: 'Pidió asesor', n: r.asesor, barra: 'bg-[#7c3aed] dark:bg-violet-400', ayuda: 'Presionó 4' },
+      { clave: 'asesor', etiqueta: 'Pidió asesor', n: r.asesor, barra: 'bg-[#7c3aed] dark:bg-violet-400', ayuda: 'Pidió que un asesor lo llame' },
     ];
     this.embudo = pasos.map((p, i) => ({
       ...p,
@@ -799,7 +805,8 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
       fecha: '', nombreFeriado: 'Total', cartera: '', subcartera: '',
       marcadas: suma('marcadas'), contestadas: suma('contestadas'), identidadConfirmada: suma('identidadConfirmada'),
       opcionDeuda: suma('opcionDeuda'), opcionFecha: suma('opcionFecha'), opcionCanales: suma('opcionCanales'),
-      opcionAsesor: suma('opcionAsesor'), solicitudesAsesor: suma('solicitudesAsesor'), duracionPromedioSeg: null,
+      opcionAsesor: suma('opcionAsesor'), opcionDescuento: suma('opcionDescuento'), opcionCarta: suma('opcionCarta'),
+      solicitudesAsesor: suma('solicitudesAsesor'), duracionPromedioSeg: null,
     };
   }
 

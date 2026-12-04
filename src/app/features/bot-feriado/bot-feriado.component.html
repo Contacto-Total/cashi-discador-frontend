@@ -582,7 +582,7 @@
                     <span class="flex flex-wrap gap-1">
                       @for (o of opcionesDe(l.opciones); track o.clave) {
                         <span class="inline-flex h-5 items-center gap-1 rounded-[5px] px-1.5 text-[11px] font-bold text-white" [ngClass]="muestraOpcion(o.clave)"
-                              [title]="etiquetaOpcion(o.clave) + (o.veces > 1 ? ' · ' + o.veces + ' veces' : '')">{{ o.clave }}@if (o.veces > 1) {<span class="font-semibold opacity-80">×{{ o.veces }}</span>}</span>
+                              [title]="etiquetaOpcion(o.clave) + (o.veces > 1 ? ' · ' + o.veces + ' veces' : '')">{{ cortaOpcion(o.clave) }}@if (o.veces > 1) {<span class="font-semibold opacity-80">×{{ o.veces }}</span>}</span>
                       } @empty { <span [class]="ui.ayuda">—</span> }
                     </span>
                   </td>
@@ -616,10 +616,12 @@
               <th [class]="ui.thDerecha">Marcadas</th>
               <th [class]="ui.thDerecha">Contestadas</th>
               <th [class]="ui.thDerecha">Titular confirmado</th>
-              <th [class]="ui.thDerecha">1 · Deuda</th>
-              <th [class]="ui.thDerecha">2 · Fecha de pago</th>
-              <th [class]="ui.thDerecha">3 · Dónde pagar</th>
-              <th [class]="ui.thDerecha">4 · Asesor</th>
+              <th [class]="ui.thDerecha">Deuda</th>
+              <th [class]="ui.thDerecha">Fecha de pago</th>
+              <th [class]="ui.thDerecha">Dónde pagar</th>
+              <th [class]="ui.thDerecha">Asesor</th>
+              <th [class]="ui.thDerecha">Descuento</th>
+              <th [class]="ui.thDerecha">Carta</th>
               <th [class]="ui.thDerecha">Duración prom.</th>
             </tr>
           </thead>
@@ -636,10 +638,12 @@
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionFecha | number }}</td>
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionCanales | number }}</td>
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionAsesor | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionDescuento | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ r.opcionCarta | number }}</td>
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ r.duracionPromedioSeg != null ? (r.duracionPromedioSeg | number:'1.0-0') + ' s' : '—' }}</td>
               </tr>
             } @empty {
-              <tr><td [class]="ui.td" colspan="11"><span [class]="ui.ayuda">Sin llamadas en ese rango.</span></td></tr>
+              <tr><td [class]="ui.td" colspan="13"><span [class]="ui.ayuda">Sin llamadas en ese rango.</span></td></tr>
             }
             @if (totalReporte; as t) {
               <tr class="font-bold">
@@ -651,6 +655,8 @@
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionFecha | number }}</td>
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionCanales | number }}</td>
                 <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionAsesor | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionDescuento | number }}</td>
+                <td [class]="ui.td + ' text-right tabular-nums'">{{ t.opcionCarta | number }}</td>
                 <td [class]="ui.td"></td>
               </tr>
             }
