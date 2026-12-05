@@ -11,8 +11,8 @@
 
   <!-- Marca -->
   <div class="flex h-20 flex-none items-center justify-center gap-3 overflow-clip px-3.5 transition-[gap] duration-[280ms] ease-[cubic-bezier(.4,0,.2,1)] group-data-[plegado]/sb:gap-0">
-    <app-cashi-mascota [escala]="0.44" [plana]="true"></app-cashi-mascota>
-    <span class="max-w-24 overflow-hidden text-[1rem] leading-none font-bold tracking-[.08em] whitespace-nowrap transition-[max-width,opacity] duration-[280ms] ease-[cubic-bezier(.4,0,.2,1)] group-data-[plegado]/sb:max-w-0 group-data-[plegado]/sb:opacity-0">CASHI</span>
+    <app-cashi-mascota [escala]="0.44" [plana]="true" [disfraz]="true" [class]="marcaTemporada.mascota"></app-cashi-mascota>
+    <span [class]="marcaTemporada.nombre" class="max-w-24 overflow-hidden text-[1rem] leading-none font-bold tracking-[.08em] whitespace-nowrap transition-[max-width,opacity] duration-[280ms] ease-[cubic-bezier(.4,0,.2,1)] group-data-[plegado]/sb:max-w-0 group-data-[plegado]/sb:opacity-0">CASHI</span>
   </div>
 
   <!-- Buscador. Campo y lupa ocupan el mismo sitio y se relevan con un fundido: nada se mueve.
