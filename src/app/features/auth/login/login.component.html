@@ -1,402 +1,142 @@
-<div class="login-container" [class.christmas]="showChristmasHat" [class.newyear]="showNewYearTheme" [class.summer]="showSummerTheme">
-  <!-- Nieve 3D fullscreen -->
-  <canvas #snowCanvas class="snow-canvas-fullscreen" *ngIf="showChristmasHat"></canvas>
-
-  <!-- Mensaje Navideño (IZQUIERDA) -->
-  <div class="christmas-greeting-container" *ngIf="showChristmasHat">
-    <div class="christmas-greeting">
-      <div class="greeting-stars">✦ ✦ ✦</div>
-      <h2 class="greeting-title">¡Feliz Navidad!</h2>
-      <p class="greeting-subtitle">Te desea</p>
-      <div class="greeting-company">
-        <span class="company-name">NSoluciones</span>
-      </div>
-      <div class="greeting-ornament">🎄</div>
-      <p class="greeting-wish">Que esta temporada esté llena de paz, alegría y éxito</p>
-    </div>
-  </div>
-
-  <!-- Árbol de Navidad 3D con Three.js (DERECHA) -->
-  <div class="christmas-tree-container" *ngIf="showChristmasHat">
-    <canvas #treeCanvas class="tree-canvas"></canvas>
-  </div>
-
-  <!-- Copos de nieve dinámicos (Navidad) -->
-  <div class="snowflakes" *ngIf="showChristmasHat">
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-    <div class="snowflake">&#10052;</div>
-    <div class="snowflake">&#10053;</div>
-  </div>
-
-  <!-- 2026 grande en el fondo -->
-  <div class="year-background" *ngIf="showNewYearTheme">
-    <span class="year-digit">2</span>
-    <span class="year-digit">0</span>
-    <span class="year-digit">2</span>
-    <span class="year-digit">6</span>
-  </div>
-
-  <!-- Fuegos artificiales -->
-  <div class="fireworks-container" *ngIf="showNewYearTheme">
-    <div class="firework"></div>
-    <div class="firework"></div>
-    <div class="firework"></div>
-    <div class="firework"></div>
-    <div class="firework"></div>
-    <div class="firework"></div>
-  </div>
-
-  <!-- Serpentinas -->
-  <div class="streamers-container" *ngIf="showNewYearTheme">
-    <div class="streamer left"></div>
-    <div class="streamer left"></div>
-    <div class="streamer left"></div>
-    <div class="streamer right"></div>
-    <div class="streamer right"></div>
-    <div class="streamer right"></div>
-  </div>
-
-  <!-- Confeti dorado (Año Nuevo) - 20 piezas -->
-  <div class="confetti-container" *ngIf="showNewYearTheme">
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-    <div class="confetti"></div>
-  </div>
-
-  <!-- Contador de Año Nuevo (click para fullscreen) -->
-  <div class="newyear-countdown" *ngIf="showNewYearTheme && !isNewYearArrived" (click)="openFullscreenCountdown()">
-    <div class="countdown-hint">Click para expandir</div>
-    <div class="countdown-title">AÑO NUEVO {{ newYear }}</div>
-    <div class="countdown-timer">
-      <div class="countdown-item">
-        <span class="countdown-value">{{ countdownDays.toString().padStart(2, '0') }}</span>
-        <span class="countdown-label">DÍAS</span>
-      </div>
-      <div class="countdown-separator">:</div>
-      <div class="countdown-item">
-        <span class="countdown-value">{{ countdownHours.toString().padStart(2, '0') }}</span>
-        <span class="countdown-label">HORAS</span>
-      </div>
-      <div class="countdown-separator">:</div>
-      <div class="countdown-item">
-        <span class="countdown-value">{{ countdownMinutes.toString().padStart(2, '0') }}</span>
-        <span class="countdown-label">MIN</span>
-      </div>
-      <div class="countdown-separator">:</div>
-      <div class="countdown-item">
-        <span class="countdown-value">{{ countdownSeconds.toString().padStart(2, '0') }}</span>
-        <span class="countdown-label">SEG</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Mensaje de Feliz Año Nuevo (después de medianoche) -->
-  <div class="newyear-celebration" *ngIf="showNewYearTheme && isNewYearArrived">
-    <div class="celebration-text">¡FELIZ AÑO NUEVO {{ newYear }}!</div>
-  </div>
-
-  <!-- FULLSCREEN COUNTDOWN EXPERIENCE -->
-  <div class="fullscreen-countdown-overlay" *ngIf="showFullscreenCountdown" (click)="closeFullscreenCountdown()">
-    <!-- Partículas de fondo -->
-    <div class="fs-particles">
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-      <div class="fs-particle"></div>
-    </div>
-
-    <!-- Fuegos artificiales grandes -->
-    <div class="fs-fireworks">
-      <div class="fs-firework"></div>
-      <div class="fs-firework"></div>
-      <div class="fs-firework"></div>
-      <div class="fs-firework"></div>
-    </div>
-
-    <!-- Contenido central -->
-    <div class="fs-content" (click)="$event.stopPropagation()">
-      <div class="fs-title">
-        <span class="fs-title-text">AÑO NUEVO</span>
-        <span class="fs-year">{{ newYear }}</span>
-      </div>
-
-      <div class="fs-countdown">
-        <div class="fs-countdown-item">
-          <div class="fs-countdown-value">{{ countdownDays.toString().padStart(2, '0') }}</div>
-          <div class="fs-countdown-label">DÍAS</div>
+<div class="login-container nv-pantalla" [attr.data-modo]="modo">
+  <canvas class="nv-escena" #escena aria-hidden="true"></canvas>
+  <div class="nv-vitrina">
+    <div class="nv-grupo">
+      <section class="nv-saludo" data-de="navidad" aria-label="Saludo navideño">
+        <h2><span>Feliz</span><span>Navidad</span></h2>
+        <div class="nv-filete"><i></i><span>y un próspero {{ anioNuevo }}</span><i></i></div>
+        <p>Que estas fiestas lleguen con paz, salud y buenos momentos para ti y los tuyos. Gracias por todo lo que hicimos juntos este año.</p>
+        <div class="nv-firma">Con cariño,<b>el equipo de TI</b></div>
+      </section>
+      <section class="nv-saludo" data-de="anio" aria-label="Saludo de Año Nuevo">
+        <h2><span>Feliz</span><span>Año Nuevo</span></h2>
+        <div class="nv-filete"><i></i><span>{{ llegoAnio ? 'bienvenido ' + anioNuevo : 'faltan para el ' + anioNuevo }}</span><i></i></div>
+        <div class="nv-cuenta" role="timer" aria-live="off" [hidden]="llegoAnio">
+          <div><b>{{ cuenta.dias }}</b><span>días</span></div><em>:</em>
+          <div><b>{{ cuenta.horas }}</b><span>horas</span></div><em>:</em>
+          <div><b>{{ cuenta.min }}</b><span>min</span></div><em>:</em>
+          <div><b>{{ cuenta.seg }}</b><span>seg</span></div>
         </div>
-        <div class="fs-countdown-separator">:</div>
-        <div class="fs-countdown-item">
-          <div class="fs-countdown-value">{{ countdownHours.toString().padStart(2, '0') }}</div>
-          <div class="fs-countdown-label">HORAS</div>
-        </div>
-        <div class="fs-countdown-separator">:</div>
-        <div class="fs-countdown-item">
-          <div class="fs-countdown-value">{{ countdownMinutes.toString().padStart(2, '0') }}</div>
-          <div class="fs-countdown-label">MINUTOS</div>
-        </div>
-        <div class="fs-countdown-separator">:</div>
-        <div class="fs-countdown-item">
-          <div class="fs-countdown-value">{{ countdownSeconds.toString().padStart(2, '0') }}</div>
-          <div class="fs-countdown-label">SEGUNDOS</div>
-        </div>
-      </div>
-
-      <div class="fs-message">¡Prepárate para celebrar!</div>
-    </div>
-
-    <!-- Botón cerrar -->
-    <button class="fs-close" (click)="closeFullscreenCountdown()">
-      <span>✕</span>
-    </button>
-
-    <!-- Instrucción -->
-    <div class="fs-instruction">Click en cualquier lugar para cerrar</div>
-  </div>
-
-  <!-- ========== TEMA VERANO ========== -->
-  <!-- Sol animado -->
-  <div class="summer-sun" *ngIf="showSummerTheme">
-    <div class="sun-core"></div>
-    <div class="sun-rays">
-      <div class="ray"></div>
-      <div class="ray"></div>
-      <div class="ray"></div>
-      <div class="ray"></div>
-      <div class="ray"></div>
-      <div class="ray"></div>
-      <div class="ray"></div>
-      <div class="ray"></div>
+        <p>Gracias por un año de trabajo en equipo. Que el {{ anioNuevo }} llegue con salud, metas cumplidas y muchos logros juntos.</p>
+        <div class="nv-firma">Con cariño,<b>el equipo de TI</b></div>
+      </section>
+      <div class="nv-arbol" #hueco aria-hidden="true"></div>
     </div>
   </div>
 
-  <!-- Nubes flotantes -->
-  <div class="summer-clouds" *ngIf="showSummerTheme">
-    <div class="cloud cloud-1">☁</div>
-    <div class="cloud cloud-2">☁</div>
-    <div class="cloud cloud-3">☁</div>
-  </div>
-
-  <!-- Olas del mar -->
-  <div class="summer-waves" *ngIf="showSummerTheme">
-    <div class="wave wave-1"></div>
-    <div class="wave wave-2"></div>
-    <div class="wave wave-3"></div>
-  </div>
-
-  <!-- Palmeras -->
-  <div class="summer-palms" *ngIf="showSummerTheme">
-    <div class="palm palm-left">🌴</div>
-    <div class="palm palm-right">🌴</div>
-  </div>
-
-  <!-- Mensaje de Verano -->
-  <div class="summer-greeting" *ngIf="showSummerTheme">
-    <div class="summer-greeting-content">
-      <div class="summer-icon">☀️</div>
-      <h2 class="summer-title">¡Feliz Verano!</h2>
-      <p class="summer-subtitle">Que estos días estén llenos de energía y buenas vibras</p>
-      <div class="summer-decoration">🏖️ 🌊 🍹</div>
-    </div>
-  </div>
-  <!-- ================================= -->
-
-  <div class="login-card">
-    <div class="login-header">
-      <div class="mascot-container">
-        <div class="speech-bubble" [class.visible]="showBubble">
-          <div class="typing-text"><ng-container *ngFor="let palabra of palabrasMensaje; let p = index">{{ p > 0 ? ' ' : '' }}<span class="typing-word"><span
-            *ngFor="let l of palabra" class="typing-char" [class.pending]="l.i >= displayedChars.length">{{ l.letra }}</span></span></ng-container></div>
-        </div>
-        <div class="mascot-figure">
-          <div class="mascot-body">
-            <div class="mascot-antenna" [class.hidden]="showChristmasHat || showNewYearTheme || showSummerTheme"></div>
-            <!-- Gorrito navideño -->
-            <div class="christmas-hat" *ngIf="showChristmasHat">
-              <div class="hat-base"></div>
-              <div class="hat-tip"></div>
-              <div class="hat-pompom"></div>
-              <div class="hat-trim"></div>
-            </div>
-            <!-- Gorrito de fiesta (Año Nuevo) -->
-            <div class="party-hat" *ngIf="showNewYearTheme">
-              <div class="party-hat-cone"></div>
-              <div class="party-hat-pompom"></div>
-              <div class="party-hat-band"></div>
-              <div class="party-hat-stripes"></div>
-            </div>
-            <!-- Gafas 2026 (Año Nuevo) -->
-            <div class="newyear-glasses" *ngIf="showNewYearTheme">
-              <div class="glasses-frame">
-                <div class="glasses-digit">2</div>
-                <div class="glasses-digit">0</div>
-                <div class="glasses-bridge"></div>
-                <div class="glasses-digit">2</div>
-                <div class="glasses-digit">6</div>
-              </div>
-              <div class="glasses-arms">
-                <div class="glasses-arm left"></div>
-                <div class="glasses-arm right"></div>
-              </div>
-            </div>
-            <!-- Lentes de sol (Verano) -->
-            <div class="summer-sunglasses" *ngIf="showSummerTheme">
-              <div class="sunglasses-frame">
-                <div class="sunglasses-lens left"></div>
-                <div class="sunglasses-bridge"></div>
-                <div class="sunglasses-lens right"></div>
-              </div>
-              <div class="sunglasses-arms">
-                <div class="sunglasses-arm left"></div>
-                <div class="sunglasses-arm right"></div>
-              </div>
-            </div>
-            <div class="mascot-head">
-              <div class="mascot-eyes"
-                   [class.hiding]="!isGreeting && hidePassword && passwordFocused"
-                   [class.peeking]="!isGreeting && !hidePassword && passwordFocused"
-                   [style.--pupil-x]="pupilX + 'px'"
-                   [style.--pupil-y]="pupilY + 'px'">
-                <div class="eye left-eye">
-                  <div class="pupil"></div>
+  <main class="nv-ingreso">
+    <div class="nv-ingreso-cuerpo">
+      <div class="nv-cashi">
+        <div class="mascot-container">
+          <div class="speech-bubble" [class.visible]="showBubble" role="status">
+            <div class="typing-text"><ng-container *ngFor="let palabra of palabrasMensaje; let p = index">{{ p > 0 ? ' ' : '' }}<span class="typing-word"><span
+              *ngFor="let l of palabra" class="typing-char" [class.pending]="l.i >= displayedChars.length">{{ l.letra }}</span></span></ng-container></div>
+          </div>
+          <div class="mascot-figure">
+            <div class="mascot-body">
+              <div class="mascot-antenna"></div>
+              <app-gorro-temporada [temporada]="modo" [animado]="true"></app-gorro-temporada>
+              <div class="mascot-head">
+                <div class="mascot-eyes"
+                     [class.hiding]="!isGreeting && hidePassword && passwordFocused"
+                     [class.peeking]="!isGreeting && !hidePassword && passwordFocused"
+                     [style.--pupil-x]="pupilX + 'px'"
+                     [style.--pupil-y]="pupilY + 'px'">
+                  <div class="eye left-eye"><div class="pupil"></div></div>
+                  <div class="eye right-eye"><div class="pupil"></div></div>
                 </div>
-                <div class="eye right-eye">
-                  <div class="pupil"></div>
-                </div>
+                <div class="mascot-mouth" [class.closed]="!isGreeting && !loginForm.valid"></div>
               </div>
-              <div class="mascot-mouth" [class.closed]="!isGreeting && !loginForm.valid"></div>
+              <!-- Diadema de v2 con 8 px más por lado (caja y viewBox a la par): los audífonos y el
+                   arco se salen del 0–100, y Safari recorta el SVG a su caja por el drop-shadow. -->
+              <svg class="mascot-headset" viewBox="-8 -8 116 116" style="inset:-8px;width:116px;height:116px" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="cup-login" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="var(--color-cashi-500)" />
+                    <stop offset="100%" stop-color="var(--color-cashi-600)" />
+                  </linearGradient>
+                </defs>
+                <path d="M10.5 46L10.5 20A20.5 20.5 0 0 1 30 -0.5L70 -0.5A20.5 20.5 0 0 1 89.5 20L89.5 46"
+                      stroke="var(--color-cashi-500)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M96 50Q91 72 67 65" stroke="var(--color-cashi-500)" stroke-width="3.5" stroke-linecap="round" />
+                <circle cx="67" cy="65" r="4" fill="var(--color-cashi-600)" />
+                <rect x="-5" y="28" width="22" height="24" rx="8" fill="url(#cup-login)" />
+                <rect x="83" y="28" width="22" height="24" rx="8" fill="url(#cup-login)" />
+              </svg>
             </div>
-            <!-- Diadema de v2 con 8 px más por lado (caja y viewBox a la par): los audífonos y el
-                 arco se salen del 0–100, y Safari recorta el SVG a su caja por el drop-shadow. -->
-            <svg class="mascot-headset" viewBox="-8 -8 116 116" style="inset:-8px;width:116px;height:116px" fill="none" aria-hidden="true">
-              <defs>
-                <linearGradient id="cup-login" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="var(--color-cashi-500)" />
-                  <stop offset="100%" stop-color="var(--color-cashi-600)" />
-                </linearGradient>
-              </defs>
-              <path d="M10.5 46L10.5 20A20.5 20.5 0 0 1 30 -0.5L70 -0.5A20.5 20.5 0 0 1 89.5 20L89.5 46"
-                    stroke="var(--color-cashi-500)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M96 50Q91 72 67 65" stroke="var(--color-cashi-500)" stroke-width="3.5" stroke-linecap="round" />
-              <circle cx="67" cy="65" r="4" fill="var(--color-cashi-600)" />
-              <rect x="-5" y="28" width="22" height="24" rx="8" fill="url(#cup-login)" />
-              <rect x="83" y="28" width="22" height="24" rx="8" fill="url(#cup-login)" />
-            </svg>
           </div>
         </div>
       </div>
       <h1>¡Bienvenido de vuelta!</h1>
-      <p>Inicia sesión para continuar</p>
+      <p class="nv-sub">Inicia sesión para continuar</p>
+
+      <form class="nv-form" [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+        <div class="nv-campo">
+          <label for="username">Usuario</label>
+          <div class="nv-entrada">
+            <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input
+              id="username"
+              type="text"
+              formControlName="username"
+              autocomplete="username"
+              aria-describedby="errUsuario"
+              (focus)="onUsernameFocus()"
+              (blur)="onUsernameBlur()"
+              (input)="onUsernameInput($event)"
+              [class.error]="!!errorUsuario">
+          </div>
+          <span class="nv-error" id="errUsuario" [hidden]="!errorUsuario">{{ errorUsuario }}</span>
+        </div>
+
+        <div class="nv-campo">
+          <label for="password">Contraseña</label>
+          <div class="nv-entrada">
+            <svg class="nv-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input
+              id="password"
+              [type]="hidePassword ? 'password' : 'text'"
+              formControlName="password"
+              autocomplete="current-password"
+              aria-describedby="errClave"
+              (focus)="onPasswordFocus()"
+              (blur)="onPasswordBlur()"
+              [class.error]="!!errorClave">
+            <button
+              type="button"
+              class="nv-ver"
+              [class.showing]="!hidePassword"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña'">
+              @if (hidePassword) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+              }
+            </button>
+          </div>
+          <span class="nv-error" id="errClave" [hidden]="!errorClave">{{ errorClave }}</span>
+        </div>
+
+        @if (errorMessage) {
+          <div class="nv-aviso" [class.nv-aviso-rrhh]="inhabilitado" role="alert">
+            @if (inhabilitado) {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+            }
+            <span>{{ errorMessage }}</span>
+          </div>
+        }
+
+        <button type="submit" class="nv-entrar" [class.cargando]="loading" [disabled]="loading || loginForm.invalid">
+          @if (loading) {
+            <span class="giro" aria-label="Ingresando"></span>
+          } @else {
+            Iniciar sesión
+          }
+        </button>
+      </form>
     </div>
-
-    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="login-form">
-      <div class="form-group">
-        <label for="username">Usuario</label>
-        <div class="input-wrapper">
-          <lucide-angular name="user" [size]="20" class="input-icon"></lucide-angular>
-          <input
-            id="username"
-            type="text"
-            formControlName="username"
-            autocomplete="username"
-            (focus)="onUsernameFocus()"
-            (blur)="onUsernameBlur()"
-            (input)="onUsernameInput($event)"
-            [class.error]="username?.invalid && username?.touched">
-        </div>
-        <span class="error-text" *ngIf="username?.hasError('required') && username?.touched">
-          Por favor ingresa tu usuario
-        </span>
-        <span class="error-text" *ngIf="username?.hasError('minlength') && username?.touched">
-          El usuario debe tener al menos 3 caracteres
-        </span>
-      </div>
-
-      <div class="form-group">
-        <label for="password">Contraseña</label>
-        <div class="input-wrapper">
-          <lucide-angular name="lock" [size]="20" class="input-icon"></lucide-angular>
-          <input
-            id="password"
-            [type]="hidePassword ? 'password' : 'text'"
-            formControlName="password"
-            autocomplete="current-password"
-            (focus)="onPasswordFocus()"
-            (blur)="onPasswordBlur()"
-            [class.error]="password?.invalid && password?.touched">
-          <button
-            type="button"
-            class="toggle-password"
-            [class.showing]="!hidePassword"
-            (click)="togglePasswordVisibility()"
-            [attr.aria-label]="hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña'">
-            <lucide-angular [name]="hidePassword ? 'eye-off' : 'eye'" [size]="20"></lucide-angular>
-          </button>
-        </div>
-        <span class="error-text" *ngIf="password?.hasError('required') && password?.touched">
-          Por favor ingresa tu contraseña
-        </span>
-        <span class="error-text" *ngIf="password?.hasError('minlength') && password?.touched">
-          La contraseña debe tener al menos 6 caracteres
-        </span>
-      </div>
-
-      <div *ngIf="errorMessage" class="error-message" [class.aviso-inhabilitado]="inhabilitado" role="alert">
-        <lucide-angular [name]="inhabilitado ? 'info' : 'alert-circle'" [size]="20"></lucide-angular>
-        <span>{{ errorMessage }}</span>
-      </div>
-
-      <button
-        type="submit"
-        class="login-button"
-        [disabled]="loading || loginForm.invalid">
-        <span *ngIf="!loading">Iniciar Sesión</span>
-        <div *ngIf="loading" class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-      </button>
-    </form>
-  </div>
+  </main>
 </div>

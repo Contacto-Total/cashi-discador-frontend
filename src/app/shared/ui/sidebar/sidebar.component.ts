@@ -13,6 +13,7 @@ import { NotificacionesPanelComponent } from '../notificaciones-panel.component'
 import { TipDirective } from '../tip.directive';
 import { LuzEstadoService } from '../luz-estado.service';
 import { iconoDeMenu } from '../menu-iconos';
+import { Temporada, temporadaActual } from '../temporada';
 import { SeccionMenu, seccionesDeMenu } from '../menu-secciones';
 
 /** Lo que el pie del menú muestra de la sesión. */
@@ -31,6 +32,14 @@ export interface CuentaSidebar {
  * Al plegar nada cambia de sitio: los iconos se quedan en su columna, el texto se desvanece y el
  * ancho lo recorta. Por eso las filas del pie miden siempre lo mismo.
  */
+/** Con gorro, Cashi crece hacia arriba: la marca baja para que gorro y cabeza queden al centro de la banda;
+ *  plegado, el pompón navideño corre el conjunto a la derecha y se compensa. */
+const MARCA_TEMPORADA: Record<Temporada, { mascota: string; nombre: string }> = {
+  normal: { mascota: '', nombre: '' },
+  navidad: { mascota: 'translate-y-[.31rem] group-data-[plegado]/sb:-translate-x-[.14rem]', nombre: 'translate-y-[.31rem]' },
+  anio: { mascota: 'translate-y-[.26rem]', nombre: 'translate-y-[.26rem]' },
+};
+
 @Component({
   selector: 'app-sidebar',
   standalone: true,
@@ -76,6 +85,7 @@ export class SidebarComponent implements OnInit, OnChanges, OnDestroy {
   private readonly abiertos = new Set<string>();
   private readonly router = inject(Router);
   readonly luz = inject(LuzEstadoService);
+  readonly marcaTemporada = MARCA_TEMPORADA[temporadaActual()];
   private readonly zona = inject(NgZone);
   private readonly raiz = inject<ElementRef<HTMLElement>>(ElementRef);
   private rutas?: Subscription;
