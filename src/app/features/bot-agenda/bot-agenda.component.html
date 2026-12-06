@@ -308,14 +308,14 @@
                 <span class="figura-cuenta">
                   <span class="figura" aria-hidden="true" [innerHTML]="avatarDe(r)"></span>
                 </span>
-                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="truncate text-[13px] font-bold leading-tight">{{ r.nombre }}</span>
-                  <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
+                <span class="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <span class="text-[13px] font-bold leading-tight [overflow-wrap:anywhere]">{{ r.nombre }}</span>
+                  <span class="whitespace-nowrap text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
                     {{ r.cuantas }} {{ r.cuantas === 1 ? 'promesa' : 'promesas' }} · {{ soles(r.monto) }}
                   </span>
-                </span>
-                <span [class]="insignia(r.sinGestionar ? 'aviso' : 'ok')">
-                  {{ r.sinGestionar ? r.sinGestionar + ' sin atender' : 'Al día' }}
+                  <span [class]="insignia(r.sinGestionar ? 'aviso' : 'ok')">
+                    {{ r.sinGestionar ? r.sinGestionar + ' sin atender' : 'Al día' }}
+                  </span>
                 </span>
               </button>
               @if (puede('RECORDAR') && r.sinGestionar) {
