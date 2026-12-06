@@ -11,6 +11,7 @@ import {
 } from './bot-feriado.service';
 
 type Vista = 'colas' | 'calendario' | 'solicitudes' | 'reporte';
+type EstadoCola = 'TODAS' | FeriadoCola['estado'];
 
 interface CampoAgregado {
   codigo: string;
@@ -86,9 +87,16 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   conteo: FeriadoArmado | null = null;
   contando = false;
 
+  buscarCola = '';
+  filtroEstadoCola: EstadoCola = 'TODAS';
+  readonly estadosCola: { valor: EstadoCola; etiqueta: string }[] = [
+    { valor: 'TODAS', etiqueta: 'Todas' }, { valor: 'ACTIVA', etiqueta: 'Activas' }, { valor: 'PAUSADA', etiqueta: 'En pausa' },
+  ];
+
   colaDetalle: FeriadoCola | null = null;
   contactos: FeriadoContacto[] = [];
   cargandoContactos = false;
+  buscarContacto = '';
 
   llamada: FeriadoInteraccion | null = null;
   cargandoLlamada = false;
@@ -180,6 +188,61 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     });
   }
 
+  get colasVisibles(): FeriadoCola[] {
+    const q = this.buscarCola.trim().toLowerCase();
+    return this.colas.filter((c) =>
+      (this.filtroEstadoCola === 'TODAS' || c.estado === this.filtroEstadoCola)
+      && (!q || [c.nombre, c.nombreSubcartera, c.nombreFeriado, String(c.id)]
+        .some((v) => (v || '').toLowerCase().includes(q))));
+  }
+
+  get resumenColas(): { colas: number; activas: number; clientes: number; pendientes: number; enLlamada: number; llamados: number; avance: number } {
+    const suma = (k: 'total' | 'pendientes' | 'enLlamada' | 'completadas') => this.colas.reduce((a, c) => a + (c[k] || 0), 0);
+    const clientes = suma('total');
+    const llamados = suma('completadas');
+    return {
+      colas: this.colas.length,
+      activas: this.colas.filter((c) => c.estado === 'ACTIVA').length,
+      clientes, pendientes: suma('pendientes'), enLlamada: suma('enLlamada'), llamados,
+      avance: clientes ? Math.round((llamados * 100) / clientes) : 0,
+    };
+  }
+
+  cuentaEstado(e: EstadoCola): number {
+    return e === 'TODAS' ? this.colas.length : this.colas.filter((c) => c.estado === e).length;
+  }
+
+  get contactosVisibles(): FeriadoContacto[] {
+    const q = this.buscarContacto.trim().toLowerCase();
+    if (!q) return this.contactos;
+    return this.contactos.filter((k) => [k.nombreCliente, k.documento, k.telefono]
+      .some((v) => (v || '').toLowerCase().includes(q)));
+  }
+
+  get conteoContactos(): { pendientes: number; enLlamada: number; terminados: number } {
+    return {
+      pendientes: this.contactos.filter((k) => k.estado === 'PENDIENTE').length,
+      enLlamada: this.contactos.filter((k) => k.estado === 'EN_LLAMADA').length,
+      terminados: this.contactos.filter((k) => k.estado !== 'PENDIENTE' && k.estado !== 'EN_LLAMADA').length,
+    };
+  }
+
+  etiquetaEstadoContacto(e: string): string {
+    const m: Record<string, string> = { PENDIENTE: 'Pendiente', EN_LLAMADA: 'En llamada', COMPLETADA: 'Terminado' };
+    return m[e] ?? e;
+  }
+
+  tonoEstadoContacto(e: string): string {
+    if (e === 'EN_LLAMADA') return this.ui.chipAzul;
+    if (e === 'PENDIENTE') return this.ui.chipAviso;
+    return this.ui.chip;
+  }
+
+  iniciales(nombre: string | null | undefined): string {
+    const p = (nombre || '').trim().split(/\s+/).filter(Boolean);
+    return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '·';
+  }
+
   esHoy(c: FeriadoCola): boolean {
     return c.fecha === hoyIso();
   }
@@ -236,6 +299,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   verDetalle(c: FeriadoCola): void {
     if (this.colaDetalle?.id === c.id) { this.cerrarDetalle(); return; }
     this.colaDetalle = c;
+    this.buscarContacto = '';
     this.cargarContactos(c.id);
   }
 

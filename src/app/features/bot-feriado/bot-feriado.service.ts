@@ -55,6 +55,7 @@ export interface FeriadoContacto {
   id: number;
   idCliente: number;
   documento: string | null;
+  nombreCliente?: string | null;
   telefono: string;
   estado: string;
   intentos: number;
