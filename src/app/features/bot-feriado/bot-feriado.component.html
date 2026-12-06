@@ -18,6 +18,37 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         @if (vista === 'colas') {
+          <button type="button" (click)="abrirNuevaCola()" [class]="ui.botonPrimario">
+            <lucide-angular name="plus" [size]="15" class="block"></lucide-angular>
+            Nueva cola
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2" role="tablist">
+      <button type="button" role="tab" (click)="irA('colas')" [attr.aria-selected]="vista === 'colas'"
+              [class]="vista === 'colas' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="list-checks" [size]="15" class="block"></lucide-angular> Colas
+      </button>
+      <button type="button" role="tab" (click)="irA('calendario')" [attr.aria-selected]="vista === 'calendario'"
+              [class]="vista === 'calendario' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="calendar-days" [size]="15" class="block"></lucide-angular> Calendario de feriados
+      </button>
+      <button type="button" role="tab" (click)="irA('solicitudes')" [attr.aria-selected]="vista === 'solicitudes'"
+              [class]="vista === 'solicitudes' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="headset" [size]="15" class="block"></lucide-angular> Solicitudes de asesor
+      </button>
+      <button type="button" role="tab" (click)="irA('reporte')" [attr.aria-selected]="vista === 'reporte'"
+              [class]="vista === 'reporte' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
+        <lucide-angular name="bar-chart-3" [size]="15" class="block"></lucide-angular> Reporte
+      </button>
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-4 px-7 py-5">
+
+    @if (vista === 'colas') {
       @let r = resumenColas;
       <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#e6e9ee] bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
@@ -59,8 +90,10 @@
           }
         </div>
         <label class="relative ml-auto block w-full max-w-[300px]">
-          <lucide-angular name="search" [size]="14" class="pointer-events-none absolute left-3 top-1/2 block -translate-y-1/2 text-[#5f6c80]"></lucide-angular>
-          <input type="search" [(ngModel)]="buscarCola" placeholder="Buscar cola, subcartera o feriado" aria-label="Buscar cola" [class]="ui.campo + ' !pl-8'">
+          <span class="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 text-[#5f6c80] dark:text-slate-400">
+            <lucide-angular name="search" [size]="15" class="block"></lucide-angular>
+          </span>
+          <input type="search" [(ngModel)]="buscarCola" placeholder="Buscar cola, subcartera o feriado" aria-label="Buscar cola" [class]="ui.campoBuscar">
         </label>
       </div>
 
@@ -187,8 +220,10 @@
           } @else {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="relative block w-full max-w-[320px]">
-                <lucide-angular name="search" [size]="14" class="pointer-events-none absolute left-3 top-1/2 block -translate-y-1/2 text-[#5f6c80]"></lucide-angular>
-                <input type="search" [(ngModel)]="buscarContacto" placeholder="Buscar por nombre, documento o teléfono" aria-label="Buscar cliente" [class]="ui.campo + ' !pl-8'">
+                <span class="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 text-[#5f6c80] dark:text-slate-400">
+            <lucide-angular name="search" [size]="15" class="block"></lucide-angular>
+          </span>
+                <input type="search" [(ngModel)]="buscarContacto" placeholder="Buscar por nombre, documento o teléfono" aria-label="Buscar cliente" [class]="ui.campoBuscar">
               </label>
               <span [class]="ui.ayuda">Se muestran hasta 500 clientes; las pruebas salen primero.</span>
             </div>
