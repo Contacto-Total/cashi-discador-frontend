@@ -396,7 +396,7 @@
   <!-- ===================== FICHA DEL CASO ===================== -->
   @if (casoAbierto; as c) {
     <div class="velo fundir" (click)="cerrarFicha()"></div>
-    <aside class="ficha deslizar" role="dialog" aria-modal="true" aria-label="Detalle del caso" cdkTrapFocus>
+    <aside class="ficha deslizar" [class.ficha-doble]="esSupervision" role="dialog" aria-modal="true" aria-label="Detalle del caso" cdkTrapFocus>
       <header class="ficha-cabecera">
         <div class="flex flex-col gap-1.5">
           <h2 class="!m-0 text-[15px] font-extrabold leading-tight">{{ c.nombreCliente || 'Sin nombre' }}</h2>
@@ -424,18 +424,13 @@
         </button>
       </header>
 
-      <div class="flex flex-col gap-4 px-[18px] py-4">
+      <div class="ficha-cuerpo">
+      <div class="flex min-w-0 flex-col gap-4 px-[18px] py-4">
         <div class="grid grid-cols-2 gap-2">
           <div class="dato">
             <span [class]="ui.etiqueta">Cuándo</span>
             <span class="dato-valor tabular-nums">{{ hora(c.cuando) }} · {{ diaLegible(c.cuando) }}</span>
           </div>
-          @if (esSupervision) {
-            <div class="dato col-span-2">
-              <span [class]="ui.etiqueta">Asesor a cargo</span>
-              <span class="dato-valor">{{ c.nombreAsignado || 'Sin asignar' }}</span>
-            </div>
-          }
           @if (c.tipo === 'PROMESA') {
             <div class="dato">
               <span [class]="ui.etiqueta">Compromiso</span>
@@ -514,6 +509,76 @@
           }
         </div>
 
+      </div>
+
+      @if (esSupervision) {
+        @let a = asesorDelCaso(c);
+        <section class="ficha-lado" aria-label="Asignación">
+          <span [class]="ui.etiqueta">Asesor a cargo</span>
+          @if (a) {
+            <div class="flex items-center gap-2.5" [style.--tono]="tonoDe(a.subcartera)">
+              <span class="figura" aria-hidden="true" [innerHTML]="avatarDe(a)"></span>
+              <div class="flex min-w-0 flex-col">
+                <span class="truncate text-[14px] font-extrabold leading-tight">{{ a.nombre }}</span>
+                <span class="text-[11.5px] text-[#5f6c80] dark:text-slate-400">{{ a.subcartera || 'Sin subcartera' }}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div class="dato">
+                <span [class]="ui.etiqueta">Asignado por</span>
+                <span class="dato-valor">{{ c.asignadoPor || '—' }}</span>
+              </div>
+              <div class="dato">
+                <span [class]="ui.etiqueta">Asignado el</span>
+                <span class="dato-valor tabular-nums">{{ c.asignadoAt ? diaLegible(c.asignadoAt) + ' · ' + hora(c.asignadoAt) : '—' }}</span>
+              </div>
+              <div class="dato">
+                <span [class]="ui.etiqueta">Sus promesas</span>
+                <span class="dato-valor tabular-nums">{{ a.cuantas }} · {{ soles(a.monto) }}</span>
+              </div>
+              <div class="dato">
+                <span [class]="ui.etiqueta">Sin atender</span>
+                <span class="dato-valor tabular-nums">
+                  <span [class]="insignia(a.sinGestionar ? 'aviso' : 'ok')">{{ a.sinGestionar ? a.sinGestionar : 'Al día' }}</span>
+                </span>
+              </div>
+            </div>
+
+            @let otras = otrasPromesas(a, c);
+            @if (otras.length) {
+              <div class="flex flex-col gap-1.5">
+                <span [class]="ui.etiqueta">Sus otras promesas</span>
+                @for (o of otras; track o.referencia) {
+                  <button type="button" class="fila-promesa" (click)="abrirCaso(o)">
+                    <span class="flex min-w-0 flex-col items-start gap-1">
+                      <span class="truncate text-[13px] font-bold">{{ o.nombreCliente || 'Sin nombre' }}</span>
+                      <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
+                        {{ o.documento }} · {{ cuentaAtras(o).toLowerCase() }}
+                      </span>
+                      <span [class]="insignia(marcaDePromesa(o).tono)">{{ marcaDePromesa(o).texto }}</span>
+                    </span>
+                    <span class="shrink-0 text-[13px] font-extrabold tabular-nums">{{ soles(o.monto) }}</span>
+                  </button>
+                }
+              </div>
+            }
+
+            @if (puede('RECORDAR') && a.sinGestionar) {
+              <button type="button" (click)="recordar(a)" [disabled]="guardando" [class]="ui.botonAlto + ' w-full justify-center'">
+                <lucide-angular name="bell" [size]="14" class="block"></lucide-angular>
+                Recordarle que revise su agenda
+              </button>
+            }
+          } @else {
+            <div class="flex flex-col items-center gap-2 rounded-[10px] border border-dashed border-[#d5dbe3] px-4 py-6 text-center dark:border-slate-700">
+              <lucide-angular name="user-x" [size]="22" class="block text-[#8491a3]"></lucide-angular>
+              <strong class="text-[13.5px]">Sin asignar</strong>
+              <span [class]="ui.ayuda">Este caso todavía no tiene un asesor a cargo.</span>
+            </div>
+          }
+        </section>
+      }
       </div>
     </aside>
   }
