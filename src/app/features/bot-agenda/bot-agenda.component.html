@@ -22,12 +22,18 @@
     @if (!verEquidad) {
     <div class="flex flex-wrap items-end gap-3">
       <div class="flex flex-col gap-1.5">
+        <label [class]="ui.etiqueta" for="buscar">Buscar</label>
+        <input id="buscar" type="search" [(ngModel)]="buscar"
+               placeholder="Cliente, documento o teléfono" [class]="ui.campo + ' !w-[240px]'">
+      </div>
+
+      <div class="flex flex-col gap-1.5">
         <label [class]="ui.etiqueta" for="dia">Día</label>
         <div class="flex items-center gap-2">
-          <input id="dia" type="date" [(ngModel)]="filtroDia" (ngModelChange)="pagina = 0"
+          <input id="dia" type="date" [(ngModel)]="filtroDia"
                  [class]="ui.campo + ' !w-[160px] tabular-nums'">
           @if (filtroDia) {
-            <button type="button" (click)="filtroDia = ''; pagina = 0" [class]="ui.botonIcono"
+            <button type="button" (click)="filtroDia = ''" [class]="ui.botonIcono"
                     title="Ver todo lo pendiente" aria-label="Quitar el filtro de día">
               <lucide-angular name="x" [size]="14"></lucide-angular>
             </button>
@@ -35,11 +41,33 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-1.5">
-        <label [class]="ui.etiqueta" for="buscar">Buscar</label>
-        <input id="buscar" type="search" [(ngModel)]="buscar" (ngModelChange)="pagina = 0"
-               placeholder="Cliente, documento o teléfono" [class]="ui.campo + ' !w-[230px]'">
-      </div>
+      @if (objetivosConCasos.length) {
+        <div class="flex flex-col gap-1.5">
+          <label [class]="ui.etiqueta" for="objetivo">Objetivo de la llamada</label>
+          <select id="objetivo" [(ngModel)]="filtroObjetivo" [class]="ui.campo + ' !w-[200px]'">
+            <option value="">Todos</option>
+            @for (o of objetivosConCasos; track o) {
+              <option [value]="o">{{ etiquetaObjetivo(o) }} ({{ contarObjetivo(o) }})</option>
+            }
+          </select>
+        </div>
+      }
+
+      @if (casosConInfo > 0 || soloConInfo) {
+        <label class="interruptor" [class.activo]="soloConInfo">
+          <input type="checkbox" [checked]="soloConInfo" (change)="alternarSoloInfo()">
+          <lucide-angular name="help-circle" [size]="14" class="block"></lucide-angular>
+          Solo los que necesitan información
+          <span class="tabular-nums font-bold">{{ casosConInfo }}</span>
+        </label>
+      }
+
+      @if (hayFiltros) {
+        <button type="button" (click)="limpiarFiltros()" [class]="ui.botonAlto">
+          <lucide-angular name="x" [size]="14" class="block"></lucide-angular>
+          Quitar filtros
+        </button>
+      }
     </div>
     }
   </div>
@@ -47,62 +75,64 @@
   <!-- ===================== CONTENIDO ===================== -->
   @if (!verEquidad) {
   <div class="contenido">
-    <div class="tablero grid items-stretch gap-4" [class.con-reparto]="repartidas.length">
 
-      <!-- Cola de lo pendiente -->
-      <div class="flex min-w-0 flex-col gap-2">
+    @if (!esSupervision && !cargando && !error) {
+      @if (porAtenderAhora > 0) {
+        <div class="aviso-pendiente" role="status">
+          <lucide-angular name="bell-ring" [size]="18" class="block shrink-0"></lucide-angular>
+          <div class="flex flex-col gap-0.5">
+            <span class="text-[14px] font-bold">
+              Tienes {{ porAtenderAhora }} {{ porAtenderAhora === 1 ? 'cliente pendiente' : 'clientes pendientes' }} por atender
+            </span>
+            <span class="text-[12.5px]">
+              Llámalos desde el botón Llamar de cada uno. Te avisaremos cada hora mientras sigan pendientes.
+            </span>
+          </div>
+        </div>
+      } @else {
+        <div class="aviso-al-dia" role="status">
+          <lucide-angular name="check-circle-2" [size]="18" class="block shrink-0"></lucide-angular>
+          <span class="text-[13.5px] font-semibold">Estás al día: no tienes clientes pendientes para hoy.</span>
+        </div>
+      }
+    }
+
+    <div class="resumen">
+      @for (s of secciones; track s.clave) {
+        <button type="button" class="resumen-tarjeta" (click)="alternarUrgencia(s.clave)"
+                [attr.aria-pressed]="filtroUrgencia === s.clave"
+                [style.--tono]="s.color">
+          <span [class]="ui.etiqueta">{{ s.titulo }}</span>
+          <span class="resumen-numero tabular-nums">{{ contarUrgencia(s.clave) }}</span>
+          <span [class]="ui.ayuda">{{ filtroUrgencia === s.clave ? 'Mostrando solo estos · quitar' : 'Ver solo estos' }}</span>
+        </button>
+      }
+      @if (esSupervision) {
+        <div class="resumen-tarjeta estatica" [style.--tono]="asignadasSinAtender ? '#b45309' : '#15803d'">
+          <span [class]="ui.etiqueta">Asignadas sin atender</span>
+          <span class="resumen-numero tabular-nums">{{ asignadasSinAtender }}</span>
+          <span [class]="ui.ayuda">{{ asignadasSinAtender ? 'Promesas que el asesor aún no gestiona' : 'Los asesores están al día' }}</span>
+        </div>
+      }
+    </div>
+
+    <div class="tablero grid items-start gap-4" [class.con-reparto]="repartidas.length">
+
+      <div class="flex min-w-0 flex-col gap-3">
         <div class="cabecera-columna flex-wrap gap-x-3 gap-y-2">
           <h2 [class]="ui.rotulo">{{ tituloLista }}</h2>
-
-          <div class="flex flex-wrap gap-2">
-            @for (t of tiposConCasos; track t) {
-              <button type="button" (click)="alternarTipo(t)" [attr.aria-pressed]="filtroTipo === t"
-                      class="pastilla-filtro"
-                      [attr.aria-label]="tipos[t].plural + ': ' + contar(t) + ' casos'"
-                      [style.--pf-borde]="filtroTipo === t ? '#0f172a' : tipos[t].rail + '59'"
-                      [style.--pf-fondo]="filtroTipo === t ? '#0f172a' : tipos[t].fondo"
-                      [style.--pf-texto]="filtroTipo === t ? '#ffffff' : tipos[t].texto">
-                <lucide-angular [name]="tipos[t].icono" [size]="13" class="block"></lucide-angular>
-                {{ tipos[t].plural }}<span class="tabular-nums font-bold">{{ contar(t) }}</span>
+          @if (tiposConCasos.length > 1 || filtroTipo) {
+            <div class="segmentos" role="group" aria-label="Filtrar por tipo">
+              <button type="button" (click)="filtroTipo = ''" [attr.aria-pressed]="!filtroTipo" class="segmento">
+                Todos<span class="tabular-nums">{{ totalCola }}</span>
               </button>
-            }
-            @if (casosConInfo > 0 || soloConInfo) {
-              <button type="button" (click)="alternarSoloInfo()" [attr.aria-pressed]="soloConInfo"
-                      class="pastilla-filtro"
-                      [attr.aria-label]="'Necesitan información: ' + casosConInfo + ' casos'"
-                      [style.--pf-borde]="soloConInfo ? '#0f172a' : '#3b82f659'"
-                      [style.--pf-fondo]="soloConInfo ? '#0f172a' : '#dbeafe'"
-                      [style.--pf-texto]="soloConInfo ? '#ffffff' : '#1e40af'">
-                <lucide-angular name="help-circle" [size]="13" class="block"></lucide-angular>
-                Necesita información<span class="tabular-nums font-bold">{{ casosConInfo }}</span>
-              </button>
-            }
-            @for (o of objetivosConCasos; track o) {
-              <button type="button" (click)="alternarObjetivo(o)" [attr.aria-pressed]="filtroObjetivo === o"
-                      class="pastilla-filtro"
-                      [attr.aria-label]="etiquetaObjetivo(o) + ': ' + contarObjetivo(o) + ' casos'"
-                      [style.--pf-borde]="filtroObjetivo === o ? '#0f172a' : '#64748b59'"
-                      [style.--pf-fondo]="filtroObjetivo === o ? '#0f172a' : '#f1f5f9'"
-                      [style.--pf-texto]="filtroObjetivo === o ? '#ffffff' : '#334155'">
-                <lucide-angular name="target" [size]="13" class="block"></lucide-angular>
-                {{ etiquetaObjetivo(o) }}<span class="tabular-nums font-bold">{{ contarObjetivo(o) }}</span>
-              </button>
-            }
-          </div>
-
-          @if (visibles.length > 4) {
-            <div class="ml-auto flex items-center gap-2">
-              <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
-                {{ desdeFila }}–{{ hastaFila }} de {{ visibles.length }}
-              </span>
-              <button type="button" (click)="pasarPagina(-1)" [disabled]="pagina === 0"
-                      [class]="ui.botonIcono" aria-label="Página anterior">
-                <lucide-angular name="chevron-left" [size]="14"></lucide-angular>
-              </button>
-              <button type="button" (click)="pasarPagina(1)" [disabled]="pagina >= paginas - 1"
-                      [class]="ui.botonIcono" aria-label="Página siguiente">
-                <lucide-angular name="chevron-right" [size]="14"></lucide-angular>
-              </button>
+              @for (t of tiposConCasos; track t) {
+                <button type="button" (click)="alternarTipo(t)" [attr.aria-pressed]="filtroTipo === t"
+                        class="segmento" [style.--tono]="tipos[t].rail">
+                  <span class="punto" aria-hidden="true"></span>
+                  {{ tipos[t].plural }}<span class="tabular-nums">{{ contar(t) }}</span>
+                </button>
+              }
             </div>
           }
         </div>
@@ -118,162 +148,184 @@
           </div>
         } @else if (cargando) {
           <div [class]="ui.tarjeta"><p class="!m-0" [class]="ui.ayuda">Cargando la agenda…</p></div>
-        } @else if (!filas.length) {
+        } @else if (!visibles.length) {
           <div [class]="ui.vacio">
             <lucide-angular name="calendar-check" [size]="28" class="mx-auto block text-[#8491a3]"></lucide-angular>
             <p class="!m-0 mt-2 text-[14px] font-bold">
               {{ filtroDia ? 'Ese día no dejó nada pendiente'
-                  : (filtroTipo || filtroObjetivo || buscar ? 'Ningún caso con estos filtros'
+                  : (hayFiltros ? 'Ningún caso con estos filtros'
                       : (esSupervision ? 'Nada pendiente' : 'No tienes promesas')) }}
             </p>
             <p class="!m-0" [class]="ui.ayuda">
               {{ filtroDia ? 'Quita el filtro de día para ver todo lo pendiente.'
-                  : (filtroTipo || filtroObjetivo || buscar ? 'Quita el filtro para ver el resto.'
+                  : (hayFiltros ? 'Quita los filtros para ver el resto.'
                       : (esSupervision
                           ? 'Las promesas repartidas están en la tarjeta de cada asesor.'
                           : 'El sistema te asigna las promesas el día antes de que venzan.')) }}
             </p>
           </div>
         } @else {
-          <div class="flex flex-col gap-2">
-            @for (c of filas; track c.tipo + '-' + c.referencia) {
-              <article class="caso" tabindex="0" role="button"
-                       (click)="abrirCaso(c)" (keydown.enter)="abrirCaso(c)" (keydown.space)="abrirCaso(c)"
-                       [class.caso-cerrado]="!abierto(c)"
-                       [style.border-left-color]="tipos[c.tipo].rail"
-                       [attr.aria-label]="tipos[c.tipo].rotulo + ' de ' + (c.nombreCliente || c.telefono)">
+          @for (g of gruposVisibles; track g.clave) {
+            <section class="seccion" [attr.aria-label]="g.titulo">
+              <header class="seccion-cabecera">
+                <span class="punto" [style.background]="g.color" aria-hidden="true"></span>
+                <h3 class="!m-0 text-[13.5px] font-extrabold">{{ g.titulo }}</h3>
+                <span class="seccion-cuenta tabular-nums" [style.color]="g.color">{{ g.total }}</span>
+                <span class="hidden sm:inline" [class]="ui.ayuda">{{ g.ayuda }}</span>
+              </header>
 
-                <div class="flex flex-col">
-                  <span class="text-[15px] font-extrabold leading-tight tabular-nums">{{ hora(c.cuando) }}</span>
-                  <span class="text-[11.5px] tabular-nums"
-                        [ngClass]="inminente(c) ? 'font-semibold text-[#b45309] dark:text-amber-300' : 'text-[#5f6c80] dark:text-slate-400'">
-                    {{ cuentaAtras(c) }}
-                  </span>
-                </div>
+              <div class="flex flex-col gap-2">
+                @for (c of g.filas; track c.tipo + '-' + c.referencia) {
+                  <article class="caso" tabindex="0" role="button"
+                           (click)="abrirCaso(c)" (keydown.enter)="abrirCaso(c)" (keydown.space)="abrirCaso(c)"
+                           [class.caso-cerrado]="!abierto(c)"
+                           [style.border-left-color]="tipos[c.tipo].rail"
+                           [attr.aria-label]="tipos[c.tipo].rotulo + ' de ' + (c.nombreCliente || c.telefono)">
 
-                <div class="flex min-w-0 flex-col gap-1.5">
-                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span class="text-[13.5px] font-bold">{{ c.nombreCliente || 'Sin nombre' }}</span>
-                    <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
-                      {{ c.documento || '—' }} · {{ c.telefono || 'sin teléfono' }}
-                    </span>
-                  </div>
-
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="inline-flex h-[22px] items-center rounded-full px-2 text-[11.5px] font-semibold"
-                          [style.background]="tipos[c.tipo].fondo" [style.color]="tipos[c.tipo].texto">
-                      {{ tipos[c.tipo].rotulo }}
-                    </span>
-                    <span [class]="insignia(c.seguimiento === 'COMPLETADO' ? 'ok' : 'aviso')">
-                      <lucide-angular [name]="c.seguimiento === 'COMPLETADO' ? 'check' : 'clock'" [size]="12"></lucide-angular>
-                      {{ c.seguimiento === 'COMPLETADO' ? 'Completado' : 'Pendiente' }}
-                    </span>
-                    @if (c.tipo === 'PROMESA' && (c.diasVencida ?? 0) > 0) {
-                      <span [class]="insignia('malo')">Vencida {{ c.diasVencida }} d</span>
-                    }
-                    @if (etiquetaMotivo(c.motivo)) {
-                      <span [class]="insignia('gris')">{{ etiquetaMotivo(c.motivo) }}</span>
-                    }
-                    @if (etiquetaObjetivo(c.objetivo)) {
-                      <span [class]="insignia('gris')">{{ etiquetaObjetivo(c.objetivo) }}</span>
-                    }
-                    @if (esSupervision && c.nombreAsignado) {
-                      <span [class]="insignia('gris')">
-                        <lucide-angular name="user" [size]="12"></lucide-angular> {{ c.nombreAsignado }}
+                    <div class="caso-cuando">
+                      <span class="text-[11px] font-bold uppercase tracking-[0.04em] text-[#5f6c80] dark:text-slate-400">{{ fechaCorta(c.cuando) }}</span>
+                      <span class="text-[17px] font-extrabold leading-tight tabular-nums">{{ hora(c.cuando) }}</span>
+                      <span class="text-[11.5px] tabular-nums"
+                            [ngClass]="g.clave === 'atrasado' ? 'font-semibold text-[#b91c1c] dark:text-red-300'
+                              : (inminente(c) ? 'font-semibold text-[#b45309] dark:text-amber-300' : 'text-[#5f6c80] dark:text-slate-400')">
+                        {{ cuentaAtras(c) }}
                       </span>
-                    }
-                    @for (p of pedidosDe(c); track $index) {
-                      <span [class]="insignia('azul')">
-                        <lucide-angular name="help-circle" [size]="12"></lucide-angular>
-                        {{ p.rotulo }}
-                      </span>
-                    }
-                    <span [class]="insignia('gris')">
-                      <lucide-angular name="bot" [size]="12"></lucide-angular> Bot
-                    </span>
-                  </div>
+                    </div>
 
-                  <p class="!m-0 line-clamp-2 text-[12.5px] leading-snug text-[#5f6c80] dark:text-slate-400">
-                    {{ c.resumen || 'El bot no dejó resumen de esta llamada.' }}
-                  </p>
+                    <div class="flex min-w-0 flex-col gap-1.5">
+                      <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span class="text-[14px] font-bold">{{ c.nombreCliente || 'Sin nombre' }}</span>
+                        <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
+                          {{ c.documento || '—' }} · {{ c.telefono || 'sin teléfono' }}
+                        </span>
+                      </div>
 
-                  @if (c.infoSolicitada?.frase) {
-                    <p class="!m-0 text-[12px] italic text-[#1e40af] dark:text-blue-300">
-                      Cliente: “{{ c.infoSolicitada?.frase }}”
-                    </p>
-                  }
-                  @if (acuerdosDe(c).length) {
-                    <p class="!m-0 text-[12px] text-[#166534] dark:text-green-300">
-                      Aceptó:
-                      @for (a of acuerdosDe(c); track a.rotulo; let ult = $last) {
-                        {{ a.valor }}{{ ult ? '' : ' · ' }}
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="inline-flex h-[22px] items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold"
+                              [style.background]="tipos[c.tipo].fondo" [style.color]="tipos[c.tipo].texto">
+                          <lucide-angular [name]="tipos[c.tipo].icono" [size]="12"></lucide-angular>
+                          {{ tipos[c.tipo].rotulo }}
+                        </span>
+                        @if (c.tipo === 'PROMESA' && (c.diasVencida ?? 0) > 0) {
+                          <span [class]="insignia('malo')">Vencida {{ c.diasVencida }} d</span>
+                        }
+                        @if (motivoDistinto(c)) {
+                          <span [class]="insignia('gris')">{{ motivoDistinto(c) }}</span>
+                        }
+                        @if (etiquetaObjetivo(c.objetivo)) {
+                          <span [class]="insignia('gris')">
+                            <lucide-angular name="target" [size]="12"></lucide-angular> {{ etiquetaObjetivo(c.objetivo) }}
+                          </span>
+                        }
+                        @for (p of pedidosDe(c); track $index) {
+                          <span [class]="insignia('azul')">
+                            <lucide-angular name="help-circle" [size]="12"></lucide-angular>
+                            {{ p.rotulo }}
+                          </span>
+                        }
+                      </div>
+
+                      <p class="!m-0 line-clamp-2 text-[12.5px] leading-snug text-[#5f6c80] dark:text-slate-400">
+                        {{ c.resumen || 'El bot no dejó resumen de esta llamada.' }}
+                      </p>
+
+                      @if (c.infoSolicitada?.frase) {
+                        <p class="!m-0 text-[12px] italic text-[#1e40af] dark:text-blue-300">
+                          Cliente: “{{ c.infoSolicitada?.frase }}”
+                        </p>
                       }
-                    </p>
-                  }
-                </div>
-
-                <div class="caso-dato">
-                  @if (c.tipo === 'PROMESA') {
-                    <div class="flex flex-col items-end gap-0.5">
-                      <span class="text-[15px] font-extrabold leading-tight tabular-nums">{{ soles(c.monto) }}</span>
-                      <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
-                        Cuota {{ c.numeroCuota }} de {{ c.totalCuotas }}
-                      </span>
+                      @if (acuerdosDe(c).length) {
+                        <p class="!m-0 text-[12px] text-[#166534] dark:text-green-300">
+                          Aceptó:
+                          @for (a of acuerdosDe(c); track a.rotulo; let ult = $last) {
+                            {{ a.valor }}{{ ult ? '' : ' · ' }}
+                          }
+                        </p>
+                      }
                     </div>
-                  } @else if (c.tipo === 'CITA') {
-                    <div class="flex flex-col items-end gap-0.5">
-                      <span [class]="insignia(estadoCita(c).tono)">{{ estadoCita(c).texto }}</span>
-                    </div>
-                  } @else {
-                    <span class="text-[11.5px] text-[#5f6c80] dark:text-slate-400">{{ etiquetaMotivo(c.motivo) }}</span>
-                  }
 
-                  <button type="button" (click)="llamar(c, $event)" [disabled]="!puedeLlamar(c)"
-                          [title]="puedeLlamar(c) ? 'Abrir gestión manual con este cliente' : motivoNoLlamar(c)"
-                          [class]="puedeLlamar(c) ? ui.botonPrimarioChico : ui.botonChico">
-                    <lucide-angular name="phone" [size]="13" class="block"></lucide-angular>
-                    Llamar
-                  </button>
-                </div>
-              </article>
-            }
-          </div>
+                    <div class="caso-dato">
+                      <div class="flex flex-col items-end gap-1">
+                        @if (c.tipo === 'PROMESA') {
+                          <span class="text-[15px] font-extrabold leading-tight tabular-nums">{{ soles(c.monto) }}</span>
+                          <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
+                            Cuota {{ c.numeroCuota }} de {{ c.totalCuotas }}
+                          </span>
+                        } @else if (c.tipo === 'CITA') {
+                          <span [class]="insignia(estadoCita(c).tono)">{{ estadoCita(c).texto }}</span>
+                        }
+                        @if (esSupervision) {
+                          <span class="inline-flex items-center gap-1 text-[11.5px] font-semibold"
+                                [ngClass]="c.nombreAsignado ? 'text-[#334155] dark:text-slate-300' : 'text-[#8491a3]'">
+                            <lucide-angular name="user" [size]="12"></lucide-angular>
+                            {{ c.nombreAsignado || 'Sin asignar' }}
+                          </span>
+                        }
+                      </div>
+
+                      <button type="button" (click)="llamar(c, $event)" [disabled]="!puedeLlamar(c)"
+                              [title]="puedeLlamar(c) ? 'Abrir gestión manual con este cliente' : motivoNoLlamar(c)"
+                              [class]="puedeLlamar(c) ? ui.botonPrimarioChico : ui.botonChico">
+                        <lucide-angular name="phone" [size]="13" class="block"></lucide-angular>
+                        Llamar
+                      </button>
+                    </div>
+                  </article>
+                }
+              </div>
+
+              @if (g.total > 5) {
+                <button type="button" class="ver-mas" (click)="alternarExpandida(g.clave)">
+                  {{ expandidas.has(g.clave) ? 'Ver menos' : 'Ver los ' + (g.total - g.filas.length) + ' restantes' }}
+                  <lucide-angular [name]="expandidas.has(g.clave) ? 'chevron-up' : 'chevron-down'" [size]="14"></lucide-angular>
+                </button>
+              }
+            </section>
+          }
         }
       </div>
 
-      <!-- Lo que repartió el sistema esta mañana -->
       @if (repartidas.length) {
         <aside class="reparto">
           <div class="cabecera-columna justify-between">
-            <h2 [class]="ui.rotulo">Promesas repartidas</h2>
+            <h2 [class]="ui.rotulo">Promesas por asesor</h2>
             <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400" role="status">
               {{ totalRepartido }}
             </span>
           </div>
+          <p class="!m-0" [class]="ui.ayuda">Las que repartió el sistema. Pulsa un asesor para ver sus promesas o recordarle.</p>
 
           <div class="asesores">
             @for (r of repartidas; track r.idAgente; let i = $index) {
+              <div class="fila-asesor">
               <button type="button" class="asesor" (click)="abrirAsesor(r)"
                       [attr.aria-pressed]="asesorAbierto?.idAgente === r.idAgente"
                       [style.--tono]="tonoDe(r.subcartera)"
-                      [style.animation-delay]="(i * 60) + 'ms'"
+                      [style.animation-delay]="(i * 40) + 'ms'"
                       [attr.aria-label]="r.nombre + ', ' + (r.sinGestionar
                         ? r.sinGestionar + ' de ' + r.cuantas + ' sin gestionar'
                         : 'al día con sus ' + r.cuantas)">
-                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="truncate text-[13px] font-bold leading-tight">{{ r.nombre }}</span>
-                  <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">{{ soles(r.monto) }}</span>
-                  <span class="text-[11.5px] font-semibold"
-                        [style.color]="r.sinGestionar ? '#b45309' : '#15803d'">
-                    {{ r.sinGestionar ? r.sinGestionar + ' sin gestionar' : 'Al día' }}
-                  </span>
-                </span>
                 <span class="figura-cuenta">
                   <span class="figura" aria-hidden="true" [innerHTML]="avatarDe(r)"></span>
-                  <span class="marca" aria-hidden="true"
-                        [style.background]="r.sinGestionar ? '#b45309' : '#15803d'">{{ r.cuantas }}</span>
+                </span>
+                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span class="truncate text-[13px] font-bold leading-tight">{{ r.nombre }}</span>
+                  <span class="text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
+                    {{ r.cuantas }} {{ r.cuantas === 1 ? 'promesa' : 'promesas' }} · {{ soles(r.monto) }}
+                  </span>
+                </span>
+                <span [class]="insignia(r.sinGestionar ? 'aviso' : 'ok')">
+                  {{ r.sinGestionar ? r.sinGestionar + ' sin atender' : 'Al día' }}
                 </span>
               </button>
+              @if (puede('RECORDAR') && r.sinGestionar) {
+                <button type="button" (click)="recordar(r)" [disabled]="guardando" [class]="ui.botonIcono"
+                        [title]="'Recordarle a ' + r.nombre + ' que tiene ' + r.sinGestionar + ' sin atender'"
+                        [attr.aria-label]="'Recordarle a ' + r.nombre">
+                  <lucide-angular name="bell" [size]="14"></lucide-angular>
+                </button>
+              }
+              </div>
             }
           </div>
         </aside>
@@ -378,6 +430,12 @@
             <span [class]="ui.etiqueta">Cuándo</span>
             <span class="dato-valor tabular-nums">{{ hora(c.cuando) }} · {{ diaLegible(c.cuando) }}</span>
           </div>
+          @if (esSupervision) {
+            <div class="dato col-span-2">
+              <span [class]="ui.etiqueta">Asesor a cargo</span>
+              <span class="dato-valor">{{ c.nombreAsignado || 'Sin asignar' }}</span>
+            </div>
+          }
           @if (c.tipo === 'PROMESA') {
             <div class="dato">
               <span [class]="ui.etiqueta">Compromiso</span>

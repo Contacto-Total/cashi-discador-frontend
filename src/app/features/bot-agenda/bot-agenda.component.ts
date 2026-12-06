@@ -60,8 +60,18 @@ const TIPOS: Record<string, { orden: number; rotulo: string; plural: string; ico
 
 /** Minutos antes de la hora pactada en los que ya se puede llamar. */
 const MARGEN_LLAMADA_MIN = 15;
-/** Filas por página; con cuatro, la lista y la columna de asesores acaban a la par. */
-const POR_PAGINA = 4;
+const POR_SECCION = 5;
+
+type Urgencia = 'atrasado' | 'hoy' | 'proximo';
+
+const SECCIONES: { clave: Urgencia; titulo: string; ayuda: string; color: string }[] = [
+  { clave: 'atrasado', titulo: 'Atrasados', color: '#b91c1c',
+    ayuda: 'Ya pasó su hora o vienen de días anteriores. Atiéndelos primero.' },
+  { clave: 'hoy', titulo: 'Para hoy', color: '#b45309',
+    ayuda: 'Pendientes de hoy, en orden de hora.' },
+  { clave: 'proximo', titulo: 'Próximos días', color: '#2563eb',
+    ayuda: 'Todavía no toca llamarlos; están aquí para que los tengas presentes.' },
+];
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
@@ -106,6 +116,7 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   readonly ui = CLASES;
   readonly tipos = TIPOS;
   readonly clavesTipo = ['PROMESA', 'SIN_CERRAR', 'CITA', 'CON_INTENCION'];
+  readonly secciones = SECCIONES;
 
   casos: CasoAgendaBot[] = [];
   asesores: AsesorAgenda[] = [];
@@ -136,7 +147,8 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
    */
   filtroDia = '';
   buscar = '';
-  pagina = 0;
+  filtroUrgencia: Urgencia | '' = '';
+  expandidas = new Set<Urgencia>();
 
   casoAbierto?: CasoAgendaBot;
   asesorAbierto?: RepartoAsesor;
@@ -291,45 +303,86 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
       .filter((c) => c.seguimiento !== 'COMPLETADO');
   }
 
+  private delDia(c: CasoAgendaBot): boolean {
+    return !this.filtroDia || (c.cuando || '').slice(0, 10) === this.filtroDia;
+  }
+
   /** Lo pendiente, lo más antiguo arriba: es lo que lleva más tiempo esperando. */
   get visibles(): CasoAgendaBot[] {
     const q = this.buscar.trim().toLowerCase();
     return this.colaSinDia
-      .filter((c) => !this.filtroDia || (c.cuando || '').slice(0, 10) === this.filtroDia)
+      .filter((c) => this.delDia(c))
       .filter((c) => !this.filtroTipo || c.tipo === this.filtroTipo)
       .filter((c) => !this.filtroObjetivo || c.objetivo === this.filtroObjetivo)
       .filter((c) => !this.soloConInfo || this.tienePedido(c))
+      .filter((c) => !this.filtroUrgencia || this.urgencia(c) === this.filtroUrgencia)
       .filter((c) => !q || (`${c.nombreCliente ?? ''} ${c.documento ?? ''} ${c.telefono ?? ''}`)
         .toLowerCase().includes(q))
       .sort((a, b) => (a.cuando || '').localeCompare(b.cuando || ''));
   }
 
-  get paginas(): number {
-    return Math.max(1, Math.ceil(this.visibles.length / POR_PAGINA));
+  get gruposVisibles(): { clave: Urgencia; titulo: string; ayuda: string; color: string;
+                          total: number; filas: CasoAgendaBot[] }[] {
+    const todos = this.visibles;
+    return SECCIONES
+      .map((s) => {
+        const casos = todos.filter((c) => this.urgencia(c) === s.clave);
+        const filas = this.expandidas.has(s.clave) ? casos : casos.slice(0, POR_SECCION);
+        return { ...s, total: casos.length, filas };
+      })
+      .filter((g) => g.total > 0);
   }
 
-  get filas(): CasoAgendaBot[] {
-    const desde = Math.min(this.pagina, this.paginas - 1) * POR_PAGINA;
-    return this.visibles.slice(desde, desde + POR_PAGINA);
+  alternarExpandida(u: Urgencia): void {
+    if (this.expandidas.has(u)) this.expandidas.delete(u);
+    else this.expandidas.add(u);
   }
 
-  get desdeFila(): number {
-    return Math.min(this.pagina, this.paginas - 1) * POR_PAGINA + 1;
+  urgencia(c: CasoAgendaBot): Urgencia {
+    const hoy = BotAgendaComponent.iso(new Date());
+    const dia = (c.cuando || '').slice(0, 10);
+    if (c.tipo === 'PROMESA' && (c.diasVencida ?? 0) > 0) return 'atrasado';
+    if (dia < hoy) return 'atrasado';
+    if (dia > hoy) return 'proximo';
+    if (c.tipo === 'CITA' && this.minutosPara(c) < -MARGEN_LLAMADA_MIN) return 'atrasado';
+    return 'hoy';
   }
 
-  get hastaFila(): number {
-    return this.desdeFila + this.filas.length - 1;
+  contarUrgencia(u: Urgencia): number {
+    return this.colaSinDia.filter((c) => this.delDia(c) && this.urgencia(c) === u).length;
   }
 
-  pasarPagina(paso: number): void {
-    this.pagina = Math.max(0, Math.min(this.paginas - 1, this.pagina + paso));
+  alternarUrgencia(u: Urgencia): void {
+    this.filtroUrgencia = this.filtroUrgencia === u ? '' : u;
+  }
+
+  get totalCola(): number {
+    return this.colaSinDia.filter((c) => this.delDia(c)).length;
+  }
+
+  get hayFiltros(): boolean {
+    return !!(this.filtroTipo || this.filtroObjetivo || this.soloConInfo || this.filtroUrgencia || this.buscar.trim());
+  }
+
+  limpiarFiltros(): void {
+    this.filtroTipo = '';
+    this.filtroObjetivo = '';
+    this.soloConInfo = false;
+    this.filtroUrgencia = '';
+    this.buscar = '';
+  }
+
+  get porAtenderAhora(): number {
+    return this.contarUrgencia('atrasado') + this.contarUrgencia('hoy');
+  }
+
+  get asignadasSinAtender(): number {
+    return this.repartidas.reduce((s, r) => s + r.sinGestionar, 0);
   }
 
   /** Cuántos hay de ese tipo en la cola: la pastilla cuenta lo que se verá al pulsarla. */
   contar(tipo: string): number {
-    return this.colaSinDia
-      .filter((c) => !this.filtroDia || (c.cuando || '').slice(0, 10) === this.filtroDia)
-      .filter((c) => c.tipo === tipo).length;
+    return this.colaSinDia.filter((c) => this.delDia(c) && c.tipo === tipo).length;
   }
 
   /**
@@ -349,7 +402,6 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
 
   alternarSoloInfo(): void {
     this.soloConInfo = !this.soloConInfo;
-    this.pagina = 0;
   }
 
   /** Lo que necesita el cliente, en palabras del asesor. */
@@ -385,9 +437,7 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   }
 
   contarObjetivo(objetivo: string): number {
-    return this.colaSinDia
-      .filter((c) => !this.filtroDia || (c.cuando || '').slice(0, 10) === this.filtroDia)
-      .filter((c) => c.objetivo === objetivo).length;
+    return this.colaSinDia.filter((c) => this.delDia(c) && c.objetivo === objetivo).length;
   }
 
   get objetivosConCasos(): string[] {
@@ -395,14 +445,8 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
       .filter((o) => this.contarObjetivo(o) > 0 || this.filtroObjetivo === o);
   }
 
-  alternarObjetivo(objetivo: string): void {
-    this.filtroObjetivo = this.filtroObjetivo === objetivo ? '' : objetivo;
-    this.pagina = 0;
-  }
-
   alternarTipo(tipo: string): void {
     this.filtroTipo = this.filtroTipo === tipo ? '' : tipo;
-    this.pagina = 0;
   }
 
   // ---------- el reparto ----------
@@ -512,7 +556,12 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
       if ((c.diasVencida ?? 0) > 0) return `Vencida hace ${c.diasVencida} d`;
       return dia === hoy ? 'Vence hoy' : 'Vence mañana';
     }
-    if (dia !== hoy) return DIAS[new Date(c.cuando).getDay()].slice(0, 3);
+    if (dia !== hoy) {
+      const dias = Math.round((new Date(dia + 'T00:00:00').getTime() - new Date(hoy + 'T00:00:00').getTime()) / 86400000);
+      if (dias === -1) return 'desde ayer';
+      if (dias === 1) return 'mañana';
+      return dias < 0 ? `hace ${-dias} días` : `en ${dias} días`;
+    }
     const m = this.minutosPara(c);
     if (m > 90) return `en ${Math.floor(m / 60)} h ${m % 60} min`;
     if (m > 0) return `en ${m} min`;
@@ -640,6 +689,21 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
     if (clave === BotAgendaComponent.iso(BotAgendaComponent.enDias(-1))) return `ayer, ${largo}`;
     if (clave === BotAgendaComponent.iso(BotAgendaComponent.enDias(1))) return `mañana, ${largo}`;
     return largo;
+  }
+
+  fechaCorta(iso?: string): string {
+    if (!iso) return '—';
+    const clave = iso.slice(0, 10);
+    if (clave === BotAgendaComponent.iso(new Date())) return 'Hoy';
+    if (clave === BotAgendaComponent.iso(BotAgendaComponent.enDias(-1))) return 'Ayer';
+    if (clave === BotAgendaComponent.iso(BotAgendaComponent.enDias(1))) return 'Mañana';
+    const d = new Date(clave + 'T00:00:00');
+    return `${DIAS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
+  }
+
+  motivoDistinto(c: CasoAgendaBot): string {
+    const m = this.etiquetaMotivo(c.motivo);
+    return m && m.toLowerCase() !== TIPOS[c.tipo].rotulo.toLowerCase() ? m : '';
   }
 
   soles(n?: number): string {

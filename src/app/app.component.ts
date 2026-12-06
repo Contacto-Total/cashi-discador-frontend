@@ -736,6 +736,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.toast.info(`${payload.titulo}: ${payload.mensaje}`, 8000);
         break;
       case 'BOT_AGENDA_RECORDATORIO':
+      case 'BOT_AGENDA_PENDIENTE':
         this.toast.warning(`${payload.titulo}: ${payload.mensaje}`, 12000);
         break;
       case 'BOT_AGENDA_FIN':
