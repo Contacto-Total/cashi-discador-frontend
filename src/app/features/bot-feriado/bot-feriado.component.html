@@ -18,41 +18,50 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         @if (vista === 'colas') {
-          <button type="button" (click)="abrirNuevaCola()" [class]="ui.botonPrimario">
-            <lucide-angular name="plus" [size]="15" class="block"></lucide-angular>
-            Nueva cola
-          </button>
-        }
+      @let r = resumenColas;
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#e6e9ee] bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <span class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">Colas</span>
+          <strong class="text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{{ r.colas | number }}</strong>
+          <span [class]="ui.ayuda">{{ r.activas | number }} activa(s)</span>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#e6e9ee] bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <span class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">Clientes en cola</span>
+          <strong class="text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{{ r.clientes | number }}</strong>
+          <span [class]="ui.ayuda">En todas las colas</span>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#e6e9ee] bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <span class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">Por llamar</span>
+          <strong class="text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums text-[#b45309] dark:text-amber-300">{{ r.pendientes | number }}</strong>
+          <span [class]="ui.ayuda">{{ r.enLlamada | number }} en llamada ahora</span>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-[#e6e9ee] bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <span class="text-[11px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">Llamados</span>
+          <strong class="text-[24px] font-extrabold leading-none tracking-[-0.02em] tabular-nums text-[#15803d] dark:text-emerald-400">{{ r.llamados | number }}</strong>
+          <span class="flex items-center gap-2">
+            <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-[#eef1f5] dark:bg-slate-800">
+              <span class="block h-full rounded-full bg-[#15803d] dark:bg-emerald-400" [style.width.%]="r.avance"></span>
+            </span>
+            <span [class]="ui.ayuda + ' tabular-nums'">{{ r.avance }}%</span>
+          </span>
+        </div>
       </div>
-    </div>
 
-    <div class="flex flex-wrap gap-2" role="tablist">
-      <button type="button" role="tab" (click)="irA('colas')" [attr.aria-selected]="vista === 'colas'"
-              [class]="vista === 'colas' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
-        <lucide-angular name="list-checks" [size]="15" class="block"></lucide-angular> Colas
-      </button>
-      <button type="button" role="tab" (click)="irA('calendario')" [attr.aria-selected]="vista === 'calendario'"
-              [class]="vista === 'calendario' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
-        <lucide-angular name="calendar-days" [size]="15" class="block"></lucide-angular> Calendario de feriados
-      </button>
-      <button type="button" role="tab" (click)="irA('solicitudes')" [attr.aria-selected]="vista === 'solicitudes'"
-              [class]="vista === 'solicitudes' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
-        <lucide-angular name="headset" [size]="15" class="block"></lucide-angular> Solicitudes de asesor
-      </button>
-      <button type="button" role="tab" (click)="irA('reporte')" [attr.aria-selected]="vista === 'reporte'"
-              [class]="vista === 'reporte' ? ui.botonSecundarioAlto + ' ' + ui.botonMarcado : ui.botonSecundarioAlto">
-        <lucide-angular name="bar-chart-3" [size]="15" class="block"></lucide-angular> Reporte
-      </button>
-    </div>
-  </div>
-
-  <div class="flex flex-col gap-4 px-7 py-5">
-
-    @if (vista === 'colas') {
-      <div [class]="ui.info">
-        <lucide-angular name="info" [size]="15" class="mt-px block shrink-0"></lucide-angular>
-        <span>Una cola se crea en pausa. El bot solo llama a las colas <strong>iniciadas</strong>, el día del feriado y dentro de su horario.
-          Para probar en una llamada real usa <strong>Llamada de prueba</strong>: llama solo a tu celular con los datos de un cliente de la cola, aunque la cola esté en pausa.</span>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex rounded-lg bg-[#eef1f5] p-[3px] dark:bg-slate-800" role="group" aria-label="Estado de la cola">
+          @for (e of estadosCola; track e.valor) {
+            <button type="button" (click)="filtroEstadoCola = e.valor" [attr.aria-pressed]="filtroEstadoCola === e.valor"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-semibold transition-colors"
+                    [ngClass]="filtroEstadoCola === e.valor ? 'bg-white text-[#0f172a] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-[#5f6c80] hover:text-[#0f172a] dark:text-slate-400'">
+              {{ e.etiqueta }}
+              <span class="tabular-nums text-[11px] opacity-70">{{ cuentaEstado(e.valor) }}</span>
+            </button>
+          }
+        </div>
+        <label class="relative ml-auto block w-full max-w-[300px]">
+          <lucide-angular name="search" [size]="14" class="pointer-events-none absolute left-3 top-1/2 block -translate-y-1/2 text-[#5f6c80]"></lucide-angular>
+          <input type="search" [(ngModel)]="buscarCola" placeholder="Buscar cola, subcartera o feriado" aria-label="Buscar cola" [class]="ui.campo + ' !pl-8'">
+        </label>
       </div>
 
       <div class="overflow-x-auto rounded-xl border border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -61,45 +70,64 @@
             <tr>
               <th [class]="ui.th">Cola</th>
               <th [class]="ui.th">Feriado</th>
-              <th [class]="ui.th">Subcartera</th>
-              <th [class]="ui.th">Filtros</th>
-              <th [class]="ui.thDerecha">Clientes</th>
-              <th [class]="ui.thDerecha">Pendientes</th>
-              <th [class]="ui.thDerecha">En llamada</th>
-              <th [class]="ui.thDerecha">Llamados</th>
+              <th [class]="ui.th">Subcartera y filtros</th>
+              <th [class]="ui.th + ' min-w-[200px]'">Avance</th>
               <th [class]="ui.th">Estado</th>
               <th [class]="ui.thDerecha">Acciones</th>
             </tr>
           </thead>
           <tbody>
             @if (cargandoColas && !colas.length) {
-              <tr><td [class]="ui.td" colspan="10"><span [class]="ui.ayuda">Cargando colas…</span></td></tr>
+              <tr><td [class]="ui.td" colspan="6"><span [class]="ui.ayuda">Cargando colas…</span></td></tr>
             } @else if (!colas.length) {
-              <tr><td [class]="ui.td" colspan="10"><span [class]="ui.ayuda">Aún no hay colas. Registra el feriado en el calendario y crea una con «Nueva cola».</span></td></tr>
+              <tr><td [class]="ui.td" colspan="6">
+                <div class="flex flex-col items-center gap-2 py-8 text-center">
+                  <lucide-angular name="list-checks" [size]="28" class="block text-[#94a3b8]"></lucide-angular>
+                  <strong class="text-[14px]">Aún no hay colas</strong>
+                  <span [class]="ui.ayuda">Registra el día en el calendario y crea una con «Nueva cola».</span>
+                </div>
+              </td></tr>
+            } @else if (!colasVisibles.length) {
+              <tr><td [class]="ui.td" colspan="6"><span [class]="ui.ayuda">Ninguna cola coincide con la búsqueda.</span></td></tr>
             }
-            @for (c of colas; track c.id) {
-              <tr [ngClass]="{'bg-[#f8fafc] dark:bg-slate-800/40': colaDetalle?.id === c.id}">
+            @for (c of colasVisibles; track c.id) {
+              <tr class="transition-colors hover:bg-[#f8fafc] dark:hover:bg-slate-800/40"
+                  [ngClass]="{'bg-[#f8fafc] dark:bg-slate-800/40': colaDetalle?.id === c.id}">
                 <td [class]="ui.td">
                   <div class="font-semibold">{{ c.nombre }}</div>
                   <div [class]="ui.ayuda">#{{ c.id }} · {{ c.intentosMaximos }} intento(s) · {{ c.usuario || '—' }}</div>
                 </td>
                 <td [class]="ui.td">
-                  <div class="whitespace-nowrap">{{ c.fecha | date:'dd/MM/yyyy' }}</div>
-                  <div [class]="ui.ayuda">{{ c.nombreFeriado || 'Sin feriado registrado' }}</div>
-                  @if (esHoy(c)) { <span [class]="ui.chipAzul">Hoy</span> }
-                  @if (!c.feriadoActivo) { <span [class]="ui.chipAviso">Feriado inactivo</span> }
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="whitespace-nowrap font-medium">{{ c.fecha | date:'EEE dd/MM/yyyy' }}</span>
+                    @if (esHoy(c)) { <span [class]="ui.chipAzul">Hoy</span> }
+                  </div>
+                  <div [class]="ui.ayuda">{{ c.nombreFeriado || 'Sin día registrado' }}</div>
+                  @if (!c.feriadoActivo) { <span [class]="ui.chipAviso + ' mt-1'">Día inactivo</span> }
                 </td>
-                <td [class]="ui.td">{{ c.nombreSubcartera || ('#' + c.idSubcartera) }}</td>
-                <td [class]="ui.td"><span [class]="ui.ayuda">{{ textoFiltros(c) }}</span></td>
-                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.total | number }}</td>
-                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.pendientes | number }}</td>
-                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.enLlamada | number }}</td>
-                <td [class]="ui.td + ' text-right tabular-nums'">{{ c.completadas | number }} <span [class]="ui.ayuda">({{ avance(c) }}%)</span></td>
+                <td [class]="ui.td + ' max-w-[280px]'">
+                  <div class="font-medium">{{ c.nombreSubcartera || ('#' + c.idSubcartera) }}</div>
+                  <div [class]="ui.ayuda + ' line-clamp-2'" [title]="textoFiltros(c)">{{ textoFiltros(c) }}</div>
+                </td>
+                <td [class]="ui.td">
+                  <div class="flex items-center gap-2">
+                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-[#eef1f5] dark:bg-slate-800">
+                      <span class="block h-full rounded-full bg-[#15803d] dark:bg-emerald-400" [style.width.%]="avance(c)"></span>
+                    </span>
+                    <span class="w-10 text-right text-[12px] font-semibold tabular-nums">{{ avance(c) }}%</span>
+                  </div>
+                  <div [class]="ui.ayuda + ' mt-1 tabular-nums'">
+                    {{ c.completadas | number }} de {{ c.total | number }} llamados · {{ c.pendientes | number }} por llamar
+                    @if (c.enLlamada) { · <span class="font-semibold text-[#1d4ed8] dark:text-blue-300">{{ c.enLlamada }} en llamada</span> }
+                  </div>
+                </td>
                 <td [class]="ui.td">
                   @if (c.estado === 'ACTIVA') {
-                    <span class="inline-flex h-6 items-center gap-1 rounded-full bg-[#dcfce7] px-2.5 text-xs font-semibold text-[#15803d] dark:bg-green-950/50 dark:text-green-300">Activa</span>
+                    <span class="inline-flex h-6 items-center gap-1.5 rounded-full bg-[#dcfce7] px-2.5 text-xs font-semibold text-[#15803d] dark:bg-green-950/50 dark:text-green-300">
+                      <span class="h-1.5 w-1.5 rounded-full bg-[#16a34a]"></span>Activa
+                    </span>
                   } @else {
-                    <span [class]="ui.chip">En pausa</span>
+                    <span [class]="ui.chip"><span class="h-1.5 w-1.5 rounded-full bg-[#94a3b8]"></span>En pausa</span>
                   }
                 </td>
                 <td [class]="ui.td">
@@ -114,15 +142,17 @@
                       </button>
                     }
                     @if (!esPasada(c)) {
-                      <button type="button" (click)="abrirPrueba(c)" [class]="ui.botonSecundario" title="Llamada de prueba a tu celular">
-                        <lucide-angular name="phone-call" [size]="13" class="block"></lucide-angular> Llamada de prueba
+                      <button type="button" (click)="abrirPrueba(c)" [class]="ui.botonIcono" title="Llamada de prueba a tu celular" aria-label="Llamada de prueba">
+                        <lucide-angular name="phone-call" [size]="14" class="block"></lucide-angular>
                       </button>
                       <button type="button" (click)="rearmar(c)" [class]="ui.botonIcono" title="Añadir clientes nuevos de la subcartera" aria-label="Actualizar clientes">
                         <lucide-angular name="refresh-cw" [size]="14" class="block"></lucide-angular>
                       </button>
                     }
-                    <button type="button" (click)="verDetalle(c)" [class]="ui.botonIcono" title="Ver clientes" aria-label="Ver clientes">
-                      <lucide-angular name="eye" [size]="14" class="block"></lucide-angular>
+                    <button type="button" (click)="verDetalle(c)" [class]="ui.botonIcono"
+                            [ngClass]="{'!border-[#2563eb] !text-[#1d4ed8]': colaDetalle?.id === c.id}"
+                            [title]="colaDetalle?.id === c.id ? 'Ocultar clientes' : 'Ver clientes'" aria-label="Ver clientes">
+                      <lucide-angular [name]="colaDetalle?.id === c.id ? 'eye-off' : 'eye'" [size]="14" class="block"></lucide-angular>
                     </button>
                     <button type="button" (click)="eliminar(c)" [disabled]="c.estado === 'ACTIVA'" [class]="ui.botonIconoPeligro" title="Eliminar cola" aria-label="Eliminar cola">
                       <lucide-angular name="trash-2" [size]="14" class="block"></lucide-angular>
@@ -136,22 +166,37 @@
       </div>
 
       @if (colaDetalle) {
+        @let k = conteoContactos;
         <section [class]="ui.tarjeta">
-          <div class="flex items-center justify-between gap-2">
-            <h3 [class]="ui.tituloPaso">Clientes de «{{ colaDetalle.nombre }}»</h3>
-            <button type="button" (click)="cerrarDetalle()" [class]="ui.cerrar" aria-label="Cerrar">
-              <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
-            </button>
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex flex-col gap-1">
+              <h3 [class]="ui.tituloPaso">Clientes de «{{ colaDetalle.nombre }}»</h3>
+              <span [class]="ui.ayuda">{{ colaDetalle.nombreSubcartera }} · {{ colaDetalle.fecha | date:'EEE dd/MM/yyyy' }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span [class]="ui.chipAviso">{{ k.pendientes | number }} por llamar</span>
+              <span [class]="ui.chipAzul">{{ k.enLlamada | number }} en llamada</span>
+              <span [class]="ui.chip">{{ k.terminados | number }} terminados</span>
+              <button type="button" (click)="cerrarDetalle()" [class]="ui.cerrar" aria-label="Cerrar">
+                <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
+              </button>
+            </div>
           </div>
           @if (cargandoContactos) {
             <p [class]="ui.ayuda + ' !m-0'">Cargando…</p>
           } @else {
-            <p [class]="ui.ayuda + ' !m-0'">Se muestran hasta 500 clientes; las pruebas salen primero.</p>
-            <div class="max-h-[420px] overflow-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="relative block w-full max-w-[320px]">
+                <lucide-angular name="search" [size]="14" class="pointer-events-none absolute left-3 top-1/2 block -translate-y-1/2 text-[#5f6c80]"></lucide-angular>
+                <input type="search" [(ngModel)]="buscarContacto" placeholder="Buscar por nombre, documento o teléfono" aria-label="Buscar cliente" [class]="ui.campo + ' !pl-8'">
+              </label>
+              <span [class]="ui.ayuda">Se muestran hasta 500 clientes; las pruebas salen primero.</span>
+            </div>
+            <div class="max-h-[460px] overflow-auto rounded-lg border border-[#eef1f5] dark:border-slate-800">
               <table class="w-full border-collapse">
-                <thead>
+                <thead class="sticky top-0 z-10">
                   <tr>
-                    <th [class]="ui.th">Documento</th>
+                    <th [class]="ui.th">Cliente</th>
                     <th [class]="ui.th">Teléfono</th>
                     <th [class]="ui.th">Estado</th>
                     <th [class]="ui.thDerecha">Intentos</th>
@@ -161,18 +206,29 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (k of contactos; track k.id) {
-                    <tr>
-                      <td [class]="ui.td">{{ k.documento || '—' }} @if (k.prueba) { <span [class]="ui.chipAviso">Prueba</span> }</td>
-                      <td [class]="ui.td + ' tabular-nums'">{{ k.telefono }}</td>
-                      <td [class]="ui.td">{{ k.estado }}</td>
-                      <td [class]="ui.td + ' text-right tabular-nums'">{{ k.intentos }}/{{ k.maxIntentos }}</td>
-                      <td [class]="ui.td">{{ etiquetaResultado(k.resultado) }}</td>
-                      <td [class]="ui.td">{{ k.proximoIntentoAt ? (k.proximoIntentoAt | date:'dd/MM HH:mm') : '—' }}</td>
+                  @for (c of contactosVisibles; track c.id) {
+                    <tr class="hover:bg-[#f8fafc] dark:hover:bg-slate-800/40">
                       <td [class]="ui.td">
-                        @if (k.uuidUltimaLlamada) {
+                        <div class="flex items-center gap-2.5">
+                          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eff5ff] text-[11px] font-bold text-[#1d4ed8] dark:bg-blue-950 dark:text-blue-300" aria-hidden="true">{{ iniciales(c.nombreCliente) }}</span>
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                              <span class="truncate font-semibold">{{ c.nombreCliente || 'Sin nombre registrado' }}</span>
+                              @if (c.prueba) { <span [class]="ui.chipAviso">Prueba</span> }
+                            </div>
+                            <div [class]="ui.ayuda + ' tabular-nums'">{{ c.documento || '—' }}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td [class]="ui.td + ' tabular-nums'">{{ c.telefono }}</td>
+                      <td [class]="ui.td"><span [class]="tonoEstadoContacto(c.estado)">{{ etiquetaEstadoContacto(c.estado) }}</span></td>
+                      <td [class]="ui.td + ' text-right tabular-nums'">{{ c.intentos }}/{{ c.maxIntentos }}</td>
+                      <td [class]="ui.td">{{ etiquetaResultado(c.resultado) }}</td>
+                      <td [class]="ui.td + ' tabular-nums'">{{ c.proximoIntentoAt ? (c.proximoIntentoAt | date:'dd/MM HH:mm') : '—' }}</td>
+                      <td [class]="ui.td">
+                        @if (c.uuidUltimaLlamada) {
                           <div class="flex justify-end">
-                            <button type="button" (click)="verLlamada(k)" [class]="ui.botonSecundario">
+                            <button type="button" (click)="verLlamada(c)" [class]="ui.botonSecundario">
                               <lucide-angular name="audio-lines" [size]="13" class="block"></lucide-angular> Ver llamada
                             </button>
                           </div>
@@ -180,7 +236,7 @@
                       </td>
                     </tr>
                   } @empty {
-                    <tr><td [class]="ui.td" colspan="7"><span [class]="ui.ayuda">La cola no tiene clientes.</span></td></tr>
+                    <tr><td [class]="ui.td" colspan="7"><span [class]="ui.ayuda">{{ contactos.length ? 'Ningún cliente coincide con la búsqueda.' : 'La cola no tiene clientes.' }}</span></td></tr>
                   }
                 </tbody>
               </table>
