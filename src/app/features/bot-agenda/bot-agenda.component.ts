@@ -503,6 +503,25 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
     return dia >= BotAgendaComponent.iso(BotAgendaComponent.enDias(-1));
   }
 
+  asesorDelCaso(c: CasoAgendaBot): RepartoAsesor | undefined {
+    if (!c.idAgenteAsignado) return undefined;
+    const ficha = this.asesores.find((a) => a.id === c.idAgenteAsignado);
+    const suyas = this.casos.filter((x) => x.tipo === 'PROMESA' && x.idAgenteAsignado === c.idAgenteAsignado
+      && this.enLaColumna(x));
+    return {
+      idAgente: c.idAgenteAsignado,
+      nombre: c.nombreAsignado ?? ficha?.nombre ?? 'Sin nombre',
+      subcartera: ficha?.subcartera ?? '',
+      cuantas: suyas.length,
+      monto: suyas.reduce((s, x) => s + (x.monto ?? 0), 0),
+      sinGestionar: suyas.filter((x) => x.seguimiento !== 'COMPLETADO').length,
+    };
+  }
+
+  otrasPromesas(r: RepartoAsesor, c: CasoAgendaBot): CasoAgendaBot[] {
+    return this.promesasDe(r).filter((x) => !this.mismo(x, c));
+  }
+
   /** Las promesas de un asesor, incluida la que dejó vencer ayer: es el control de ella. */
   promesasDe(r: RepartoAsesor): CasoAgendaBot[] {
     return this.casos
