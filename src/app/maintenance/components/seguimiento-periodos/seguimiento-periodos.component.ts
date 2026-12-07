@@ -2,15 +2,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { MenuPermissionService } from '../../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
   CAMPOS_SEGMENTO,
   CoberturaSeguimiento,
-  DiagnosticoReparto,
   ESTADOS_SEGMENTO,
-  ETIQUETAS_SUBLISTA,
-  RecalculoReparto,
   SeguimientoPeriodo
 } from '../../../core/models/seguimiento.model';
 import { CampaignAdminService, GrupoAsesor } from '../../../core/services/campaign-admin.service';
@@ -24,10 +22,16 @@ import { Tenant } from '../../models/tenant.model';
 import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
 
 /**
- * Seguimiento: la única pantalla de configuración del módulo.
+ * Seguimiento: configuración del módulo. Los períodos y los horarios.
  *
- * El diseño sigue los prototipos aprobados Main.dc.html y Cobertura.dc.html
- * (punto 3 del plan del 04/12). Lo que se quitó, y por qué:
+ * COBERTURA Y EL RECÁLCULO DEL REPARTO SE FUERON A SU PROPIA PANTALLA
+ * (seguimiento-cobertura). No son configuración: son lo que el supervisor mira
+ * mientras su equipo trabaja, y eso se deja abierto refrescándose solo. Aquí
+ * quedan los dos caminos hacia ella: el nombre de un período ACTIVO y su botón
+ * «Cobertura».
+ *
+ * El diseño sigue el prototipo aprobado Main.dc.html (punto 3 del plan del
+ * 04/12), con los colores y la tipografía del sistema. Lo que se quitó, y por qué:
  *
  *  - LA TARJETA MINIDISCADOR, con su interruptor: ya no hay nada que prender. El
  *    marcado lo gobiernan el período ACTIVO, el corte horario y el botón del
@@ -54,10 +58,6 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
  *    volver a escribir Mañana/Tarde 1/Tarde 2 cada mes. Sin ningún horario
  *    activo el asesor no ve la tarjeta: la ventana se abre poniendo horarios.
  *
- * La baja manual del padrón vive dentro de Cobertura, no en una pestaña aparte:
- * se saca a un cliente mirando el avance del día, que es cuando se nota que
- * alguien no debería estar en la lista.
- *
  * Reemplaza a horarios-recordatorios, que además editaba las reglas de promesas
  * en configuracion_recordatorio_subcartera; esas reglas ahora viven en el
  * período y esa tabla quedó huérfana.
@@ -67,7 +67,11 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
   standalone: true,
   imports: [CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './seguimiento-periodos.component.html',
-  styleUrls: ['./seguimiento-periodos.component.css']
+  styleUrls: ['./seguimiento-periodos.component.css'],
+  // cashi-pantalla trae los colores de estado (--ok, --am, --ro, --info, --campo),
+  // que solo existen dentro de ella, y font-cashi la tipografía del rediseño. Sin
+  // estas dos clases el CSS del componente se queda sin la mitad de sus tokens.
+  host: { class: 'cashi-pantalla font-cashi' }
 })
 export class SeguimientoPeriodosComponent implements OnInit {
 
@@ -80,7 +84,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   readonly camposSegmento = CAMPOS_SEGMENTO;
   readonly estadosSegmento = ESTADOS_SEGMENTO;
-  readonly etiquetasSublista = ETIQUETAS_SUBLISTA;
 
   tab: 'periodos' | 'horarios' = 'periodos';
 
@@ -93,15 +96,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   periodos: SeguimientoPeriodo[] = [];
   grupos: GrupoAsesor[] = [];
-  cobertura: CoberturaSeguimiento | null = null;
-  periodoCobertura: number | null = null;
-
-  // ==================== CESE E INGRESO (REQ-023) ====================
-
-  /** Lo que el sistema señaló: no movió nada. Mover es el botón. */
-  diagnostico: DiagnosticoReparto | null = null;
-  vistaPrevia: RecalculoReparto | null = null;
-  recalculando = false;
 
   loading = false;
   saving = false;
@@ -122,6 +116,7 @@ export class SeguimientoPeriodosComponent implements OnInit {
   horarioForm: ConfiguracionHorarioRecordatorio = this.horarioVacio();
 
   constructor(
+    private router: Router,
     private seguimientoService: SeguimientoService,
     private campaignAdminService: CampaignAdminService,
     private recordatoriosService: RecordatoriosService,
@@ -145,7 +140,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.filteredSubPortfolios = [];
     this.periodos = [];
     this.horarios = [];
-    this.cobertura = null;
 
     if (!this.selectedTenant) return;
     this.portfolioService.getPortfoliosByTenant(this.selectedTenant).subscribe({
@@ -159,7 +153,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.filteredSubPortfolios = [];
     this.periodos = [];
     this.horarios = [];
-    this.cobertura = null;
 
     if (!this.selectedPortfolio) return;
     this.portfolioService.getActiveSubPortfoliosByPortfolio(this.selectedPortfolio).subscribe({
@@ -169,10 +162,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
   }
 
   onSubcarteraChange(): void {
-    this.cobertura = null;
-    this.periodoCobertura = null;
-    this.diagnostico = null;
-    this.vistaPrevia = null;
     this.error = null;
     if (!this.selectedSubcartera) {
       this.periodos = [];
@@ -398,9 +387,9 @@ export class SeguimientoPeriodosComponent implements OnInit {
         // cuando la lista salía con cero clientes (pasa si el padrón no tiene a nadie
         // con promesa en ventana). El aviso definitivo lo pone la cobertura, que es
         // la que sabe cuántos items hay de verdad.
-        this.aviso = 'Período activado. Cargando la cobertura de hoy…';
+        this.aviso = 'Período activado. Calculando el reparto de hoy…';
         this.cargarPeriodos();
-        this.verCobertura(p, true);
+        this.avisarDelReparto(p.id!);
       },
       error: err => {
         this.saving = false;
@@ -447,12 +436,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.seguimientoService.regenerarListaDeHoy(p.id).subscribe({
       next: () => {
         this.saving = false;
-        // HALLAZGO 4.9: antes el aviso final lo pisaba el de verCobertura, que dice
+        // HALLAZGO 4.9: antes el aviso final lo pisaba el del reparto, que dice
         // "Período activado…". Regenerar NO activa nada: rehace la lista del día de
         // un período que ya estaba activo, y decir "activado" hacía pensar al
         // supervisor que había vuelto a arrancar el mes.
         this.aviso = 'Lista de hoy regenerada.';
-        this.verCobertura(p, true, 'Lista de hoy regenerada.');
+        this.avisarDelReparto(p.id!, 'Lista de hoy regenerada.');
       },
       error: err => {
         this.saving = false;
@@ -464,31 +453,49 @@ export class SeguimientoPeriodosComponent implements OnInit {
   // ==================== COBERTURA ====================
 
   /**
+   * COBERTURA ABRE SU PANTALLA, no una tarjeta al pie de esta.
+   *
+   * Lo que el supervisor mira de un mes en marcha —cuántos clientes se repartieron,
+   * cómo va cada sublista, cómo va cada asesor y si hay que recalcular el reparto—
+   * no es configuración y no se mira una vez: se deja abierto mientras el equipo
+   * trabaja. Ahí se refresca solo y las cifras van avanzando a la vista.
+   *
+   * Se llega abriendo el período del mes o con su botón; las dos cosas pasan por
+   * aquí.
+   */
+  verCobertura(p: SeguimientoPeriodo): void {
+    if (!p.id) return;
+    this.router.navigate(['/admin/maintenance/seguimiento-periodos/cobertura', p.id]);
+  }
+
+  /**
+   * LO QUE DE VERDAD PASÓ AL ACTIVAR O AL REGENERAR, con los números a la vista.
+   *
+   * Se pide la cobertura solo para contar: "activado" a secas no dice si la lista
+   * salió con clientes, y una lista vacía con el período encendido es justo el caso
+   * en el que el supervisor tiene que volver a revisar las sublistas. La pantalla
+   * de Cobertura no se abre sola: a dónde ir lo decide él.
+   *
    * @param encabezado lo que de verdad pasó, cuando no fue "activar". Regenerar la
    *        lista de un período que YA estaba activo no lo activa otra vez, y decir
    *        "Período activado" hacía pensar que el mes había vuelto a arrancar
    *        (hallazgo 4.9).
    */
-  verCobertura(p: SeguimientoPeriodo, avisarDelReparto = false, encabezado?: string): void {
-    if (!p.id) return;
-    this.periodoCobertura = p.id;
-    this.vistaPrevia = null;
-    this.seguimientoService.cobertura(p.id).subscribe({
+  private avisarDelReparto(idPeriodo: number, encabezado?: string): void {
+    this.seguimientoService.cobertura(idPeriodo).subscribe({
       next: c => {
-        this.cobertura = c;
-        if (avisarDelReparto) {
-          const resumen = this.resumenDelReparto(c);
-          this.aviso = encabezado
-            ? encabezado + ' ' + resumen.replace(/^Período activado[,:]?\s*/, '')
-            : resumen;
-        }
+        const resumen = this.resumenDelReparto(c);
+        this.aviso = encabezado
+          ? encabezado + ' ' + resumen.replace(/^Período activado[,:]?\s*/, '')
+          : resumen;
       },
-      error: () => this.error = 'No se pudo cargar la cobertura'
+      // Que no se pueda contar no es un fallo de la activación, que ya salió bien:
+      // se deja el aviso que puso quien llamó y Cobertura dirá el resto.
+      error: () => {}
     });
-    this.cargarDiagnostico(p.id);
   }
 
-  /** Lo que de verdad pasó al activar o regenerar, con los números a la vista. */
+  /** El resumen en una línea, con el caso vacío dicho como lo que es. */
   private resumenDelReparto(c: CoberturaSeguimiento | null): string {
     const items = c?.lista?.totalItems ?? 0;
     const asesores = c?.lista?.totalAsesores ?? 0;
@@ -502,80 +509,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
            + 'nadie tiene ficha vigente en Personal para esta subcartera.';
     }
     return `Período activado: ${items} cliente(s) repartidos entre ${asesores} asesor(es).`;
-  }
-
-  // ==================== CESE E INGRESO (REQ-023) ====================
-
-  /**
-   * El diagnóstico solo señala. Un fallo aquí no es un error de la pantalla:
-   * la cobertura se sigue viendo y el aviso simplemente no aparece.
-   */
-  private cargarDiagnostico(idPeriodo: number): void {
-    this.diagnostico = null;
-    this.seguimientoService.diagnosticoReparto(idPeriodo).subscribe({
-      next: d => this.diagnostico = d,
-      error: () => this.diagnostico = null
-    });
-  }
-
-  verVistaPrevia(): void {
-    if (!this.periodoCobertura) return;
-    this.recalculando = true;
-    this.seguimientoService.vistaPreviaRecalculo(this.periodoCobertura).subscribe({
-      next: r => {
-        this.recalculando = false;
-        this.vistaPrevia = r;
-        if (r.movimientos.length === 0) {
-          this.aviso = 'No hay nada que mover: ningún cliente se puede reasignar sin romper una '
-                     + 'promesa o una gestión ya conectada.';
-        }
-      },
-      error: err => {
-        this.recalculando = false;
-        this.error = err?.error?.mensaje || 'No se pudo calcular la vista previa';
-      }
-    });
-  }
-
-  /**
-   * Aplica el recálculo. Se confirma porque mueve clientes de un asesor a otro
-   * en medio del mes y eso le cambia la lista a gente que está trabajando.
-   */
-  recalcular(): void {
-    if (!this.periodoCobertura || !this.vistaPrevia) return;
-    const n = this.vistaPrevia.movimientos.length;
-    if (n === 0) return;
-    if (!confirm(
-      `¿Mover ${n} cliente(s) de asesor?\n\n`
-      + 'Los asesores que los reciben los ven en su lista desde la próxima vuelta del '
-      + 'minidiscador, y les sale el aviso en su tarjeta. No se toca ningún cliente con '
-      + 'promesa en juego ni con gestión conectada este mes.'
-    )) return;
-
-    this.recalculando = true;
-    this.seguimientoService.recalcularReparto(this.periodoCobertura).subscribe({
-      next: r => {
-        this.recalculando = false;
-        this.vistaPrevia = null;
-        this.aviso = `${r.movimientos.length} cliente(s) reasignados.`;
-        const id = this.periodoCobertura!;
-        this.cargarDiagnostico(id);
-        this.verCoberturaDeNuevo();
-      },
-      error: err => {
-        this.recalculando = false;
-        this.error = err?.error?.mensaje || 'No se pudo recalcular el reparto';
-      }
-    });
-  }
-
-  /** Refresca los indicadores de Cobertura después de un recálculo. */
-  private verCoberturaDeNuevo(): void {
-    if (!this.periodoCobertura) return;
-    this.seguimientoService.cobertura(this.periodoCobertura).subscribe({
-      next: c => this.cobertura = c,
-      error: () => {}
-    });
   }
 
   // ==================== HORARIOS ====================
@@ -710,10 +643,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     }
   }
 
-  etiquetaSublista(sublista: string): string {
-    return this.etiquetasSublista[sublista] || sublista;
-  }
-
   /** El nombre de la subcartera elegida, para el título de las pantallas. */
   get nombreSubcartera(): string {
     const s = this.filteredSubPortfolios.find(x => x.id === this.selectedSubcartera);
@@ -721,68 +650,10 @@ export class SeguimientoPeriodosComponent implements OnInit {
   }
 
   /**
-   * El color de cada barra del desglose por sublista, como en el prototipo: azul
-   * las vigentes, violeta las rotas y verde el contacto directo.
-   */
-  claseBarraSublista(sublista: string): string {
-    switch (sublista) {
-      case 'VIGENTE': return 'sp-barra-vigente';
-      case 'ROTA': return 'sp-barra-rota';
-      case 'CONTACTO_DIRECTO': return 'sp-barra-directo';
-      default: return '';
-    }
-  }
-
-  /**
-   * EL AVISO DE RECÁLCULO, EN UNA LÍNEA (3.1).
-   *
-   * Antes eran cuatro viñetas con nombres, contadores, "movibles" y dos párrafos
-   * de ayuda, y lo único que el supervisor tiene que decidir es si recalcula. Se
-   * dicen las dos cosas que lo obligan a hacerlo: dueños que ya no están y
-   * asesores que entraron sin clientes.
-   */
-  get avisoDeReparto(): string {
-    const cesados = this.diagnostico?.cesados?.length ?? 0;
-    const nuevos = this.diagnostico?.porDebajo?.length ?? 0;
-    const partes: string[] = [];
-    if (cesados > 0) {
-      partes.push(cesados === 1
-        ? '1 asesor que ya no está sigue siendo dueño de clientes'
-        : `${cesados} asesores que ya no están siguen siendo dueños de clientes`);
-    }
-    if (nuevos > 0) {
-      partes.push(nuevos === 1
-        ? '1 asesor tiene menos clientes de los que le tocan'
-        : `${nuevos} asesores tienen menos clientes de los que les tocan`);
-    }
-    const quienes = partes.length ? partes.join(' y ') : 'El reparto no está al día';
-    return `${quienes}. El sistema no mueve nada: recalcular es tu decisión.`;
-  }
-
-  /**
    * Con el período ACTIVO solo se puede tocar el bloque de MARCADO (hallazgo 4.1).
    * La pantalla deshabilita todo lo demás y lo dice.
    */
   soloMarcado = false;
-
-  /**
-   * El nombre del asesor por su id, para no mostrar "id 41" en pantalla.
-   *
-   * Sale de la cobertura, que ya trae el nombre de cada asesor con items hoy. Si
-   * no está —un cesado sin items— se cae al id, que es mejor que nada.
-   */
-  nombreAsesor(idAsesor: number | null | undefined): string {
-    if (idAsesor == null) return 'sin dueño';
-    const enCobertura = (this.cobertura?.asesores || [])
-      .find(a => a.idAsesor === idAsesor);
-    if (enCobertura?.asesor) return enCobertura.asesor;
-    const enDiagnostico = [
-      ...(this.diagnostico?.cesados || []),
-      ...(this.diagnostico?.porEncima || []),
-      ...(this.diagnostico?.porDebajo || [])
-    ].find(c => c.idAsesor === idAsesor);
-    return enDiagnostico?.nombre || ('id ' + idAsesor);
-  }
 
   /**
    * GUARDAR Y ACTIVAR, el único botón del formulario (3.1).
@@ -799,33 +670,9 @@ export class SeguimientoPeriodosComponent implements OnInit {
     });
   }
 
-  get totalReasignados(): number {
-    return this.cobertura?.reasignados ?? 0;
-  }
-
-  /**
-   * Hay algo que el supervisor tenga que resolver: un dueño cesado deja a sus
-   * clientes sin llamar, y un asesor nuevo entra con cero.
-   */
-  get hayQueRecalcular(): boolean {
-    return !!this.diagnostico?.requiereRecalculo;
-  }
-
   /** Todos los horarios apagados: la subcartera queda sin ventana de atención. */
   get sinHorarioActivo(): boolean {
     return this.horarios.length > 0 && !this.horarios.some(h => h.activo);
-  }
-
-  /** El trabajado del día: completadas sobre asignadas. */
-  avance(a: { asignados: number; completadas: number }): number {
-    if (!a.asignados) return 0;
-    return Math.round((a.completadas / a.asignados) * 100);
-  }
-
-  /** Lo mismo para una fila del desglose por sublista. */
-  avanceSublista(d: { total: number; completadas: number }): number {
-    if (!d.total) return 0;
-    return Math.round((d.completadas / d.total) * 100);
   }
 
   descartarAviso(): void {

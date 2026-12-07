@@ -410,6 +410,20 @@ export const routes: Routes = [
     canActivate: [authGuard, menuAccesoGuard]
   },
   {
+    // COBERTURA DEL DIA: pantalla propia, no una tarjeta al pie de la
+    // configuracion. Se entra abriendo el periodo del mes o con su boton, y se
+    // queda abierta refrescandose sola mientras el equipo trabaja.
+    //
+    // No es una opcion del menu, asi que menuAccesoGuard no encontraria su
+    // direccion en menu_item: declara de que pantalla depende y hereda su
+    // permiso, igual que /seguimiento con el Panel del asesor. Asi no hay que
+    // tocar Configuracion de Menu (que vive en BD) para estrenarla.
+    path: 'admin/maintenance/seguimiento-periodos/cobertura/:idPeriodo',
+    loadComponent: () => import('./maintenance/components/seguimiento-cobertura/seguimiento-cobertura.component').then(m => m.SeguimientoCoberturaComponent),
+    canActivate: [authGuard, menuAccesoGuard],
+    data: { acceso: '/admin/maintenance/seguimiento-periodos' }
+  },
+  {
     // Unica pantalla de configuracion del seguimiento: periodos + horarios.
     path: 'admin/maintenance/seguimiento-periodos',
     loadComponent: () => import('./maintenance/components/seguimiento-periodos/seguimiento-periodos.component').then(m => m.SeguimientoPeriodosComponent),

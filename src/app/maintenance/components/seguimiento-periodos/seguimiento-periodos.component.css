@@ -1,5 +1,14 @@
-/* Períodos de seguimiento. Mismos tokens que el resto de mantenimiento
-   (var(--token, fallback)) para que herede el tema claro/oscuro. */
+/* Períodos de seguimiento.
+
+   LOS COLORES SON LOS TOKENS DEL SISTEMA (src/cashi-ui.css), los mismos del Panel
+   del asesor: --card, --border, --foreground, --muted-foreground, --primary y los
+   de estado (--ok, --am, --ro, --info). Antes eran los tokens viejos de
+   mantenimiento con un color a mano de respaldo (var(--text-primary, #1e293b)) y
+   medio centenar de colores sueltos, con cincuenta líneas de :host-context(.dark)
+   repitiéndolo todo para el tema oscuro. Eso se fue: el token ya cambia solo.
+
+   Los colores de estado solo existen dentro de .cashi-pantalla, que es la clase
+   que el componente se pone en su elemento raíz. */
 
 .sp-contenedor {
   padding: 1.5rem;
@@ -10,17 +19,28 @@
   gap: 1.25rem;
 }
 
-/* ---------- Cabecera ---------- */
+/* ---------- Cabecera ----------
+   EL `!important` NO ES CAPRICHO. El tema antiguo (styles.css) fuerza con
+   !important el color de h1..h6, el fondo de `header`, el de `table`, `th` y
+   `td`, y el de los campos. Sin ganarle desde aqui, la mitad de esta pantalla se
+   quedaria con los colores viejos: la cabecera, una banda blanca; los titulos,
+   azul pizarra; y la tabla, fondo crema. Es lo mismo que hacen las clases del
+   rediseno, que llevan `!` por la misma razon. */
+.sp-cabecera {
+  background: transparent !important;
+  border: none !important;
+}
+
 .sp-cabecera h1 {
   font-size: 1.5rem;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--foreground) !important;
   margin: 0;
 }
 
 .sp-cabecera p {
   font-size: 0.875rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
   margin: 0.35rem 0 0 0;
   max-width: 70ch;
 }
@@ -49,21 +69,21 @@
 .sp-alerta button:hover { opacity: 1; }
 
 .sp-alerta-error {
-  background: #fef2f2;
-  border-left-color: #ef4444;
-  color: #991b1b;
+  background: var(--ro-bg);
+  border-left-color: var(--ro-pt);
+  color: var(--ro);
 }
 
 .sp-alerta-ok {
-  background: #f0fdf4;
-  border-left-color: #22c55e;
-  color: #166534;
+  background: var(--ok-bg);
+  border-left-color: var(--ok-pt);
+  color: var(--ok);
 }
 
 /* ---------- Tarjetas ---------- */
 .sp-tarjeta {
-  background: var(--card-bg, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 0.75rem;
   padding: 1.25rem;
 }
@@ -71,14 +91,14 @@
 .sp-tarjeta h2 {
   font-size: 1rem;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--foreground) !important;
   margin: 0 0 1rem 0;
 }
 
 .sp-tarjeta h3 {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--foreground) !important;
   margin: 1rem 0 0.5rem 0;
 }
 
@@ -108,7 +128,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
 }
 
 /* Las etiquetas del formulario van en minusculas, como en el prototipo. En
@@ -118,7 +138,7 @@
 .sp-modal-cuerpo label > span {
   font-size: 0.8125rem;
   font-weight: 400;
-  color: var(--text-primary, #334155);
+  color: var(--ink2);
 }
 
 /* 44 px de alto, como el prototipo: con 36 px los seis campos del bloque
@@ -130,10 +150,10 @@ input[type="time"] {
   height: 44px;
   box-sizing: border-box;
   padding: 0 0.75rem;
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--campo-ln) !important;
   border-radius: 0.5rem;
-  background: var(--input-bg, #ffffff);
-  color: var(--text-primary, #1e293b);
+  background: var(--campo) !important;
+  color: var(--foreground) !important;
   font-size: 0.875rem;
 }
 
@@ -145,40 +165,52 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   align-items: center;
   gap: 0.4rem;
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--border-color, #cbd5e1);
+  border: 1px solid var(--campo-ln);
   border-radius: 0.5rem;
-  background: var(--card-bg, #ffffff);
-  color: var(--text-primary, #334155);
+  background: var(--card);
+  color: var(--ink2);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
 
-.sp-btn:hover:not(:disabled) { background: var(--hover-bg, #f1f5f9); }
+.sp-btn:hover:not(:disabled) { background: var(--muted); }
 .sp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .sp-btn-chico { padding: 0.35rem 0.6rem; font-size: 0.8125rem; }
 
 .sp-btn-primario {
-  background: #16a34a;
-  border-color: #16a34a;
-  color: #ffffff;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
 }
-.sp-btn-primario:hover:not(:disabled) { background: #15803d; border-color: #15803d; }
+.sp-btn-primario:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 88%, #000);
+  border-color: color-mix(in srgb, var(--primary) 88%, #000);
+}
 
 .sp-btn-peligro {
   background: transparent;
-  border-color: #fca5a5;
-  color: #b91c1c;
+  border-color: var(--ro-ln);
+  color: var(--danger);
 }
-.sp-btn-peligro:hover:not(:disabled) { background: #fef2f2; }
+.sp-btn-peligro:hover:not(:disabled) { background: var(--ro-bg); }
 
 /* ---------- Tabla ---------- */
 .sp-tabla {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
+  background: transparent !important;
+}
+
+/* El tema antiguo pinta `thead` de gris: una banda que la tabla del rediseno no
+   lleva (la cabecera se separa con una raya, no con un bloque de color). */
+.sp-tabla thead,
+.sp-tabla tbody,
+.sp-tabla tr {
+  background: transparent !important;
 }
 
 .sp-tabla th {
@@ -188,21 +220,22 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-secondary, #64748b);
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  color: var(--muted-foreground) !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--border) !important;
 }
 
 .sp-tabla td {
   padding: 0.7rem 0.75rem;
-  border-bottom: 1px solid var(--border-color, #f1f5f9);
-  color: var(--text-primary, #1e293b);
+  border-bottom: 1px solid var(--line2) !important;
+  color: var(--foreground) !important;
   vertical-align: middle;
 }
 
 .sp-tabla tr:last-child td { border-bottom: none; }
 
 .sp-periodo { font-weight: 600; white-space: nowrap; }
-.sp-tenue { color: var(--text-secondary, #64748b); font-size: 0.8125rem; }
+.sp-tenue { color: var(--muted-foreground); font-size: 0.8125rem; }
 .sp-acciones-col { width: 1%; white-space: nowrap; }
 
 /* Las acciones del período, en UNA sola línea. Con tres columnas sobra ancho, y
@@ -217,7 +250,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .sp-vacio {
   font-size: 0.875rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
   margin: 0;
   max-width: 70ch;
 }
@@ -227,7 +260,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   display: flex;
   gap: 0.25rem;
   margin: 0 0 1rem;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  border-bottom: 1px solid var(--border);
 }
 
 .sp-tab {
@@ -242,14 +275,14 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
 }
 
-.sp-tab:hover { color: var(--text-primary, #0f172a); }
+.sp-tab:hover { color: var(--foreground); }
 
 .sp-tab-activo {
-  color: var(--primary-color, #2563eb);
-  border-bottom-color: var(--primary-color, #2563eb);
+  color: var(--brand);
+  border-bottom-color: var(--brand);
 }
 
 /* Un tramo apagado se sigue viendo, pero se nota que no cuenta. */
@@ -265,59 +298,9 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   letter-spacing: 0.03em;
 }
 
-.chip-activo { background: #dcfce7; color: #166534; }
-.chip-borrador { background: #fef9c3; color: #854d0e; }
-.chip-cerrado { background: #e2e8f0; color: #475569; }
-
-/* ---------- Métricas ---------- */
-.sp-metricas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.sp-metrica {
-  flex: 1 1 140px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.85rem 1rem;
-  border-radius: 0.65rem;
-  background: var(--hover-bg, #f8fafc);
-  border: 1px solid var(--border-color, #e2e8f0);
-}
-
-.sp-metrica-valor {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--text-primary, #1e293b);
-  line-height: 1.1;
-}
-
-.sp-metrica-label {
-  font-size: 0.75rem;
-  color: var(--text-secondary, #64748b);
-}
-
-/* ---------- Barra de avance ---------- */
-.sp-barra {
-  width: 90px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--border-color, #e2e8f0);
-  overflow: hidden;
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 0.5rem;
-}
-
-.sp-barra-relleno {
-  height: 100%;
-  background: #16a34a;
-  border-radius: 999px;
-  transition: width 0.3s ease;
-}
+.chip-activo { background: var(--ok-bg); color: var(--ok); }
+.chip-borrador { background: var(--am-bg); color: var(--am); }
+.chip-cerrado { background: var(--gris-bg); color: var(--gris); }
 
 /* ---------- Modal ---------- */
 /*
@@ -341,14 +324,14 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 .sp-modal {
-  background: var(--card-bg, #ffffff);
+  background: var(--card);
   border-radius: 0.85rem;
   width: 100%;
   max-width: 620px;
   max-height: 88vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 20px 50px var(--sombra);
 }
 
 .sp-modal > header,
@@ -356,12 +339,15 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   display: flex;
   align-items: center;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--border-color, #e2e8f0);
+  /* El tema antiguo pinta todo `header` de blanco; dentro del modal eso parte la
+     tarjeta en dos tonos. */
+  background: transparent !important;
+  border-bottom: 1px solid var(--border) !important;
 }
 
 .sp-modal > footer {
   border-bottom: none;
-  border-top: 1px solid var(--border-color, #e2e8f0);
+  border-top: 1px solid var(--border);
   justify-content: flex-end;
   gap: 0.6rem;
 }
@@ -370,7 +356,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   margin: 0;
   font-size: 1.0625rem;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--foreground) !important;
 }
 
 .sp-modal > header button {
@@ -378,7 +364,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
   display: flex;
 }
 
@@ -393,7 +379,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 .sp-fila { display: flex; gap: 1rem; flex-wrap: wrap; }
 
 fieldset {
-  border: 1px solid var(--border-color, #e2e8f0);
+  border: 1px solid var(--border);
   border-radius: 0.65rem;
   padding: 0.9rem 1rem 1rem;
   margin: 0;
@@ -405,13 +391,13 @@ fieldset {
 legend {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--foreground) !important;
   padding: 0 0.35rem;
 }
 
 .sp-ayuda {
   font-size: 0.75rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
   margin: 0;
   line-height: 1.5;
 }
@@ -420,12 +406,10 @@ legend {
 .sp-tabla code {
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 0.95em;
-  background: var(--hover-bg, #f1f5f9);
+  background: var(--muted);
   padding: 0.05rem 0.25rem;
   border-radius: 0.25rem;
 }
-
-.sp-checks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
 
 .sp-check {
   display: flex;
@@ -433,7 +417,7 @@ legend {
   align-items: center;
   gap: 0.45rem;
   font-size: 0.875rem;
-  color: var(--text-primary, #334155);
+  color: var(--ink2);
   cursor: pointer;
   min-width: 0;
   flex: 0 0 auto;
@@ -442,87 +426,6 @@ legend {
 .sp-check input { cursor: pointer; }
 
 /* ---------- Tema oscuro ---------- */
-:host-context(.dark) .sp-tarjeta,
-:host-context(.dark) .sp-modal {
-  background: #1e293b;
-  border-color: #334155;
-}
-
-:host-context(.dark) .sp-cabecera h1,
-:host-context(.dark) .sp-tarjeta h2,
-:host-context(.dark) .sp-tarjeta h3,
-:host-context(.dark) .sp-modal > header h2,
-:host-context(.dark) legend,
-:host-context(.dark) .sp-tabla td,
-:host-context(.dark) .sp-metrica-valor { color: #f1f5f9; }
-
-:host-context(.dark) .sp-cabecera p,
-:host-context(.dark) .sp-tenue,
-:host-context(.dark) .sp-vacio,
-:host-context(.dark) .sp-ayuda,
-:host-context(.dark) .sp-metrica-label,
-:host-context(.dark) .sp-tabla th,
-:host-context(.dark) .sp-exclusiones ul { color: #94a3b8; }
-
-:host-context(.dark) select,
-:host-context(.dark) input[type="number"],
-:host-context(.dark) input[type="text"],
-:host-context(.dark) input[type="time"],
-:host-context(.dark) .sp-btn {
-  background: #0f172a;
-  border-color: #334155;
-  color: #e2e8f0;
-}
-
-:host-context(.dark) .sp-btn:hover:not(:disabled) { background: #1e293b; }
-:host-context(.dark) .sp-btn-primario { background: #16a34a; border-color: #16a34a; color: #fff; }
-:host-context(.dark) .sp-btn-peligro { background: transparent; border-color: #7f1d1d; color: #fca5a5; }
-
-:host-context(.dark) .sp-metrica,
-:host-context(.dark) fieldset { background: #0f172a; border-color: #334155; }
-
-:host-context(.dark) .sp-tabla th,
-:host-context(.dark) .sp-tabla td { border-color: #334155; }
-
-:host-context(.dark) .sp-check { color: #e2e8f0; }
-:host-context(.dark) .sp-barra { background: #334155; }
-:host-context(.dark) .sp-alerta-error { background: #450a0a; color: #fecaca; }
-:host-context(.dark) .sp-alerta-ok { background: #052e16; color: #bbf7d0; }
-:host-context(.dark) .chip-cerrado { background: #334155; color: #cbd5e1; }
-:host-context(.dark) .sp-tabs { border-bottom-color: #334155; }
-:host-context(.dark) .sp-tab { background: none; border-color: transparent; color: #94a3b8; }
-:host-context(.dark) .sp-tab:hover { color: #f1f5f9; }
-:host-context(.dark) .sp-tab-activo { color: #4ade80; border-bottom-color: #4ade80; }
-
-.sp-padron-busca {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin: 0.75rem 0;
-}
-
-.sp-padron-busca input {
-  flex: 1 1 14rem;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--border-color, #cbd5e1);
-  border-radius: 6px;
-  font-size: 0.875rem;
-  background: var(--input-bg, #fff);
-  color: inherit;
-}
-
-/* ---------- Aviso de recalculo (REQ-023) ---------- */
-.sp-alerta-aviso {
-  background: #fffbeb;
-  border-left-color: #f59e0b;
-  color: #854d0e;
-}
-
-:host-context(.dark) .sp-alerta-aviso {
-  background: #422006;
-  color: #fde68a;
-}
 
 /* ---------- Pantalla chica ---------- */
 @media (max-width: 760px) {
@@ -535,112 +438,6 @@ legend {
    COBERTURA Y FORMULARIO CON EL DISENO DEL PROTOTIPO
    (Main.dc.html y Cobertura.dc.html, punto 3 del plan del 04/12)
    ===================================================================== */
-
-.sp-cobertura-titulo {
-  display: flex;
-  align-items: baseline;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-
-.sp-cobertura-titulo h2 { margin: 0; }
-
-/* Las cinco tarjetas en una grilla fija: con flex-wrap la quinta se caia sola a
-   la segunda linea y el tablero perdia la lectura de un golpe. */
-.sp-cobertura .sp-metricas {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.sp-cobertura .sp-metrica { flex: none; }
-
-/* "Reasignados" es lo nuevo del requerimiento: borde azul, como en el prototipo. */
-.sp-metrica-destacada {
-  border: 2px solid #2563eb;
-  background: #eff6ff;
-}
-
-.sp-metrica-destacada .sp-metrica-valor,
-.sp-metrica-destacada .sp-metrica-label { color: #1e3a8a; }
-
-:host-context(.dark) .sp-metrica-destacada {
-  background: rgba(37, 99, 235, 0.12);
-  border-color: #3b82f6;
-}
-
-:host-context(.dark) .sp-metrica-destacada .sp-metrica-valor,
-:host-context(.dark) .sp-metrica-destacada .sp-metrica-label { color: #bfdbfe; }
-
-/* ---------- Repartido hoy por sublista ---------- */
-.sp-sublistas {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin: 0.5rem 0 1.25rem;
-}
-
-.sp-sublista-cabecera {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 0.5rem;
-}
-
-.sp-sublista-nombre {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-primary, #0f172a);
-}
-
-.sp-sublista-total {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary, #0f172a);
-}
-
-.sp-barra-gruesa {
-  width: 100%;
-  height: 10px;
-  display: block;
-  margin: 0;
-}
-
-.sp-barra-vigente { background: #1d4ed8; }
-.sp-barra-rota { background: #7c3aed; }
-.sp-barra-directo { background: #0f766e; }
-
-.sp-sublista .sp-ayuda { margin-top: 0.5rem; }
-
-/* ---------- Detalle por asesor ---------- */
-.sp-num { text-align: right; }
-.sp-asesor { font-weight: 500; }
-
-.sp-avance {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.sp-avance .sp-barra {
-  flex: 1;
-  width: auto;
-  height: 8px;
-  margin: 0;
-}
-
-.sp-avance-pct {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #047857;
-  width: 3rem;
-  text-align: right;
-}
-
-.sp-barra-flojo { background: #d97706; }
-.sp-avance-flojo { color: #b45309; }
-
-.sp-nota { margin-top: 0.75rem; }
 
 /* ---------- El formulario en grilla ---------- */
 .sp-modal-ancho { max-width: 68rem; }
@@ -665,8 +462,8 @@ legend {
 }
 
 .sp-bloque {
-  background: var(--card-bg, #ffffff);
-  border: 1px solid var(--border-color, #e2e8f0);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 0.625rem;
   padding: 1.125rem 1.25rem;
   display: flex;
@@ -680,7 +477,7 @@ legend {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-secondary, #475569);
+  color: var(--muted-foreground);
 }
 
 .sp-bloque-ancho { grid-column: span 2; }
@@ -688,18 +485,10 @@ legend {
 /* El bloque Marcado resaltado en azul: es lo nuevo del requerimiento y lo unico
    que se puede cambiar con el periodo ACTIVO. */
 .sp-bloque-marcado {
-  border: 2px solid #2563eb;
+  border: 2px solid var(--info-ln);
 }
 
-.sp-bloque-marcado h3 { color: #1e3a8a; }
-
-:host-context(.dark) .sp-bloque {
-  background: #0f172a;
-  border-color: #334155;
-}
-
-:host-context(.dark) .sp-bloque-marcado { border-color: #3b82f6; }
-:host-context(.dark) .sp-bloque-marcado h3 { color: #bfdbfe; }
+.sp-bloque-marcado h3 { color: var(--info); }
 
 .sp-grid-marcado {
   display: grid;
@@ -718,7 +507,7 @@ legend {
 .sp-grid-marcado small,
 .sp-bloque small {
   font-size: 0.75rem;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
 }
 
 .sp-valores {
@@ -734,7 +523,7 @@ legend {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-secondary, #64748b);
+  color: var(--muted-foreground);
 }
 
 .sp-chips {
@@ -750,8 +539,8 @@ legend {
   gap: 0.4rem;
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  background: #dbeafe;
-  color: #1e3a8a;
+  background: var(--info-bg);
+  color: var(--info);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
@@ -759,10 +548,6 @@ legend {
 
 .sp-chip-check input { cursor: pointer; }
 
-:host-context(.dark) .sp-chip-check {
-  background: rgba(37, 99, 235, 0.2);
-  color: #bfdbfe;
-}
 
 .sp-bajas { display: flex; gap: 2rem; flex-wrap: wrap; }
 
@@ -772,13 +557,10 @@ legend {
   .sp-grid { grid-template-columns: minmax(0, 1fr); }
   .sp-bloque-ancho { grid-column: span 1; }
   .sp-grid-marcado { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sp-cobertura .sp-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sp-sublistas { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 620px) {
   .sp-grid-marcado { grid-template-columns: minmax(0, 1fr); }
-  .sp-cobertura .sp-metricas { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Ajustes despues de comparar con el prototipo ---------- */
@@ -818,7 +600,37 @@ legend {
   align-items: flex-end;
 }
 
-/* La columna Avance necesita sitio: con el ancho automatico la barra quedaba
-   del tamano de una moneda y el porcentaje no se entendia. */
-.sp-tabla-asesores th:last-child,
-.sp-tabla-asesores td:last-child { min-width: 11rem; }
+/* ---------- Abrir el período del mes ----------
+   El nombre de un período ACTIVO lleva a su Cobertura, así que se comporta como
+   un enlace: la flecha asoma al pasar el cursor. */
+.sp-enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.sp-enlace:hover { text-decoration: underline; }
+
+.sp-enlace lucide-angular {
+  display: flex;
+  opacity: 0;
+  transform: translateX(-0.25rem);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.sp-enlace:hover lucide-angular,
+.sp-enlace:focus-visible lucide-angular {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-enlace lucide-angular { transition: none; }
+}

@@ -1,10 +1,15 @@
-<!-- Seguimiento: configuración del período, horarios y Cobertura.
+<!-- Seguimiento: configuración del período y horarios.
 
-     El diseño sigue los prototipos aprobados Main.dc.html y Cobertura.dc.html
-     (punto 3 del plan del 04/12): fondo gris claro, tarjetas blancas con borde
-     fino y esquinas redondeadas, títulos de sección en mayúsculas grises, campos
-     de 44 px y el bloque Marcado resaltado en azul. La paleta y los componentes
-     son los de Cashi, en modo claro y oscuro. -->
+     Cobertura y el recálculo del reparto se fueron a su propia pantalla
+     (seguimiento-cobertura): no son configuración, son lo que se mira mientras el
+     equipo trabaja, y ahí se refrescan solos. Se llega abriendo el período del mes
+     o con su botón.
+
+     El diseño sigue el prototipo aprobado Main.dc.html (punto 3 del plan del
+     04/12): tarjetas con borde fino y esquinas redondeadas, títulos de sección en
+     mayúsculas grises, campos de 44 px y el bloque Marcado resaltado. Los colores
+     y la tipografía son los tokens del sistema (los mismos del Panel del asesor),
+     en modo claro y oscuro. -->
 <div class="sp-contenedor">
 
   <header class="sp-cabecera">
@@ -115,7 +120,17 @@
       </thead>
       <tbody>
         <tr *ngFor="let p of periodos">
-          <td class="sp-periodo">{{ nombreMes(p.mes) }} {{ p.anio }}</td>
+          <!-- ABRIR EL PERÍODO DE UN MES EN MARCHA ES ABRIR SU COBERTURA: es lo
+               único que se quiere ver de un mes que ya está activo. En BORRADOR o
+               CERRADO no hay día que mirar, así que el nombre va como texto. -->
+          <td class="sp-periodo">
+            <button type="button" class="sp-enlace" *ngIf="p.estado === 'ACTIVO'"
+                    (click)="verCobertura(p)">
+              <span>{{ nombreMes(p.mes) }} {{ p.anio }}</span>
+              <lucide-angular name="arrow-right" [size]="14"></lucide-angular>
+            </button>
+            <span *ngIf="p.estado !== 'ACTIVO'">{{ nombreMes(p.mes) }} {{ p.anio }}</span>
+          </td>
           <td><span [class]="claseEstado(p.estado)">{{ p.estado }}</span></td>
           <td class="sp-acciones">
             @if (puede('EDITAR')) {
@@ -215,159 +230,6 @@
         </tr>
       </tbody>
     </table>
-  </section>
-
-  <!-- ====================== CESE E INGRESO ======================
-       El aviso en UNA línea, solo cesados e ingresos, "Ver qué se movería" con su
-       tabla y "Aplicar" (3.1). Las cuatro viñetas de diagnóstico y los dos
-       párrafos de ayuda se quitaron. -->
-  <section class="sp-tarjeta" *ngIf="diagnostico && hayQueRecalcular && tab === 'periodos'">
-    <div class="sp-alerta sp-alerta-aviso">
-      <lucide-angular name="users" [size]="18"></lucide-angular>
-      <span>{{ avisoDeReparto }}</span>
-    </div>
-
-    <div class="sp-padron-busca">
-      <button type="button" class="sp-btn sp-btn-chico" [disabled]="recalculando"
-              (click)="verVistaPrevia()">
-        <lucide-angular name="eye" [size]="14"></lucide-angular>
-        {{ recalculando ? 'Calculando…' : 'Ver qué se movería' }}
-      </button>
-      @if (puede('ACTIVAR')) {
-      <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
-              *ngIf="vistaPrevia && vistaPrevia.movimientos.length > 0"
-              [disabled]="recalculando" (click)="recalcular()">
-        <lucide-angular name="shuffle" [size]="14"></lucide-angular>
-        Aplicar ({{ vistaPrevia.movimientos.length }})
-      </button>
-      }
-    </div>
-
-    <ng-container *ngIf="vistaPrevia">
-      <p class="sp-vacio" *ngIf="vistaPrevia.movimientos.length === 0">
-        No hay clientes que se puedan mover.
-      </p>
-      <table class="sp-tabla" *ngIf="vistaPrevia.movimientos.length > 0">
-        <thead>
-          <tr>
-            <th>Documento</th>
-            <th>Sublista</th>
-            <th>Entrega</th>
-            <th>Recibe</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let m of vistaPrevia.movimientos">
-            <td>{{ m.documento }}</td>
-            <td class="sp-tenue">{{ etiquetaSublista(m.sublista) }}</td>
-            <td class="sp-tenue">{{ m.de ? nombreAsesor(m.de) : 'sin dueño' }}</td>
-            <td class="sp-tenue">{{ nombreAsesor(m.a) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </ng-container>
-  </section>
-
-  <!-- ====================== COBERTURA (prototipo Cobertura.dc.html) ====================== -->
-  <section class="sp-tarjeta sp-cobertura" *ngIf="cobertura && tab === 'periodos'">
-    <div class="sp-cobertura-titulo">
-      <h2>Cobertura del {{ cobertura.fecha | date:'dd/MM/yyyy' }}</h2>
-      <span class="sp-tenue">{{ nombreSubcartera }}</span>
-    </div>
-
-    <!-- CINCO TARJETAS, las del prototipo. "Reasignados", no "Cambiaron de dueño
-         hoy": son los cambios de dueño de VERDAD, sin contar la primera asignación
-         del mes ni el paso de una sublista a otra. -->
-    <div class="sp-metricas">
-      <div class="sp-metrica">
-        <span class="sp-metrica-label">En la lista</span>
-        <span class="sp-metrica-valor">{{ cobertura.padronActivo }}</span>
-      </div>
-      <div class="sp-metrica">
-        <span class="sp-metrica-label">Dados de baja</span>
-        <span class="sp-metrica-valor">{{ cobertura.padronExcluido }}</span>
-      </div>
-      <div class="sp-metrica">
-        <span class="sp-metrica-label">Repartidos hoy</span>
-        <span class="sp-metrica-valor">{{ cobertura.lista?.totalItems ?? 0 }}</span>
-      </div>
-      <div class="sp-metrica">
-        <span class="sp-metrica-label">Asesores</span>
-        <span class="sp-metrica-valor">{{ cobertura.lista?.totalAsesores ?? 0 }}</span>
-      </div>
-      <div class="sp-metrica sp-metrica-destacada">
-        <span class="sp-metrica-label">Reasignados</span>
-        <span class="sp-metrica-valor">{{ totalReasignados }}</span>
-      </div>
-    </div>
-
-    <p class="sp-vacio" *ngIf="!cobertura.lista">
-      Todavía no hay lista para hoy. El job la arma a las 08:00, o puedes forzarla con
-      «Regenerar lista».
-    </p>
-
-    <!-- REPARTIDO HOY POR SUBLISTA: tres bloques con su total, su barra y
-         "Intensidad N · M trabajados". La tabla de nueve columnas se quitó: nadie
-         lee nueve números por fila, y los tres que importan son estos. -->
-    <ng-container *ngIf="cobertura.desglose && cobertura.desglose.length > 0">
-      <h3>Repartido hoy por sublista</h3>
-      <div class="sp-sublistas">
-        <div class="sp-sublista" *ngFor="let d of cobertura.desglose">
-          <div class="sp-sublista-cabecera">
-            <span class="sp-sublista-nombre">{{ etiquetaSublista(d.sublista) }}</span>
-            <span class="sp-sublista-total">{{ d.total }}</span>
-          </div>
-          <div class="sp-barra sp-barra-gruesa">
-            <div class="sp-barra-relleno" [class]="claseBarraSublista(d.sublista)"
-                 [style.width.%]="avanceSublista(d)"></div>
-          </div>
-          <p class="sp-ayuda">
-            Intensidad {{ d.intensidad ?? '-' }} · {{ d.completadas }} trabajados
-          </p>
-        </div>
-      </div>
-    </ng-container>
-
-    <!-- DETALLE POR ASESOR: siete columnas. Las cuatro extra -En espera, Quedó sin
-         llamar, Bajas y Recibidos hoy- se quitaron. -->
-    <h3 *ngIf="cobertura.asesores.length > 0">Detalle por asesor</h3>
-    <table class="sp-tabla sp-tabla-asesores" *ngIf="cobertura.asesores.length > 0">
-      <thead>
-        <tr>
-          <th>Asesor</th>
-          <th class="sp-num">Vigentes</th>
-          <th class="sp-num">Rotas</th>
-          <th class="sp-num">Contacto directo</th>
-          <th class="sp-num">Trabajados</th>
-          <th class="sp-num">Sin trabajar</th>
-          <th>Avance</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let a of cobertura.asesores">
-          <td class="sp-asesor">{{ a.asesor }}</td>
-          <td class="sp-num">{{ a.vigentes ?? 0 }}</td>
-          <td class="sp-num">{{ a.rotas ?? 0 }}</td>
-          <td class="sp-num">{{ a.contactoDirecto ?? 0 }}</td>
-          <td class="sp-num">{{ a.completadas }}</td>
-          <td class="sp-num sp-tenue">{{ a.porTrabajar ?? 0 }}</td>
-          <td>
-            <div class="sp-avance">
-              <div class="sp-barra">
-                <div class="sp-barra-relleno" [class.sp-barra-flojo]="avance(a) < 50"
-                     [style.width.%]="avance(a)"></div>
-              </div>
-              <span class="sp-avance-pct" [class.sp-avance-flojo]="avance(a) < 50">{{ avance(a) }} %</span>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-
-    <p class="sp-tenue sp-nota" *ngIf="cobertura.asesores.length > 0">
-      Las listas quedan desparejas a propósito: el asesor que genera más promesas acumula
-      más vigentes y recibe menos contacto directo.
-    </p>
   </section>
 
   <!-- ====================== EL FORMULARIO (prototipo Main.dc.html) ====================== -->
