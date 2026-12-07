@@ -31,8 +31,8 @@ import { CmxIconComponent } from './cmx-icon.component';
       </div>
       <div class="cmx-kpi">
         <div class="cmx-kpi-l">{{ metrica().logrado }} total</div>
-        <div class="cmx-kpi-v"><small>S/</small>{{ totalAsesores() | appNumber:'1.2-2' }}</div>
-        <div class="cmx-kpi-d">{{ truncar2(porcentajeTotal()) | appNumber:'1.2-2' }} % de la meta · lo que mide el supervisor</div>
+        <div class="cmx-kpi-v"><small>S/</small>{{ recaudoTotal() | appNumber:'1.2-2' }}</div>
+        <div class="cmx-kpi-d">{{ truncar2(porcentajeTotal()) | appNumber:'1.2-2' }} % de la meta · {{ supervisor() ? 'lo que mide el supervisor' : 'suma de los asesores' }}</div>
       </div>
       <div class="cmx-kpi">
         <div class="cmx-kpi-l">Meta por asesor</div>
@@ -227,6 +227,8 @@ export class ResultadosTabComponent {
   readonly supervisor = computed(() => this.reporte().participantes.find(p => p.rol === 'SUPERVISOR') ?? null);
 
   readonly totalAsesores = computed(() => this.asesores().reduce((s, a) => s + a.logrado, 0));
+  /** Recaudo del mes: el del supervisor (todos los pagos conciliados, sumen o no a un asesor); sin supervisor, la suma de los asesores */
+  readonly recaudoTotal = computed(() => this.supervisor()?.logrado ?? this.totalAsesores());
   readonly comisionAsesores = computed(() => this.asesores().reduce((s, a) => s + a.montoComision, 0));
   readonly conMetaPropia = computed(() => this.asesores().filter(a => a.metaManual != null || !!a.fechaIngreso || !!a.fechaHasta).length);
 
@@ -242,7 +244,7 @@ export class ResultadosTabComponent {
   readonly metaPorAsesor = computed(() => this.reporte().periodo.metaDelMes / this.divisor());
   readonly porcentajeTotal = computed(() => {
     const meta = this.reporte().periodo.metaDelMes;
-    return meta ? this.totalAsesores() / meta * 100 : 0;
+    return meta ? this.recaudoTotal() / meta * 100 : 0;
   });
 
   barra(p: ParticipanteComision, rol: 'ASESOR' | 'SUPERVISOR') {
