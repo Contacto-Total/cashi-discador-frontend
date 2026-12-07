@@ -1,0 +1,261 @@
+<!-- Cobertura del día: pantalla propia, con la foto refrescándose sola.
+
+     Los colores, la tipografía y las tarjetas son los del sistema (los mismos del
+     Panel del asesor); lo único propio es el movimiento, que vive en el CSS del
+     componente. Las cifras las escribe appCifra, así que sus elementos van
+     vacíos a propósito. -->
+<div appCajaTarjetas class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+
+  <!-- ==================== CABECERA ==================== -->
+  <section appTarjetaLuz [principal]="true" class="flex-none gap-0">
+    <app-page-header class="flex-none" [titulo]="titulo()" [subtitulo]="subtitulo()" [sinRaya]="true"
+                     fila="flex-wrap items-center gap-y-3">
+      <div class="flex flex-none flex-wrap items-center gap-2">
+        <!-- EN VIVO es un estado, así que lleva su punto y su palabra: nunca el color
+             solo. Con llamadas en curso se enciende en verde y el punto late; sin
+             nadie llamando queda neutro y quieto, que también es información. -->
+        <span role="status"
+              class="inline-flex flex-none items-center gap-2 rounded-full border py-[.25rem] pr-[.75rem] pl-[.625rem] text-[.75rem] font-semibold whitespace-nowrap transition-colors duration-500"
+              [ngClass]="enVivo()
+                ? 'border-(--ok-ln) bg-(--ok-bg) text-(--ok)'
+                : 'border-border bg-transparent text-muted-foreground'">
+          <span class="size-[.4375rem] flex-none rounded-full bg-current"
+                [class.sc-punto-vivo]="enVivo()"></span>
+          {{ enVivo() ? (enLlamada() === 1 ? '1 llamada en curso' : enLlamada() + ' llamadas en curso') : 'Sin llamadas en curso' }}
+        </span>
+
+        <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="refrescar()">
+          <lucide-angular name="refresh-cw" [size]="14"></lucide-angular>Actualizar
+        </button>
+        <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="volver()">
+          <lucide-angular name="arrow-left" [size]="14"></lucide-angular>Volver a Seguimiento
+        </button>
+      </div>
+    </app-page-header>
+
+    <!-- La línea se llena en los segundos que faltan para la foto siguiente: la
+         pantalla no necesita decir «actualizando…», se ve venir. -->
+    <div class="mt-4 flex items-center gap-3">
+      <div class="h-[.1875rem] min-w-0 flex-1 overflow-hidden rounded-full bg-border">
+        <div class="sc-ciclo h-full origin-left rounded-full bg-(--ok-pt)"
+             [style.--ciclo]="segundos + 's'" [attr.data-ciclo]="ciclo()"></div>
+      </div>
+      <span class="flex-none text-[.75rem] tabular-nums text-muted-foreground">
+        @if (refrescadoEn()) { Actualizado {{ hora(refrescadoEn()) }} }
+        @if (!refrescadoEn()) { Cargando… }
+      </span>
+    </div>
+  </section>
+
+  <!-- ==================== PRIMERA CARGA ====================
+       Solo la primera vez. En los refrescos la foto anterior se queda en pantalla:
+       parpadear un «Cargando…» cada diez segundos deja la pantalla inservible
+       para lo que es, que es tenerla abierta mirando. -->
+  @if (cargando()) {
+    <section appTarjeta class="flex flex-none flex-col items-center justify-center py-12 text-center">
+      <lucide-angular name="loader-2" [size]="30"
+                      class="animate-spin text-(--ok-pt) motion-reduce:animate-none"></lucide-angular>
+      <p class="m-0 mt-3 text-muted-foreground">Cargando la cobertura de hoy…</p>
+    </section>
+  }
+
+  @if (error()) {
+    <section appTarjeta role="alert"
+             class="flex flex-none flex-wrap items-center justify-between gap-3 border-(--ro-ln)! bg-(--ro-bg) text-(--ro)">
+      <span class="flex items-center gap-2 font-medium">
+        <lucide-angular name="triangle-alert" [size]="16"></lucide-angular>{{ error() }}
+      </span>
+      <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="refrescar()">Reintentar</button>
+    </section>
+  }
+
+  @if (aviso()) {
+    <section appTarjeta
+             class="flex flex-none flex-wrap items-center justify-between gap-3 border-(--ok-ln)! bg-(--ok-bg) text-(--ok)">
+      <span class="flex items-center gap-2 font-medium">
+        <lucide-angular name="circle-check" [size]="16"></lucide-angular>{{ aviso() }}
+      </span>
+      <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="descartarAviso()">Entendido</button>
+    </section>
+  }
+
+  @if (cobertura(); as c) {
+
+    <!-- ==================== LOS CINCO INDICADORES ==================== -->
+    <div class="grid flex-none grid-cols-5 gap-3 @max-[72rem]/cob:grid-cols-3 @max-[44rem]/cob:grid-cols-2">
+      @for (m of indicadores(); track m.clave; let i = $index) {
+        <div appTarjetaLuz class="sc-entra gap-[.375rem]" [style.--i]="i"
+             [ngClass]="m.marcado ? 'ring-1 ring-(--ok-pt)' : ''">
+          <p class="m-0 text-[.75rem] leading-[1.4] font-medium text-muted-foreground">{{ m.etiqueta }}</p>
+          <!-- Sin tabular-nums: en una cifra grande y suelta, los dígitos de ancho
+               fijo la dejan floja. Va alineada a la izquierda, así que al rodar
+               crece hacia la derecha y no empuja nada. -->
+          <p class="m-0 text-[2rem] leading-[1.05] font-bold" [class.sc-cambio]="cambio(m.clave)"
+             [appCifra]="m.valor"></p>
+          @if (m.detalle) {
+            <p class="m-0 text-[.75rem] leading-[1.3] text-muted-foreground">{{ m.detalle }}</p>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- ==================== SIN LISTA DE HOY ==================== -->
+    @if (!c.lista) {
+      <section appTarjeta class="sc-entra flex-none" [style.--i]="5">
+        <div [class]="VACIO">
+          Todavía no hay lista para hoy. El proceso de la mañana la arma a las 08:00, y
+          también se rearma sola diez minutos antes de cada corte horario.
+        </div>
+      </section>
+    }
+
+    <!-- ==================== REPARTIDO HOY POR SUBLISTA ==================== -->
+    @if (desglose().length > 0) {
+      <section appTarjeta class="sc-entra flex-none" [style.--i]="5">
+        <app-titulo-tarjeta titulo="Repartido hoy por sublista"></app-titulo-tarjeta>
+        <!-- Las columnas se reparten lo que hay: con dos sublistas (un día sin
+             promesas vigentes) no queda un hueco a la derecha. -->
+        <div class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-5">
+          @for (d of desglose(); track d.sublista) {
+            <!-- El nombre va en la tinta del texto, no en el color de su barra: el
+                 color identifica la barra, y de leerlo se encarga el nombre. -->
+            <div class="min-w-0 rounded-lg px-1" [style.--relleno]="color(d.sublista)"
+                 [class.sc-cambio]="cambio('sub:' + d.sublista)">
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="min-w-0 truncate font-semibold text-foreground">{{ etiquetaSublista(d.sublista) }}</span>
+                <span class="flex-none text-[1.375rem] leading-none font-bold text-foreground"
+                      [appCifra]="d.total"></span>
+              </div>
+              <!-- Mientras esa sublista tiene llamadas abiertas, un reflejo recorre su
+                   barra: es la que el motor está marcando ahora mismo. -->
+              <div class="sc-barra mt-2.5 h-2.5" [class.sc-barra-viva]="d.enLlamada > 0">
+                <div class="sc-barra-relleno" [style.width.%]="avanceSublista(d)"></div>
+              </div>
+              <p class="m-0 mt-2 text-[.8125rem] leading-[1.4] text-muted-foreground">
+                Intensidad {{ d.intensidad ?? '—' }} · {{ d.completadas }} trabajados
+                @if (d.enLlamada > 0) {
+                  <span class="text-(--ok)"> · {{ d.enLlamada }} en curso</span>
+                }
+              </p>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ==================== DETALLE POR ASESOR ==================== -->
+    @if (asesores().length > 0) {
+      <section appTarjeta class="sc-entra flex-none px-5" [style.--i]="6">
+        <app-titulo-tarjeta titulo="Detalle por asesor"></app-titulo-tarjeta>
+        <div [class]="TABLA_CAJA + ' mt-3'">
+          <table [class]="TABLA">
+            <thead [class]="THEAD">
+              <tr [class]="TR">
+                <th [class]="TH">Asesor</th>
+                <th [class]="TH_NUM">Vigentes</th>
+                <th [class]="TH_NUM">Rotas</th>
+                <th [class]="TH_NUM">Contacto directo</th>
+                <th [class]="TH_NUM">Trabajados</th>
+                <th [class]="TH_NUM">Sin trabajar</th>
+                <th [class]="TH + ' w-[14rem]'">Avance</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of asesores(); track a.idAsesor) {
+                <tr [class]="TR" [class.sc-cambio]="cambio('asesor:' + a.idAsesor)">
+                  <td [class]="TD_1">
+                    {{ a.asesor }}
+                    @if (a.enLlamada > 0) {
+                      <span class="ml-2 inline-flex items-center gap-1.5 align-middle text-[.75rem] font-semibold text-(--ok)">
+                        <span class="sc-punto-vivo size-[.375rem] rounded-full bg-current"></span>
+                        {{ a.enLlamada }} en curso
+                      </span>
+                    }
+                  </td>
+                  <td [class]="TD_NUM + ' tabular-nums'">{{ a.vigentes ?? 0 }}</td>
+                  <td [class]="TD_NUM + ' tabular-nums'">{{ a.rotas ?? 0 }}</td>
+                  <td [class]="TD_NUM + ' tabular-nums'">{{ a.contactoDirecto ?? 0 }}</td>
+                  <td [class]="TD_NUM + ' tabular-nums font-semibold'">{{ a.completadas }}</td>
+                  <td [class]="TD_NUM + ' tabular-nums text-muted-foreground!'">{{ a.porTrabajar ?? 0 }}</td>
+                  <td [class]="TD">
+                    <div class="flex items-center gap-2.5">
+                      <div class="sc-barra h-2 min-w-0 flex-1" [style.--relleno]="colorAvance(avance(a))">
+                        <div class="sc-barra-relleno" [style.width.%]="avance(a)"></div>
+                      </div>
+                      <span class="w-[2.75rem] flex-none text-right text-[.8125rem] font-semibold tabular-nums"
+                            [style.color]="colorAvance(avance(a))">{{ avance(a) }} %</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <p class="m-0 mt-3.5 text-[.8125rem] leading-[1.45] text-muted-foreground">
+          Las listas quedan desparejas a propósito: el asesor que genera más promesas
+          acumula más vigentes y recibe menos contacto directo.
+        </p>
+      </section>
+    }
+
+    <!-- ==================== CESE E INGRESO ====================
+         Se decide mirando estos números, así que se vino con la pantalla. El
+         sistema solo señala: mover es este botón, y es decisión del supervisor. -->
+    @if (hayQueRecalcular()) {
+      <section appTarjeta class="sc-entra flex-none" [style.--i]="7">
+        <app-titulo-tarjeta titulo="Cese e ingreso"></app-titulo-tarjeta>
+
+        <div class="mt-3 flex items-start gap-2 rounded-lg border border-(--am-ln) bg-(--am-bg) px-3.5 py-3 text-(--am)">
+          <lucide-angular name="users" [size]="16" class="mt-[.1875rem] flex-none"></lucide-angular>
+          <span class="font-medium">{{ avisoDeReparto() }}</span>
+        </div>
+
+        <div class="mt-3.5 flex flex-wrap items-center gap-2">
+          <button type="button" appBoton="secundario" appBotonAlto="chico"
+                  [disabled]="recalculando()" (click)="verVistaPrevia()">
+            <lucide-angular name="eye" [size]="14"></lucide-angular>
+            {{ recalculando() ? 'Calculando…' : 'Ver qué se movería' }}
+          </button>
+          @if (puede('ACTIVAR') && (vistaPrevia()?.movimientos?.length ?? 0) > 0) {
+            <button type="button" appBoton appBotonAlto="chico"
+                    [disabled]="recalculando()" (click)="recalcular()">
+              <lucide-angular name="shuffle" [size]="14"></lucide-angular>
+              Aplicar ({{ vistaPrevia()?.movimientos?.length }})
+            </button>
+          }
+        </div>
+
+        @if (vistaPrevia(); as previa) {
+          @if (previa.movimientos.length === 0) {
+            <div [class]="VACIO + ' mt-3.5'">No hay clientes que se puedan mover.</div>
+          }
+          @if (previa.movimientos.length > 0) {
+            <div [class]="TABLA_CAJA + ' mt-3.5'">
+              <table [class]="TABLA">
+                <thead [class]="THEAD">
+                  <tr [class]="TR">
+                    <th [class]="TH">Documento</th>
+                    <th [class]="TH">Sublista</th>
+                    <th [class]="TH">Entrega</th>
+                    <th [class]="TH">Recibe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of previa.movimientos; track m.idPadron) {
+                    <tr [class]="TR">
+                      <td [class]="TD_1 + ' tabular-nums'">{{ m.documento }}</td>
+                      <td [class]="TD + ' text-muted-foreground!'">{{ etiquetaSublista(m.sublista) }}</td>
+                      <td [class]="TD + ' text-muted-foreground!'">{{ nombreAsesor(m.de) }}</td>
+                      <td [class]="TD">{{ nombreAsesor(m.a) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      </section>
+    }
+  }
+</div>

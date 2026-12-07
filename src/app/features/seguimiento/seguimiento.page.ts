@@ -9,8 +9,15 @@ import { AuthService } from '../../core/services/auth.service';
 import { SipService } from '../../core/services/sip.service';
 import { Subscription, interval } from 'rxjs';
 import { AgentState } from '../../core/models/agent-status.model';
-import { FilaMiLista, MiEstadoSeguimiento } from '../../core/models/seguimiento.model';
+import { FilaMiLista, MiEstadoSeguimiento, TarjetaSublista } from '../../core/models/seguimiento.model';
 import { ToastService } from '../../shared/services/toast.service';
+import { BotonDirective } from '../../shared/ui/boton.directive';
+import { CajaTarjetasDirective } from '../../shared/ui/caja-tarjetas.directive';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { TarjetaDirective } from '../../shared/ui/tarjeta.directive';
+import { TarjetaLuzDirective } from '../../shared/ui/tarjeta-luz.directive';
+import { TituloTarjetaComponent } from '../../shared/ui/titulo-tarjeta.component';
+import { TABLA, TABLA_CAJA, TD, TD_1, TD_NUM, TH, TH_NUM, THEAD, TR } from '../asistencia/ui/clases';
 
 /**
  * ARRANCA EN 'cargando' Y NUNCA MUESTRA LA PANTALLA VIEJA (punto 2 del plan del
@@ -23,328 +30,339 @@ import { ToastService } from '../../shared/services/toast.service';
  */
 type PageState = 'cargando' | 'listo' | 'error';
 
+/** El color de cada sublista: las tres ranuras categóricas del sistema. */
+const COLOR_SUBLISTA: Record<string, string> = {
+  VIGENTE: 'var(--c-1)',
+  ROTA: 'var(--c-2)',
+  CONTACTO_DIRECTO: 'var(--c-3)'
+};
+
 @Component({
   selector: 'app-seguimiento-page',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule],
+  imports: [
+    CommonModule, LucideAngularModule, PageHeaderComponent, TarjetaDirective,
+    TarjetaLuzDirective, TituloTarjetaComponent, BotonDirective, CajaTarjetasDirective
+  ],
+  host: {
+    class: 'cashi-pantalla cashi-luz-estado font-cashi @container/seg flex min-h-0 flex-1 flex-col '
+         + 'text-[.875rem] leading-[1.5] text-foreground antialiased',
+    '[style.--tono]': 'tono'
+  },
   template: `
-    <!-- El tablero del prototipo (Asesor.dc.html): fondo gris claro, tarjetas
-         blancas con borde fino y esquinas redondeadas, títulos de sección en
-         mayúsculas grises. -->
-    <div class="min-h-[calc(100vh-60px)] bg-slate-100 dark:bg-slate-900 p-5 md:p-7">
-      <div class="mx-auto max-w-[80rem] flex flex-col gap-[1.125rem]">
+    <!-- Los colores, la tipografía y las tarjetas son los del Panel del asesor
+         (los tokens de cashi-ui.css), que es de donde viene el asesor al entrar
+         aquí: las dos pantallas son la misma casa. El foco cenital de las tarjetas
+         se enciende en verde mientras le están marcando y en ámbar si está en
+         pausa, igual que la luz del estado en el Panel. -->
+    <div appCajaTarjetas class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
 
-        <!-- ========== CARGANDO: el estado neutro ========== -->
-        <div *ngIf="pageState === 'cargando'"
-             class="rounded-[.625rem] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-10 text-center">
-          <lucide-angular name="loader-circle" [size]="32"
-                          class="mx-auto animate-spin text-blue-600"></lucide-angular>
-          <p class="mt-3 text-sm text-slate-500 dark:text-gray-400">Cargando tu seguimiento…</p>
+      <!-- ========== CARGANDO: el estado neutro ========== -->
+      <section *ngIf="pageState === 'cargando'" appTarjeta
+               class="flex flex-none flex-col items-center justify-center py-12 text-center">
+        <lucide-angular name="loader-2" [size]="30"
+                        class="animate-spin text-(--ok-pt) motion-reduce:animate-none"></lucide-angular>
+        <p class="m-0 mt-3 text-muted-foreground">Cargando tu seguimiento…</p>
+      </section>
+
+      <!-- ========== NO SE PUDO ABRIR ========== -->
+      <section *ngIf="pageState === 'error'" appTarjeta
+               class="flex flex-none flex-col items-center justify-center py-12 text-center">
+        <div class="flex size-14 items-center justify-center rounded-full bg-(--am-bg)">
+          <lucide-angular name="triangle-alert" [size]="26" class="text-(--am)"></lucide-angular>
         </div>
-
-        <!-- ========== NO SE PUDO ABRIR ========== -->
-        <div *ngIf="pageState === 'error'"
-             class="rounded-[.625rem] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-10 text-center">
-          <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30">
-            <lucide-angular name="triangle-alert" [size]="28"
-                            class="text-amber-600 dark:text-amber-400"></lucide-angular>
-          </div>
-          <h2 class="mt-4 text-lg font-bold text-slate-900 dark:text-white">
-            No se pudo abrir el seguimiento
-          </h2>
-          <p class="mt-2 text-sm text-slate-500 dark:text-gray-400">
-            {{ motivoError || 'No se pudo cargar tu lista de seguimiento.' }}
-          </p>
-          <div class="mt-5 flex justify-center gap-3">
-            <button type="button" (click)="volverAlDashboard()"
-                    class="h-11 rounded-[.4375rem] border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-5 text-sm font-medium text-slate-700 dark:text-gray-200">
-              Volver al tablero
-            </button>
-            <button type="button" (click)="reintentar()"
-                    class="flex h-11 items-center gap-2 rounded-[.4375rem] bg-blue-700 px-6 text-sm font-semibold text-white hover:bg-blue-600">
-              <lucide-angular name="refresh-cw" [size]="16"></lucide-angular>
-              Reintentar
-            </button>
-          </div>
+        <p role="heading" aria-level="2" class="m-0 mt-4 text-[1.125rem] font-bold">
+          No se pudo abrir el seguimiento
+        </p>
+        <p class="m-0 mt-2 max-w-[40rem] text-muted-foreground">
+          {{ motivoError || 'No se pudo cargar tu lista de seguimiento.' }}
+        </p>
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
+          <button type="button" appBoton="secundario" appBotonAlto="grande" (click)="volverAlDashboard()">
+            <lucide-angular name="arrow-left" [size]="16"></lucide-angular>Volver al tablero
+          </button>
+          <button type="button" appBoton appBotonAlto="grande" (click)="reintentar()">
+            <lucide-angular name="refresh-cw" [size]="16"></lucide-angular>Reintentar
+          </button>
         </div>
+      </section>
 
-        <!-- ================= LA PANTALLA ================= -->
-        <ng-container *ngIf="pageState === 'listo' && miEstado as e">
+      <!-- ================= LA PANTALLA ================= -->
+      <ng-container *ngIf="pageState === 'listo' && miEstado as e">
 
-          <!-- ---------- ENCABEZADO ---------- -->
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <div class="flex items-baseline gap-3.5">
-              <h1 class="m-0 text-[1.375rem] font-bold tracking-[-.01em] text-slate-900 dark:text-white">
-                Seguimiento de promesas
-              </h1>
-              <span class="text-sm text-slate-600 dark:text-gray-400">
-                {{ nombreAsesor }}<span *ngIf="subPortfolioId"> · Subcartera {{ subPortfolioId }}</span>
+        <!-- ---------- LO QUE ESTÁ PASANDO ----------
+             Abre con el título de la pantalla, como en el Panel del asesor: el
+             corte y la vuelta a la derecha, y debajo, a la izquierda, el botón o
+             lo que el motor está haciendo; a la derecha, lo que tiene abierto. -->
+        <section appTarjetaLuz [principal]="true" class="flex-none">
+          <app-page-header class="flex-none" titulo="Seguimiento de promesas" [subtitulo]="quienSoy"
+                           [sinRaya]="true" fila="flex-wrap items-center gap-y-2">
+            <div class="flex flex-none flex-wrap items-center gap-2">
+              <!-- El corte solo se pinta si DE VERDAD hay uno: sin corte la cabecera
+                   decía "--:-- · vuelta de", que no significa nada. -->
+              <span *ngIf="e.corteInicio && e.corteFin"
+                    class="inline-flex flex-none items-center gap-1.5 rounded-full border border-border py-[.25rem] pr-[.75rem] pl-[.625rem] text-[.75rem] font-semibold whitespace-nowrap text-muted-foreground">
+                <lucide-angular name="clock" [size]="14"></lucide-angular>
+                {{ hora(e.corteInicio) }} – {{ hora(e.corteFin) }}
               </span>
-            </div>
-            <!-- El corte solo se pinta si DE VERDAD hay uno: sin corte la cabecera
-                 decía "--:-- · vuelta de", que no significa nada. -->
-            <span class="text-[.8125rem] text-slate-600 dark:text-gray-400">
-              <ng-container *ngIf="e.corteInicio && e.corteFin">
-                Corte horario {{ hora(e.corteInicio) }} – {{ hora(e.corteFin) }}
-                · vuelta {{ e.vuelta }} de {{ e.vueltasTotal }}
-              </ng-container>
-              <span *ngIf="!e.corteInicio" class="font-medium text-amber-600 dark:text-amber-400">
+              <span *ngIf="!e.corteInicio"
+                    class="inline-flex flex-none items-center gap-1.5 rounded-full border border-(--am-ln) bg-(--am-bg) py-[.25rem] pr-[.75rem] pl-[.625rem] text-[.75rem] font-semibold whitespace-nowrap text-(--am)">
+                <lucide-angular name="clock" [size]="14"></lucide-angular>
                 Fuera del horario de seguimiento
               </span>
-            </span>
-          </div>
+              <!-- LA VUELTA EN TOTAL: la más alta de este corte, con el tope del
+                   período, y los intentos de todo el día al lado. Es el total del
+                   que cada sublista lleva su parte. -->
+              <span *ngIf="e.tieneLista && e.vueltasTotal > 0"
+                    class="inline-flex flex-none items-center gap-1.5 rounded-full border border-border py-[.25rem] pr-[.75rem] pl-[.625rem] text-[.75rem] font-semibold whitespace-nowrap text-muted-foreground">
+                <lucide-angular name="repeat" [size]="14"></lucide-angular>
+                Vuelta {{ e.vuelta }} de {{ e.vueltasTotal }}
+                <span class="font-normal">· {{ intentosDeHoy }} {{ intentosDeHoy === 1 ? 'intento' : 'intentos' }} hoy</span>
+              </span>
+            </div>
+          </app-page-header>
 
           <!-- ---------- SIN LISTA ---------- -->
-          <div *ngIf="!e.tieneLista"
-               class="rounded-[.625rem] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-10 text-center">
-            <lucide-angular name="inbox" [size]="40"
-                            class="mx-auto text-slate-300 dark:text-slate-600"></lucide-angular>
-            <p class="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-              No tienes clientes asignados hoy
-            </p>
-            <p class="mt-1 text-[.8125rem] text-slate-500 dark:text-gray-400">
+          <div *ngIf="!e.tieneLista" class="flex flex-col items-center py-8 text-center">
+            <lucide-angular name="inbox" [size]="38" class="text-muted-foreground/50"></lucide-angular>
+            <p class="m-0 mt-3 font-semibold">No tienes clientes asignados hoy</p>
+            <p class="m-0 mt-1 max-w-[36rem] text-muted-foreground">
               El reparto de hoy no te asignó ninguno. No es un error: puedes volver al tablero.
             </p>
-            <button type="button" (click)="volverAlDashboard()"
-                    class="mt-5 h-11 rounded-[.4375rem] border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-5 text-sm font-medium text-slate-700 dark:text-gray-200">
-              Volver al tablero
+            <button type="button" appBoton="secundario" appBotonAlto="grande" class="mt-5"
+                    (click)="volverAlDashboard()">
+              <lucide-angular name="arrow-left" [size]="16"></lucide-angular>Volver al tablero
             </button>
           </div>
 
-          <ng-container *ngIf="e.tieneLista">
+          <div *ngIf="e.tieneLista"
+               class="mt-1 grid gap-5 border-t border-border pt-5 @min-[52rem]/seg:grid-cols-[18.5rem_minmax(0,1fr)] @min-[52rem]/seg:gap-8">
 
-            <!-- ---------- LAS TRES SUBLISTAS ---------- -->
-            <div class="grid gap-4 md:grid-cols-3">
-              <section *ngFor="let s of e.sublistas"
-                       class="rounded-[.625rem] bg-white dark:bg-slate-800 p-4 px-[1.125rem]"
-                       [ngClass]="s.estado === 'MARCANDO'
-                         ? 'border-2 border-blue-600'
-                         : 'border border-slate-200 dark:border-slate-700'">
-                <div class="mb-2.5 flex items-center justify-between gap-2">
-                  <h2 class="m-0 text-sm font-semibold text-slate-900 dark:text-white">
-                    {{ etiquetaSublista(s.sublista) }}
-                  </h2>
-                  <span class="rounded px-[.4375rem] py-[.1875rem] text-[.6875rem] font-bold uppercase tracking-[.06em]"
-                        [ngClass]="{
-                          'bg-blue-600 text-white': s.estado === 'MARCANDO',
-                          'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-gray-300': s.estado === 'EN_ESPERA' || s.estado === 'SIN_CLIENTES',
-                          'border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300': s.estado === 'TERMINADA'
-                        }">
-                    {{ etiquetaEstadoSublista(s.estado) }}
+            <!-- Izquierda: iniciar, o lo que el motor está haciendo -->
+            <div class="flex flex-col items-center justify-center gap-3 text-center
+                        @min-[52rem]/seg:border-r @min-[52rem]/seg:border-border @min-[52rem]/seg:pr-8">
+
+              <!-- ANTES DE INICIAR: entrar no marca nada (punto 1) -->
+              <ng-container *ngIf="!e.iniciado">
+                <lucide-angular name="play" [size]="42" class="text-(--brand)"></lucide-angular>
+                <p class="m-0 text-[1.0625rem] leading-[1.3] font-semibold">Tu lista está lista</p>
+                <p class="m-0 text-muted-foreground">
+                  Todavía no se está llamando a nadie. Pulsa Iniciar y el sistema empieza a marcar
+                  por ti.
+                </p>
+                <button type="button" appBoton appBotonAlto="grande" class="mt-1"
+                        [disabled]="iniciando" (click)="iniciar()">
+                  <lucide-angular name="play" [size]="16"></lucide-angular>
+                  {{ iniciando ? 'Iniciando…' : 'Iniciar seguimiento' }}
+                </button>
+              </ng-container>
+
+              <!-- INICIADO -->
+              <ng-container *ngIf="e.iniciado">
+                <lucide-angular [name]="e.pausado ? 'pause' : 'phone-call'" [size]="42"
+                                [ngClass]="e.pausado ? 'text-(--am)' : 'text-(--ok)'"
+                                [class.animate-pulse]="!e.pausado && enCursoCount > 0"
+                                class="motion-reduce:animate-none"></lucide-angular>
+                <p class="m-0 text-[1.0625rem] leading-[1.3] font-semibold">
+                  <ng-container *ngIf="e.pausado">Seguimiento pausado</ng-container>
+                  <ng-container *ngIf="!e.pausado">
+                    {{ enCursoCount > 0
+                        ? 'Marcando ' + enCursoCount + ' cliente' + (enCursoCount === 1 ? '' : 's')
+                        : 'Buscando a quién marcar' }}
+                  </ng-container>
+                </p>
+                <p class="m-0 text-muted-foreground">
+                  <ng-container *ngIf="e.pausado">
+                    No se te está marcando a nadie. Sigues en seguimiento, así que tampoco te entran
+                    llamadas del discador.
+                  </ng-container>
+                  <ng-container *ngIf="!e.pausado">
+                    Espera. Te paso solo las llamadas en las que contesta una persona.
+                  </ng-container>
+                </p>
+                <button type="button" [appBoton]="e.pausado ? 'primario' : 'secundario'"
+                        appBotonAlto="grande" class="mt-1"
+                        [disabled]="pausando" (click)="alternarPausa()">
+                  <lucide-angular [name]="e.pausado ? 'play' : 'pause'" [size]="16"></lucide-angular>
+                  {{ e.pausado ? 'Reanudar' : 'Pausar seguimiento' }}
+                </button>
+              </ng-container>
+            </div>
+
+            <!-- Derecha: en curso y último resultado -->
+            <div class="min-w-0">
+              <p class="m-0 mb-2.5 text-[.75rem] font-semibold tracking-[.04em] uppercase text-muted-foreground">
+                En curso
+              </p>
+              <div class="flex flex-col gap-2">
+                <div *ngFor="let c of e.enCurso"
+                     class="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/60 px-3.5 py-2.5">
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ c.nombreCliente || 'Cliente' }}</span>
+                  <span class="flex-none tabular-nums text-muted-foreground">{{ c.telefono }}</span>
+                  <span class="inline-flex flex-none items-center gap-1.5 rounded-full border py-[.125rem] pr-[.625rem] pl-[.5rem] text-[.75rem] font-semibold whitespace-nowrap"
+                        [ngClass]="claseEnCurso(c.estado)">
+                    <span class="size-[.4375rem] flex-none rounded-full bg-current"
+                          [class.animate-pulse]="c.estado === 'TIMBRANDO' || c.estado === 'ESPERANDO_ASESOR'"></span>
+                    {{ etiquetaEnCurso(c.estado) }}
                   </span>
                 </div>
-                <!-- Con la sublista vacía no se promete nada: decir "Marcará 2 a la
-                     vez · 0 de 0 trabajados" sobre una lista en la que no le tocó
-                     ningún cliente parece que ya la trabajó. -->
-                <p class="m-0 mb-3 text-[.8125rem] text-slate-600 dark:text-gray-400">
-                  <ng-container *ngIf="s.estado !== 'SIN_CLIENTES'">
-                    {{ s.estado === 'MARCANDO' ? 'Marca' : 'Marcará' }} {{ s.intensidad }} a la vez
-                  </ng-container>
-                  <ng-container *ngIf="s.estado === 'SIN_CLIENTES'">
-                    Hoy no te tocó ninguno
-                  </ng-container>
-                </p>
-                <div class="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                  <div class="h-full rounded-full transition-all duration-500"
-                       [ngClass]="s.estado === 'MARCANDO' ? 'bg-blue-600'
-                                 : s.estado === 'TERMINADA' ? 'bg-emerald-500' : 'bg-slate-400'"
-                       [style.width.%]="porcentaje(s.trabajados, s.total)"></div>
+
+                <!-- Siguiente de la vuelta -->
+                <div class="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-(--campo-ln) px-3.5 py-2.5 text-muted-foreground">
+                  <span class="min-w-0 flex-1">Siguiente de la vuelta</span>
+                  <span class="flex-none text-[.75rem]">
+                    {{ (e.siguientesEnEspera || 0) > 0
+                        ? 'entra al liberarse un cupo'
+                        : 'no queda nadie por marcar en esta vuelta' }}
+                  </span>
                 </div>
-                <p class="m-0 mt-2.5 text-[.8125rem] text-slate-700 dark:text-gray-300">
-                  <strong class="font-semibold text-slate-900 dark:text-white">{{ s.trabajados }}</strong>
-                  de {{ s.total }} trabajados
+              </div>
+
+              <!-- Último resultado -->
+              <ng-container *ngIf="e.ultimoResultado as ur">
+                <p class="m-0 mt-5 mb-2.5 text-[.75rem] font-semibold tracking-[.04em] uppercase text-muted-foreground">
+                  Último resultado
                 </p>
-              </section>
+                <div class="flex flex-wrap items-center gap-3 rounded-lg border border-(--ok-ln) bg-(--ok-bg) px-3.5 py-2.5">
+                  <span class="min-w-0 flex-1 truncate font-medium">{{ ur.nombreCliente || 'Cliente' }}</span>
+                  <span class="flex-none text-muted-foreground">
+                    {{ etiquetaSublista(ur.sublista) }}
+                    <ng-container *ngIf="ur.montoPromesa"> · S/ {{ ur.montoPromesa | number:'1.2-2' }}</ng-container>
+                  </span>
+                  <!-- "Tipificado" y no el código de la tipificación (3.2 del plan):
+                       el código no le dice nada al asesor y ocupaba el sitio del
+                       único dato que importa, que ya quedó cerrado. -->
+                  <span class="inline-flex flex-none items-center gap-1.5 rounded-full border border-(--ok-ln) bg-(--ok-bg) py-[.125rem] pr-[.625rem] pl-[.5rem] text-[.75rem] font-semibold text-(--ok)">
+                    <lucide-angular name="circle-check" [size]="13"></lucide-angular>Tipificado
+                  </span>
+                </div>
+              </ng-container>
             </div>
+          </div>
+        </section>
 
-            <!-- ---------- LO QUE ESTÁ PASANDO ---------- -->
-            <section class="rounded-[.625rem] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-              <div class="grid divide-y divide-slate-200 dark:divide-slate-700 md:grid-cols-[18.75rem_1fr] md:divide-x md:divide-y-0">
+        <ng-container *ngIf="e.tieneLista">
 
-                <!-- Izquierda: iniciar, o lo que el motor está haciendo -->
-                <div class="flex flex-col items-center justify-center gap-3.5 p-6 text-center">
-
-                  <!-- ANTES DE INICIAR: entrar no marca nada (punto 1) -->
-                  <ng-container *ngIf="!e.iniciado">
-                    <lucide-angular name="play" [size]="46" class="text-blue-700"></lucide-angular>
-                    <p class="m-0 text-[1.0625rem] font-semibold text-slate-900 dark:text-white">
-                      Tu lista está lista
-                    </p>
-                    <p class="m-0 text-[.8125rem] leading-relaxed text-slate-600 dark:text-gray-400">
-                      Todavía no se está llamando a nadie. Pulsa Iniciar y el sistema empieza a
-                      marcar por ti.
-                    </p>
-                    <button type="button" (click)="iniciar()" [disabled]="iniciando"
-                            class="mt-1 flex h-[2.625rem] items-center gap-2 rounded-[.4375rem] bg-blue-700 px-[1.375rem] text-sm font-semibold text-white transition hover:bg-blue-600 disabled:opacity-50">
-                      <lucide-angular name="play" [size]="16"></lucide-angular>
-                      {{ iniciando ? 'Iniciando…' : 'Iniciar seguimiento' }}
-                    </button>
-                  </ng-container>
-
-                  <!-- INICIADO -->
-                  <ng-container *ngIf="e.iniciado">
-                    <lucide-angular name="phone-call" [size]="46" class="text-blue-700"
-                                    [class.animate-pulse]="!e.pausado && enCursoCount > 0"></lucide-angular>
-                    <p class="m-0 text-[1.0625rem] font-semibold text-slate-900 dark:text-white">
-                      <ng-container *ngIf="e.pausado">Seguimiento pausado</ng-container>
-                      <ng-container *ngIf="!e.pausado">
-                        {{ enCursoCount > 0
-                            ? 'Marcando ' + enCursoCount + ' cliente' + (enCursoCount === 1 ? '' : 's')
-                            : 'Buscando a quién marcar' }}
-                      </ng-container>
-                    </p>
-                    <p class="m-0 text-[.8125rem] leading-relaxed text-slate-600 dark:text-gray-400">
-                      <ng-container *ngIf="e.pausado">
-                        No se te está marcando a nadie. Sigues en seguimiento, así que tampoco te
-                        entran llamadas del discador.
-                      </ng-container>
-                      <ng-container *ngIf="!e.pausado">
-                        Espera. Te paso solo las llamadas en las que contesta una persona.
-                      </ng-container>
-                    </p>
-                    <button type="button" (click)="alternarPausa()" [disabled]="pausando"
-                            class="mt-1 h-[2.625rem] rounded-[.4375rem] px-[1.375rem] text-sm font-medium transition disabled:opacity-50"
-                            [ngClass]="e.pausado
-                              ? 'bg-blue-700 text-white hover:bg-blue-600'
-                              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-700 dark:text-gray-200 dark:hover:bg-slate-600'">
-                      {{ e.pausado ? 'Reanudar' : 'Pausar seguimiento' }}
-                    </button>
-                  </ng-container>
-                </div>
-
-                <!-- Derecha: en curso y último resultado -->
-                <div class="p-5">
-                  <h2 class="m-0 mb-3.5 text-sm font-semibold uppercase tracking-[.04em] text-slate-600 dark:text-gray-400">
-                    En curso
-                  </h2>
-                  <div class="flex flex-col gap-2.5">
-                    <div *ngFor="let c of e.enCurso"
-                         class="flex items-center gap-3.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/40">
-                      <span class="flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">
-                        {{ c.nombreCliente || 'Cliente' }}
-                      </span>
-                      <span class="flex-none text-[.8125rem] tabular-nums text-slate-500 dark:text-gray-400">
-                        {{ c.telefono }}
-                      </span>
-                      <span class="flex-none rounded-full px-3 py-[.3125rem] text-xs font-semibold"
-                            [ngClass]="{
-                              'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300': c.estado === 'TIMBRANDO',
-                              'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300': c.estado === 'REVISANDO_BUZON',
-                              'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300': c.estado === 'ESPERANDO_ASESOR',
-                              'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300': c.estado === 'CONECTADO'
-                            }">
-                        {{ etiquetaEnCurso(c.estado) }}
-                      </span>
-                    </div>
-
-                    <!-- Siguiente de la vuelta -->
-                    <div class="flex items-center gap-3.5 rounded-lg border border-dashed border-slate-300 px-4 py-3 dark:border-slate-600">
-                      <span class="flex-1 text-sm text-slate-400">Siguiente de la vuelta</span>
-                      <span class="text-xs text-slate-400">
-                        {{ (e.siguientesEnEspera || 0) > 0
-                            ? 'entra al liberarse un cupo'
-                            : 'no queda nadie por marcar en esta vuelta' }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Último resultado -->
-                  <ng-container *ngIf="e.ultimoResultado as ur">
-                    <h2 class="m-0 mb-3.5 mt-[1.375rem] text-sm font-semibold uppercase tracking-[.04em] text-slate-600 dark:text-gray-400">
-                      Último resultado
-                    </h2>
-                    <div class="flex items-center gap-3.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-900/20">
-                      <span class="flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">
-                        {{ ur.nombreCliente || 'Cliente' }}
-                      </span>
-                      <span class="flex-none text-[.8125rem] text-slate-600 dark:text-gray-400">
-                        {{ etiquetaSublista(ur.sublista) }}
-                        <ng-container *ngIf="ur.montoPromesa"> · S/ {{ ur.montoPromesa | number:'1.2-2' }}</ng-container>
-                      </span>
-                      <!-- "Tipificado" y no el código de la tipificación (3.2 del
-                           plan): el código no le dice nada al asesor y ocupaba el
-                           sitio del único dato que importa, que ya quedó cerrado. -->
-                      <span class="flex-none rounded-full bg-emerald-100 px-3 py-[.3125rem] text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                        Tipificado
-                      </span>
-                    </div>
-                  </ng-container>
-                </div>
+          <!-- ---------- LAS TRES SUBLISTAS, CON SU VUELTA ----------
+               Cada una dice en qué vuelta va DENTRO DE ESTE CORTE. La vuelta de una
+               fila solo cuenta en su propio corte —el backend la reinicia al cambiar
+               de corte—, así que se cruza por el id del corte abierto; con un backend
+               que todavía no lo manda, no se dice nada en vez de decir la vuelta de
+               esta mañana. -->
+          <div class="grid flex-none grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-3">
+            <section *ngFor="let s of e.sublistas" appTarjetaLuz class="min-w-0"
+                     [style.--relleno]="color(s.sublista)"
+                     [ngClass]="s.estado === 'MARCANDO' ? 'ring-1 ring-(--ok-pt)' : ''">
+              <div class="flex items-start justify-between gap-2">
+                <app-titulo-tarjeta class="min-w-0" [titulo]="etiquetaSublista(s.sublista)"></app-titulo-tarjeta>
+                <span class="inline-flex flex-none items-center gap-1.5 rounded-full border py-[.125rem] pr-[.625rem] pl-[.5rem] text-[.6875rem] font-bold tracking-[.04em] uppercase whitespace-nowrap"
+                      [ngClass]="claseEstadoSublista(s.estado)">
+                  <span *ngIf="s.estado === 'MARCANDO'"
+                        class="size-[.4375rem] flex-none animate-pulse rounded-full bg-current motion-reduce:animate-none"></span>
+                  {{ etiquetaEstadoSublista(s.estado) }}
+                </span>
               </div>
-            </section>
 
-            <!-- ---------- MI LISTA DE HOY ---------- -->
-            <section class="rounded-[.625rem] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 px-[1.375rem]">
-              <h2 class="m-0 mb-3.5 text-sm font-semibold uppercase tracking-[.04em] text-slate-600 dark:text-gray-400">
-                Mi lista de hoy · {{ e.filas?.length || 0 }} clientes
-              </h2>
-              <div class="overflow-x-auto">
-                <table class="w-full border-collapse text-[.8125rem]">
-                  <thead>
-                    <tr class="text-left text-slate-600 dark:text-gray-400">
-                      <th class="border-b border-slate-200 px-2.5 py-2 font-semibold dark:border-slate-700">Cliente</th>
-                      <th class="border-b border-slate-200 px-2.5 py-2 font-semibold dark:border-slate-700">Sublista</th>
-                      <th class="border-b border-slate-200 px-2.5 py-2 font-semibold dark:border-slate-700">Promesa</th>
-                      <th class="border-b border-slate-200 px-2.5 py-2 font-semibold dark:border-slate-700">Intentos</th>
-                      <th class="border-b border-slate-200 px-2.5 py-2 font-semibold dark:border-slate-700">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr *ngFor="let f of e.filas">
-                      <td class="border-b border-slate-100 p-2.5 text-slate-900 dark:border-slate-700/50 dark:text-white">
-                        {{ f.nombreCliente || '—' }}
-                      </td>
-                      <td class="border-b border-slate-100 p-2.5 text-slate-600 dark:border-slate-700/50 dark:text-gray-400">
-                        {{ etiquetaSublistaCorta(f.sublista) }}
-                      </td>
-                      <td class="border-b border-slate-100 p-2.5 text-slate-600 dark:border-slate-700/50 dark:text-gray-400">
-                        <ng-container *ngIf="f.montoPromesa">
-                          {{ f.fechaPromesa | date:'dd/MM' }} · S/ {{ f.montoPromesa | number:'1.2-2' }}
-                        </ng-container>
-                        <span *ngIf="!f.montoPromesa" class="text-slate-400">—</span>
-                      </td>
-                      <td class="border-b border-slate-100 p-2.5 tabular-nums dark:border-slate-700/50"
-                          [ngClass]="f.intentos > 0 ? 'text-slate-600 dark:text-gray-400' : 'text-slate-400'">
-                        {{ f.intentos }}
-                      </td>
-                      <!-- EN_LLAMADA es un estado de la tabla, no lo que el cliente
-                           está viviendo: con el teléfono sonando la lista decía "En
-                           llamada", que es lo que el asesor lee como "ya está
-                           hablando". Se cruza con EN CURSO para decir lo que de
-                           verdad pasa: Timbrando, Revisando buzón o Hablando. -->
-                      <td class="border-b border-slate-100 p-2.5 dark:border-slate-700/50">
-                        <span class="rounded-full px-[.6875rem] py-1 text-xs font-semibold"
-                              [ngClass]="{
-                                'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300': f.estado === 'COMPLETADA' || enCursoDe(f) === 'CONECTADO',
-                                'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300': f.estado === 'EN_ESPERA' || enCursoDe(f) === 'REVISANDO_BUZON',
-                                'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300': f.estado === 'EN_LLAMADA' && enCursoDe(f) !== 'REVISANDO_BUZON' && enCursoDe(f) !== 'CONECTADO',
-                                'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-gray-300': f.estado === 'PENDIENTE',
-                                'bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-gray-400': f.estado === 'SIN_TRABAJAR' || f.estado === 'DESCARTADA'
-                              }">
-                          {{ etiquetaFila(f) }}
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <!-- ---------- SALIR ---------- -->
-            <div class="flex flex-col items-center gap-1.5 pt-1">
-              <button type="button" (click)="salirDelSeguimiento()" [disabled]="saliendo"
-                      class="h-10 rounded-[.4375rem] border border-slate-300 bg-white px-5 text-[.8125rem] font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-gray-300 dark:hover:bg-slate-700">
-                {{ saliendo ? 'Saliendo…' : 'Salir del seguimiento' }}
-              </button>
-              <p class="m-0 text-xs text-slate-400">
-                Dejas de recibir llamadas de seguimiento. Para una pausa corta usa «Pausar».
+              <!-- Con la sublista vacía no se promete nada: decir "Marcará 2 a la vez
+                   · 0 de 0 trabajados" sobre una lista en la que no le tocó ningún
+                   cliente parece que ya la trabajó. -->
+              <p class="m-0 mt-2 text-muted-foreground">
+                <ng-container *ngIf="s.estado !== 'SIN_CLIENTES'">
+                  {{ s.estado === 'MARCANDO' ? 'Marca' : 'Marcará' }} {{ s.intensidad }} a la vez
+                </ng-container>
+                <ng-container *ngIf="s.estado === 'SIN_CLIENTES'">Hoy no te tocó ninguno</ng-container>
               </p>
+
+              <div class="mt-3 h-2 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--relleno)_16%,transparent)]">
+                <div class="h-full rounded-full bg-(--relleno) transition-[width] duration-700 ease-out"
+                     [style.width.%]="porcentaje(s.trabajados, s.total)"></div>
+              </div>
+
+              <p class="m-0 mt-2.5 text-muted-foreground">
+                <strong class="font-semibold text-foreground">{{ s.trabajados }}</strong>
+                de {{ s.total }} trabajados
+              </p>
+
+              <!-- LA VUELTA DE ESTE SEGMENTO -->
+              <p *ngIf="s.estado !== 'SIN_CLIENTES'"
+                 class="m-0 mt-2.5 flex flex-wrap items-center gap-x-1.5 border-t border-border pt-2.5 text-[.8125rem] text-muted-foreground">
+                <lucide-angular name="repeat" [size]="13" class="flex-none"></lucide-angular>
+                <ng-container *ngIf="vueltaDe(s.sublista) >= 0">
+                  <span class="font-semibold text-foreground">
+                    Vuelta {{ vueltaDe(s.sublista) }} de {{ e.vueltasTotal }}
+                  </span>
+                  <span>· {{ intentosDe(s.sublista) }} {{ intentosDe(s.sublista) === 1 ? 'intento' : 'intentos' }}</span>
+                </ng-container>
+                <ng-container *ngIf="vueltaDe(s.sublista) < 0">
+                  <span>{{ intentosDe(s.sublista) }} {{ intentosDe(s.sublista) === 1 ? 'intento' : 'intentos' }} hoy</span>
+                </ng-container>
+              </p>
+            </section>
+          </div>
+
+          <!-- ---------- MI LISTA DE HOY ---------- -->
+          <section appTarjeta class="flex-none px-5">
+            <app-titulo-tarjeta [titulo]="'Mi lista de hoy · ' + e.filas.length + ' clientes'"></app-titulo-tarjeta>
+            <div [class]="TABLA_CAJA + ' mt-3'">
+              <table [class]="TABLA">
+                <thead [class]="THEAD">
+                  <tr [class]="TR">
+                    <th [class]="TH">Cliente</th>
+                    <th [class]="TH">Sublista</th>
+                    <th [class]="TH">Promesa</th>
+                    <th [class]="TH_NUM">Intentos</th>
+                    <th [class]="TH">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let f of e.filas" [class]="TR">
+                    <td [class]="TD_1">{{ f.nombreCliente || '—' }}</td>
+                    <td [class]="TD + ' text-muted-foreground!'">{{ etiquetaSublistaCorta(f.sublista) }}</td>
+                    <td [class]="TD + ' text-muted-foreground!'">
+                      <ng-container *ngIf="f.montoPromesa">
+                        {{ f.fechaPromesa | date:'dd/MM' }} · S/ {{ f.montoPromesa | number:'1.2-2' }}
+                      </ng-container>
+                      <span *ngIf="!f.montoPromesa">—</span>
+                    </td>
+                    <!-- Los intentos del día, y debajo la vuelta si es de este corte:
+                         tres intentos repartidos en dos cortes no son tres vueltas. -->
+                    <td [class]="TD_NUM + ' tabular-nums'">
+                      <span [class.text-muted-foreground]="f.intentos === 0">{{ f.intentos }}</span>
+                      <span *ngIf="vueltaDeLaFila(f) > 0"
+                            class="block text-[.75rem] font-normal text-muted-foreground">
+                        vuelta {{ vueltaDeLaFila(f) }}
+                      </span>
+                    </td>
+                    <!-- EN_LLAMADA es un estado de la tabla, no lo que el cliente está
+                         viviendo: con el teléfono sonando la lista decía "En llamada",
+                         que es lo que el asesor lee como "ya está hablando". Se cruza
+                         con EN CURSO para decir lo que de verdad pasa: Timbrando,
+                         Revisando buzón o Hablando. -->
+                    <td [class]="TD">
+                      <span class="inline-flex items-center gap-1.5 rounded-full border py-[.125rem] pr-[.625rem] pl-[.5rem] text-[.75rem] font-semibold whitespace-nowrap"
+                            [ngClass]="claseFila(f)">
+                        {{ etiquetaFila(f) }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
+          </section>
 
-          </ng-container>
+          <!-- ---------- SALIR ---------- -->
+          <div class="flex flex-none flex-col items-center gap-1.5 pb-1">
+            <button type="button" appBoton="secundario" (click)="salirDelSeguimiento()" [disabled]="saliendo">
+              {{ saliendo ? 'Saliendo…' : 'Salir del seguimiento' }}
+            </button>
+            <p class="m-0 text-[.75rem] text-muted-foreground">
+              Dejas de recibir llamadas de seguimiento. Para una pausa corta usa «Pausar».
+            </p>
+          </div>
+
         </ng-container>
+      </ng-container>
 
-      </div>
     </div>
   `
 })
@@ -365,6 +383,17 @@ export class SeguimientoPage implements OnInit, OnDestroy {
   saliendo = false;
   nombreAsesor = '';
   subPortfolioId: number | null = null;
+
+  // Las clases de la tabla del rediseño.
+  readonly TABLA_CAJA = TABLA_CAJA;
+  readonly TABLA = TABLA;
+  readonly THEAD = THEAD;
+  readonly TR = TR;
+  readonly TH = TH;
+  readonly TH_NUM = TH_NUM;
+  readonly TD = TD;
+  readonly TD_NUM = TD_NUM;
+  readonly TD_1 = TD_1;
 
   private userId: number | null = null;
   private refresco?: Subscription;
@@ -564,6 +593,26 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     return this.miEstado?.enCurso?.length || 0;
   }
 
+  get quienSoy(): string {
+    return this.nombreAsesor
+      + (this.subPortfolioId ? ' · Subcartera ' + this.subPortfolioId : '');
+  }
+
+  /**
+   * El color del foco cenital de las tarjetas: verde mientras le están marcando,
+   * ámbar en pausa y apagado antes de empezar. Es la misma señal que da el Panel
+   * del asesor con el color del estado.
+   */
+  get tono(): string | null {
+    const e = this.miEstado;
+    if (!e?.iniciado) return null;
+    return e.pausado ? 'var(--am-pt)' : 'var(--ok-pt)';
+  }
+
+  color(sublista: string): string {
+    return COLOR_SUBLISTA[sublista] || 'var(--c-1)';
+  }
+
   /** 09:00:00 -> 09:00. El backend manda la hora completa. */
   hora(valor: string | null): string {
     if (!valor) return '--:--';
@@ -574,6 +623,54 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     if (!total) return 0;
     return Math.min(100, Math.round((parte / total) * 100));
   }
+
+  // ---------- LAS VUELTAS ----------
+
+  /**
+   * EN QUÉ VUELTA VA ESTA SUBLISTA, DENTRO DEL CORTE ABIERTO.
+   *
+   * La vuelta de una fila solo cuenta en su propio corte: el backend la reinicia a 1
+   * en cuanto marca al cliente en otro corte, así que una fila que llegó a la vuelta
+   * 2 por la mañana sigue diciendo 2 toda la tarde hasta que la vuelvan a marcar.
+   * Por eso se descartan las filas de otro corte, que es lo mismo que hace el motor
+   * para decidir a quién le quedan vueltas.
+   *
+   * @returns -1 si no se puede saber —sin corte abierto, o con un backend que
+   *          todavía no manda su id—. La pantalla entonces no dice la vuelta: más
+   *          vale no decirla que decir la de esta mañana.
+   */
+  vueltaDe(sublista: string): number {
+    const e = this.miEstado;
+    if (!e?.idCorte) return -1;
+    let mayor = 0;
+    for (const f of e.filas || []) {
+      if (f.sublista !== sublista) continue;
+      if (f.idCorteHorario !== e.idCorte) continue;
+      mayor = Math.max(mayor, f.vuelta || 0);
+    }
+    return Math.min(mayor, e.vueltasTotal || mayor);
+  }
+
+  /** Lo mismo para una fila: 0 si su vuelta es de otro corte. */
+  vueltaDeLaFila(fila: FilaMiLista): number {
+    const e = this.miEstado;
+    if (!e?.idCorte || fila.idCorteHorario !== e.idCorte) return 0;
+    return fila.vuelta || 0;
+  }
+
+  /** Llamadas hechas hoy a los clientes de una sublista, en todos los cortes. */
+  intentosDe(sublista: string): number {
+    return (this.miEstado?.filas || [])
+      .filter(f => f.sublista === sublista)
+      .reduce((n, f) => n + (f.intentos || 0), 0);
+  }
+
+  /** Las de todo el día, de las tres sublistas: el total. */
+  get intentosDeHoy(): number {
+    return (this.miEstado?.filas || []).reduce((n, f) => n + (f.intentos || 0), 0);
+  }
+
+  // ---------- ETIQUETAS Y COLORES ----------
 
   etiquetaSublista(sublista: string | null | undefined): string {
     switch (sublista) {
@@ -604,6 +701,15 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     }
   }
 
+  /** Los colores de estado del sistema, que son los mismos en claro y en oscuro. */
+  claseEnCurso(estado: string): string {
+    switch (estado) {
+      case 'REVISANDO_BUZON': return 'border-(--am-ln) bg-(--am-bg) text-(--am)';
+      case 'CONECTADO': return 'border-(--ok-ln) bg-(--ok-bg) text-(--ok)';
+      default: return 'border-(--info-ln) bg-(--info-bg) text-(--info)';
+    }
+  }
+
   /** El chip de la tarjeta de sublista. */
   etiquetaEstadoSublista(estado: string): string {
     switch (estado) {
@@ -614,12 +720,20 @@ export class SeguimientoPage implements OnInit, OnDestroy {
     }
   }
 
+  claseEstadoSublista(estado: TarjetaSublista['estado']): string {
+    switch (estado) {
+      case 'MARCANDO': return 'border-(--ok-ln) bg-(--ok-bg) text-(--ok)';
+      case 'TERMINADA': return 'border-border bg-transparent text-muted-foreground';
+      default: return 'border-border bg-muted text-muted-foreground';
+    }
+  }
+
   /**
    * En qué anda ahora mismo la llamada de esta fila, si es una de las abiertas.
    *
-   * La tabla solo sabe que el ítem está EN_LLAMADA, que cubre desde el primer
-   * tono hasta la conversación. EN CURSO sí lo sabe, y es la misma foto: se
-   * cruzan por idItem.
+   * La tabla solo sabe que el ítem está EN_LLAMADA, que cubre desde el primer tono
+   * hasta la conversación. EN CURSO sí lo sabe, y es la misma foto: se cruzan por
+   * idItem.
    */
   enCursoDe(fila: FilaMiLista): string | null {
     const c = (this.miEstado?.enCurso || []).find(x => x.idItem === fila.idItem);
@@ -638,6 +752,14 @@ export class SeguimientoPage implements OnInit, OnDestroy {
       // cerró y la lista aún no se refrescó. "Llamando" es verdad en los dos.
       default: return 'Llamando';
     }
+  }
+
+  claseFila(fila: FilaMiLista): string {
+    if (fila.estado === 'COMPLETADA') return 'border-(--ok-ln) bg-(--ok-bg) text-(--ok)';
+    if (fila.estado === 'EN_ESPERA') return 'border-(--am-ln) bg-(--am-bg) text-(--am)';
+    if (fila.estado === 'EN_LLAMADA') return this.claseEnCurso(this.enCursoDe(fila) || 'TIMBRANDO');
+    if (fila.estado === 'PENDIENTE') return 'border-border bg-muted text-muted-foreground';
+    return 'border-border bg-transparent text-muted-foreground';
   }
 
   /** EN_ESPERA = se le acabaron las vueltas de este corte (hallazgo 3.3). */

@@ -1,0 +1,107 @@
+/* ============================================================================
+   COBERTURA — lo único que esta pantalla no saca de las utilidades: el
+   movimiento. Los colores, la tipografía y las tarjetas son los tokens del
+   sistema (cashi-ui.css), como en el Panel del asesor.
+
+   Los nombres de @keyframes son globales aunque el resto del archivo esté
+   encapsulado: de ahí el prefijo sc-.
+   ============================================================================ */
+
+/* ---------- Entrada: las tarjetas suben en cascada ----------
+   El escalón lo pone --i, que es el índice de la tarjeta. Es la entrada del
+   sistema (cashi-panel-notis), repartida en el tiempo. */
+.sc-entra {
+  animation: sc-entra .42s cubic-bezier(.22, 1, .36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+@keyframes sc-entra {
+  from { opacity: 0; transform: translateY(.5rem); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---------- Lo que cambió en el último refresco ----------
+   El mismo destello que una fila nueva de una tabla en el sistema
+   (cashi-entra): el fondo se enciende y se apaga solo. No mueve nada de sitio,
+   así que no arrastra la vista cuando cambian tres cosas a la vez. */
+.sc-cambio {
+  animation: sc-cambio 1.6s ease-out;
+}
+
+@keyframes sc-cambio {
+  from { background-color: color-mix(in srgb, var(--ok-pt) 22%, transparent); }
+  to   { background-color: transparent; }
+}
+
+/* ---------- Barras ----------
+   La pista es el relleno rebajado, no un gris: así el estado se lee en todo el
+   ancho de la barra y no solo en el trozo pintado. */
+.sc-barra {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--relleno, var(--c-1)) 16%, transparent);
+}
+
+.sc-barra-relleno {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--relleno, var(--c-1));
+  transition: width .9s cubic-bezier(.22, 1, .36, 1), background-color .4s ease;
+}
+
+/* Mientras el motor marca, un reflejo recorre la barra de la sublista en turno:
+   es lo único que se mueve solo en la pantalla, y dice «esto está avanzando».
+   Es el destello del pie del menú (cashi-destello), con una pausa entre pasadas. */
+.sc-barra-viva .sc-barra-relleno {
+  background-image: linear-gradient(110deg,
+      transparent 38%,
+      color-mix(in srgb, #fff 45%, transparent) 50%,
+      transparent 62%);
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  animation: sc-destello 2.4s ease-in-out infinite;
+}
+
+@keyframes sc-destello {
+  0%, 16%   { background-position: 130% 0; }
+  70%, 100% { background-position: -30% 0; }
+}
+
+/* ---------- Punto de «en vivo» ----------
+   El halo del sistema (cashi-halo), en el verde de los indicadores. */
+.sc-punto-vivo {
+  animation: sc-halo 2s ease-out infinite;
+}
+
+@keyframes sc-halo {
+  0%        { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok-pt) 55%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 .5rem color-mix(in srgb, var(--ok-pt) 0%, transparent); }
+}
+
+/* ---------- Línea del ciclo de refresco ----------
+   Se llena en los segundos que faltan para la foto siguiente, así que la
+   pantalla no necesita decir «actualizando…»: se ve venir.
+
+   Dos animaciones idénticas con nombres distintos y un atributo que alterna
+   entre ellas: cambiarle el nombre es lo que la reinicia en cada refresco. Es el
+   mismo truco que la luz del estado en el Panel del asesor. */
+.sc-ciclo[data-ciclo="0"] { animation: sc-ciclo-a var(--ciclo, 10s) linear; }
+.sc-ciclo[data-ciclo="1"] { animation: sc-ciclo-b var(--ciclo, 10s) linear; }
+
+@keyframes sc-ciclo-a { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sc-ciclo-b { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- Quien pidió que la pantalla no se mueva ----------
+   Se quedan los colores y las posiciones finales; se va todo el movimiento. La
+   cifra tampoco rueda (lo decide la propia directiva). */
+@media (prefers-reduced-motion: reduce) {
+  .sc-entra,
+  .sc-cambio,
+  .sc-punto-vivo,
+  .sc-ciclo,
+  .sc-barra-viva .sc-barra-relleno {
+    animation: none !important;
+  }
+  .sc-barra-relleno { transition: none; }
+}

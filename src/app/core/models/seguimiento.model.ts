@@ -378,7 +378,17 @@ export interface FilaMiLista {
   sublista: SublistaSeguimiento;
   estado: EstadoItem;
   intentos: number;
+  /**
+   * Vueltas que lleva este cliente DENTRO DE `idCorteHorario`, y solo ahi.
+   *
+   * El backend la reinicia a 1 en cuanto lo marca en un corte distinto, asi que
+   * sin el corte al lado el numero no significa nada: una fila que llego a la
+   * vuelta 2 por la manana sigue diciendo 2 toda la tarde hasta que la vuelvan a
+   * marcar. Para leerla hay que comparar su corte con el de ahora (`idCorte`).
+   */
   vuelta: number;
+  /** El corte al que pertenece `vuelta`. */
+  idCorteHorario?: number | null;
   fechaPromesa: string | null;
   montoPromesa: number | null;
   telefono: string | null;
@@ -410,8 +420,18 @@ export interface MiEstadoSeguimiento {
   idLista?: number;
   corteInicio: string | null;
   corteFin: string | null;
+  /**
+   * El corte abierto ahora mismo, para poder leer la `vuelta` de cada fila.
+   *
+   * Opcional porque el backend lo agrego despues: con un backend anterior llega
+   * sin el, y entonces la pantalla no dice la vuelta de cada sublista en vez de
+   * decir una que no es.
+   */
+  idCorte?: number | null;
   fueraDeHorario: boolean;
+  /** La vuelta del corte abierto: la mas alta de las filas de este corte. */
   vuelta: number;
+  /** Vueltas que permite el periodo dentro de un corte. */
   vueltasTotal: number;
   sublistas: TarjetaSublista[];
   enCurso: LlamadaEnCurso[];
