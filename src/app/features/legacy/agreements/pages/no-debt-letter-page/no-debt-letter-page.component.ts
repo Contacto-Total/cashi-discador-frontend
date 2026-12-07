@@ -32,7 +32,7 @@ export class NoDebtLetterPageComponent {
   rucNsoluciones = '20611923202';
   direccion = 'Calle Morelli 217, Int 205 San Borja – Lima – Perú';
   telefono = '+51 915 326 798';
-  firmaNombre = 'Emily Dayana Saenz Martinez';
+  firmaNombre = 'Rodrigo Matos Miranda';
   firmaCargo = 'Administración';
 
   constructor(
