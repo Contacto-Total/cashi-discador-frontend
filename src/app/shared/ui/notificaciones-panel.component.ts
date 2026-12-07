@@ -29,7 +29,7 @@ interface GrupoDia {
   host: { class: 'block' },
   template: `
     <section aria-label="Notificaciones"
-             class="cashi-pantalla font-cashi mb-2.5 flex max-h-[min(21rem,40vh)] w-[16.0625rem] animate-[cashi-panel-notis_.2s_ease-out] flex-col border-b border-sidebar-border pb-1.5 text-[.875rem] leading-[1.5] text-sidebar-foreground antialiased motion-reduce:animate-none">
+             class="cashi-pantalla font-cashi mb-2.5 flex max-h-[min(21rem,40vh)] w-[calc(var(--menu-abierto)_-_1.4375rem)] animate-[cashi-panel-notis_.2s_ease-out] flex-col border-b border-sidebar-border pb-1.5 text-[.875rem] leading-[1.5] text-sidebar-foreground antialiased motion-reduce:animate-none">
       <header class="flex flex-none items-center gap-1 pb-2 pl-1.5">
         <p role="heading" aria-level="2" class="m-0 flex-1 text-[.875rem] leading-[1.25] font-bold">Notificaciones</p>
         <button *ngIf="sinLeer" type="button" [class]="BOTON_ICONO" aria-label="Marcar todas como leídas"

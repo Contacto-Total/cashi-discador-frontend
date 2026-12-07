@@ -84,7 +84,7 @@ export class EstadoMenuComponent {
    * solo los usa: una mezcla con variables escrita en una utilidad `before:` se compila sin selector
    * y no llega a aplicarse.
    */
-  readonly FILA = "nav-item group/est relative isolate mb-[.5rem] flex w-[15.6875rem] cursor-pointer items-center gap-3 rounded-lg px-3.5 py-[.4375rem] text-left text-[.875rem] whitespace-nowrap text-sidebar-foreground! no-underline! "
+  readonly FILA = "nav-item group/est relative isolate mb-[.5rem] flex w-[calc(var(--menu-abierto)_-_1.8125rem)] cursor-pointer items-center gap-3 rounded-lg px-3.5 py-[.4375rem] text-left text-[.875rem] whitespace-nowrap text-sidebar-foreground! no-underline! "
     + '[transition:width_.28s_cubic-bezier(.4,0,.2,1),scale_.12s] active:scale-[.98] [--tinte:10%] [--luz-x:1.475rem] data-[plegado]:w-12 data-[plegado]:[--tinte:0%] data-[plegado]:[--luz-x:50%] '
     + '[--fondo:color-mix(in_oklab,var(--f)_var(--tinte),transparent)] [--luz-color:color-mix(in_oklab,var(--f)_26%,transparent)] '
     + 'data-[excedido]:[--fondo:color-mix(in_oklab,var(--nivel-rojo)_13%,transparent)] data-[excedido]:[--brillo:color-mix(in_oklab,var(--nivel-rojo)_26%,transparent)] data-[excedido]:[--aro:color-mix(in_oklab,var(--nivel-rojo)_42%,transparent)] '
