@@ -1,5 +1,5 @@
 <aside class="font-cashi group/sb fixed inset-y-0 left-0 z-[1000] flex flex-col border-r border-sidebar-border! bg-sidebar! md:inset-y-3 md:left-3 md:rounded-xl md:border md:shadow-[0_1px_2px_rgb(0_0_0/.05)] text-[.875rem] leading-[1.5] text-sidebar-foreground antialiased transition-[width,translate] duration-[280ms] ease-[cubic-bezier(.4,0,.2,1)] max-md:w-[17.5rem]"
-       [ngClass]="[plegado ? 'w-[4.75rem]' : 'w-[17.5rem]', movilAbierto ? 'max-md:translate-x-0' : 'max-md:-translate-x-full']"
+       [ngClass]="[plegado ? 'w-[4.75rem]' : 'w-(--menu-abierto)', movilAbierto ? 'max-md:translate-x-0' : 'max-md:-translate-x-full']"
        [attr.data-plegado]="plegado ? '' : null"
        aria-label="Menú principal">
 
@@ -96,7 +96,7 @@
     <app-estado-menu [estado]="estado" [plegado]="plegado" (navegar)="alNavegar()"></app-estado-menu>
     <div *ngIf="esAdmin" class="grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 ease-out group-data-[abierta]/pie:grid-rows-[1fr]">
       <div class="invisible min-h-0 overflow-hidden transition-[visibility] delay-200 duration-0 group-data-[abierta]/pie:visible group-data-[abierta]/pie:delay-0">
-        <ul id="sb-opciones" class="m-0 mb-[.5rem] flex w-[15.6875rem] list-none flex-col gap-1 p-0 group-data-[plegado]/sb:w-12">
+        <ul id="sb-opciones" class="m-0 mb-[.5rem] flex w-[calc(var(--menu-abierto)_-_1.8125rem)] list-none flex-col gap-1 p-0 group-data-[plegado]/sb:w-12">
           <li>
             <a routerLink="/admin/mantenimiento-sistema" [class]="FILA" [ngClass]="activa('/admin/mantenimiento-sistema') ? FILA_ACTIVA : FILA_REPOSO"
                appTip="Modo mantenimiento" [appTipActivo]="plegado" (click)="alNavegar()">
@@ -128,7 +128,7 @@
                               (leerTodas)="notificacionesLeerTodas.emit()"></app-notificaciones-panel>
 
     <!-- La fila mide siempre lo mismo: al plegar no se recoloca nada, el ancho la recorta. -->
-    <div class="flex w-[16.0625rem] items-center gap-1.5">
+    <div class="flex w-[calc(var(--menu-abierto)_-_1.4375rem)] items-center gap-1.5">
       <button type="button" class="group/yo relative flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border-0 bg-transparent py-1 pr-2 pl-3.5 text-left text-sidebar-foreground transition-colors duration-150"
               [ngClass]="esAdmin ? 'cursor-pointer hover:bg-sidebar-accent/60 group-data-[plegado]/sb:hover:bg-transparent' : 'cursor-default'"
               [attr.aria-expanded]="esAdmin ? cuentaAbierta : null" [attr.aria-controls]="esAdmin ? 'sb-opciones' : null"
