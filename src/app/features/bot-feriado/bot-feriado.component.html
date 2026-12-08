@@ -487,7 +487,7 @@
               <button type="button" (click)="alternarEstado(filtroEstado)" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Resultado: {{ etiquetaResultado(filtroEstado) }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
             }
             @if (filtroOpcion) {
-              <button type="button" (click)="alternarOpcion(filtroOpcion)" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Consultó: {{ etiquetaOpcion(filtroOpcion) }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
+              <button type="button" (click)="alternarOpcion(filtroOpcion)" [class]="ui.chipAzul + ' cursor-pointer gap-1'">Consultó: {{ etiquetaOpcion(filtroOpcion, filtroSubcartera) }}{{ filtroSubcartera != null && nombreSubcartera(filtroSubcartera) ? ' · ' + nombreSubcartera(filtroSubcartera) : '' }} <lucide-angular name="x" [size]="12" class="block"></lucide-angular></button>
             }
             <button type="button" (click)="limpiarFiltrosLlamadas()" [class]="ui.enlace + ' ml-1'">Limpiar filtros</button>
           </div>
@@ -558,31 +558,35 @@
                 <h3 class="!m-0 !text-[15px] !font-bold">Qué consultaron</h3>
                 <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">pulsa una opción para filtrar</span>
               </div>
-              @if (totalConsultas) {
+              @for (gr of graficosConsultas; track gr.idSubcartera) {
+                @if (graficosConsultas.length > 1) {
+                  <p class="!m-0 text-[13px] font-bold text-[#334155] dark:text-slate-300">{{ gr.nombre || 'Sin subcartera' }}</p>
+                }
+                @if (gr.total) {
                 <div class="grid flex-1 grid-cols-[160px_1fr] items-center gap-5">
                   <div class="relative h-[160px] w-[160px]">
-                    <svg viewBox="0 0 200 200" class="h-full w-full" role="img" aria-label="Reparto de opciones consultadas">
+                    <svg viewBox="0 0 200 200" class="h-full w-full" role="img" [attr.aria-label]="'Reparto de opciones consultadas ' + gr.nombre">
                       <g transform="rotate(-90 100 100)" fill="none" stroke-width="26">
                         <circle cx="100" cy="100" r="80" class="stroke-[#eef1f5] dark:stroke-slate-800"></circle>
-                        @for (sg of consultas; track sg.clave) {
+                        @for (sg of gr.segmentos; track sg.clave) {
                           @if (sg.n) {
-                            <circle cx="100" cy="100" r="80" [attr.pathLength]="totalConsultas"
+                            <circle cx="100" cy="100" r="80" [attr.pathLength]="gr.total"
                                     [attr.stroke-dasharray]="sg.dash" [attr.stroke-dashoffset]="sg.offset" [ngClass]="sg.trazo"></circle>
                           }
                         }
                       </g>
                     </svg>
                     <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                      <span class="text-[26px] font-extrabold leading-none tabular-nums">{{ miles(totalConsultas) }}</span>
+                      <span class="text-[26px] font-extrabold leading-none tabular-nums">{{ miles(gr.total) }}</span>
                       <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">consultas</span>
                     </div>
                   </div>
                   <ul class="!m-0 flex list-none flex-col divide-y divide-[#eef1f5] !p-0 dark:divide-slate-800">
-                    @for (sg of consultas; track sg.clave) {
+                    @for (sg of gr.segmentos; track sg.clave) {
                       <li>
-                        <button type="button" (click)="alternarOpcion(sg.clave)" [attr.aria-pressed]="filtroOpcion === sg.clave"
+                        <button type="button" (click)="alternarOpcion(sg.clave, gr.idSubcartera)" [attr.aria-pressed]="filtroOpcion === sg.clave && filtroSubcartera === gr.idSubcartera"
                                 class="grid w-full grid-cols-[12px_1fr_auto_44px] items-center gap-x-2.5 rounded-md px-1.5 py-2 text-left transition-colors"
-                                [ngClass]="filtroOpcion === sg.clave ? 'bg-[#eef2ff] dark:bg-slate-800' : 'hover:bg-[#f4f6f9] dark:hover:bg-slate-800/60'">
+                                [ngClass]="filtroOpcion === sg.clave && filtroSubcartera === gr.idSubcartera ? 'bg-[#eef2ff] dark:bg-slate-800' : 'hover:bg-[#f4f6f9] dark:hover:bg-slate-800/60'">
                           <span class="h-3 w-3 rounded-[3px]" [ngClass]="sg.muestra"></span>
                           <span class="whitespace-nowrap text-[13px] font-semibold">{{ sg.etiqueta }}</span>
                           <span class="text-right text-[17px] font-extrabold leading-none tabular-nums">{{ miles(sg.n) }}</span>
@@ -592,7 +596,10 @@
                     }
                   </ul>
                 </div>
-              } @else {
+                } @else {
+                  <p class="!m-0 text-[13px] text-[#5f6c80] dark:text-slate-400">Nadie usó el menú todavía.</p>
+                }
+              } @empty {
                 <div class="flex flex-1 items-center justify-center rounded-[10px] border border-dashed border-[#c5ccd6] px-4 py-10 text-center dark:border-slate-700">
                   <p class="!m-0 text-[13px] font-semibold text-[#5f6c80] dark:text-slate-400">Nadie usó el menú todavía.</p>
                 </div>
@@ -673,7 +680,7 @@
                     <span class="flex flex-wrap gap-1">
                       @for (o of opcionesDe(l.opciones); track o.clave) {
                         <span class="inline-flex h-5 items-center gap-1 rounded-[5px] px-1.5 text-[11px] font-bold text-white" [ngClass]="muestraOpcion(o.clave)"
-                              [title]="etiquetaOpcion(o.clave) + (o.veces > 1 ? ' · ' + o.veces + ' veces' : '')">{{ cortaOpcion(o.clave) }}@if (o.veces > 1) {<span class="font-semibold opacity-80">×{{ o.veces }}</span>}</span>
+                              [title]="etiquetaOpcion(o.clave, l.idSubcartera) + (o.veces > 1 ? ' · ' + o.veces + ' veces' : '')">{{ cortaOpcion(o.clave, l.idSubcartera) }}@if (o.veces > 1) {<span class="font-semibold opacity-80">×{{ o.veces }}</span>}</span>
                       } @empty { <span [class]="ui.ayuda">—</span> }
                     </span>
                   </td>
@@ -711,7 +718,7 @@
               <th [class]="ui.thDerecha">Fecha de pago</th>
               <th [class]="ui.thDerecha">Dónde pagar</th>
               <th [class]="ui.thDerecha">Asesor</th>
-              <th [class]="ui.thDerecha">Descuento</th>
+              <th [class]="ui.thDerecha" title="Campaña de descuento en Castigo y Propia; importe de cancelación en Interbank">Descuento / cancelación</th>
               <th [class]="ui.thDerecha">Carta</th>
               <th [class]="ui.thDerecha">Duración prom.</th>
             </tr>
