@@ -120,6 +120,25 @@ export interface FeriadoFiltroLlamadas {
   buscar: string;
   estado?: string | null;
   opcion?: string | null;
+  idSubcartera?: number | null;
+}
+
+export interface FeriadoOpcionMenu {
+  codigo: string;
+  etiqueta: string;
+}
+
+export interface FeriadoConsultasSubcartera {
+  idSubcartera: number | null;
+  subcartera: string | null;
+  total: number;
+  deuda: number;
+  fecha: number;
+  canales: number;
+  asesor: number;
+  descuento: number;
+  carta: number;
+  menu: FeriadoOpcionMenu[] | null;
 }
 
 export interface FeriadoResumenLlamadas {
@@ -136,6 +155,7 @@ export interface FeriadoResumenLlamadas {
   duracionProm: number | null;
   porEstado: Record<string, number>;
   porHora: { hora: number; marcadas: number; contestadas: number }[];
+  porSubcartera?: FeriadoConsultasSubcartera[];
 }
 
 export interface FeriadoLlamadaFila {
@@ -146,6 +166,7 @@ export interface FeriadoLlamadaFila {
   idCola: number | null;
   cola: string | null;
   prueba: boolean;
+  idSubcartera: number | null;
   estado: string;
   identidadConfirmada: boolean;
   opciones: string | null;
@@ -245,6 +266,7 @@ export class BotFeriadoService {
     if (f.buscar.trim()) p['buscar'] = f.buscar.trim();
     if (f.estado) p['estado'] = f.estado;
     if (f.opcion) p['opcion'] = f.opcion;
+    if (f.idSubcartera != null) p['idSubcartera'] = String(f.idSubcartera);
     return p;
   }
   getSolicitudes(estado?: string | null): Observable<FeriadoSolicitud[]> {

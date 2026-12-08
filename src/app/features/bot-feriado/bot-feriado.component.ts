@@ -7,7 +7,7 @@ import { ToastService } from '../../shared/services/toast.service';
 import {
   BotFeriadoService, FeriadoArmado, FeriadoCola, FeriadoColaRequest, FeriadoContacto,
   FeriadoDia, FeriadoFiltroLlamadas, FeriadoInteraccion, FeriadoPaginaLlamadas, FeriadoReporteFila,
-  FeriadoResumenLlamadas, FeriadoSolicitud,
+  FeriadoResumenLlamadas, FeriadoSolicitud, FeriadoConsultasSubcartera,
 } from './bot-feriado.service';
 
 type Vista = 'colas' | 'calendario' | 'solicitudes' | 'reporte';
@@ -23,6 +23,7 @@ interface Kpi { clave: string; etiqueta: string; valor: string; detalle: string;
 interface Etapa { clave: string; etiqueta: string; n: number; ancho: number; paso: string; barra: string; ayuda: string; }
 interface Tramo { clave: string; etiqueta: string; n: number; ancho: number; pct: string; barra: string; }
 interface Segmento { clave: string; etiqueta: string; n: number; pct: string; muestra: string; trazo: string; dash: string; offset: number; }
+interface GraficoConsultas { idSubcartera: number | null; nombre: string; total: number; segmentos: Segmento[]; }
 interface Hora { hora: number; etiqueta: string; marcadas: number; contestadas: number; alto: number; altoContestadas: number; }
 
 const TONO_ESTADO: Record<string, string> = {
@@ -129,6 +130,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   buscarLlamadas = '';
   filtroEstado: string | null = null;
   filtroOpcion: string | null = null;
+  filtroSubcartera: number | null = null;
   resumen: FeriadoResumenLlamadas | null = null;
   llamadas: FeriadoPaginaLlamadas | null = null;
   paginaLlamadas = 0;
@@ -137,8 +139,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   kpis: Kpi[] = [];
   embudo: Etapa[] = [];
   reparto: Tramo[] = [];
-  consultas: Segmento[] = [];
-  totalConsultas = 0;
+  graficosConsultas: GraficoConsultas[] = [];
   horas: Hora[] = [];
   private esperaBusqueda?: ReturnType<typeof setTimeout>;
 
@@ -680,7 +681,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
 
   private get filtroLlamadas(): FeriadoFiltroLlamadas {
     return { idCola: this.filtroCola, desde: this.desde, hasta: this.hasta, buscar: this.buscarLlamadas,
-             estado: this.filtroEstado, opcion: this.filtroOpcion };
+             estado: this.filtroEstado, opcion: this.filtroOpcion, idSubcartera: this.filtroOpcion ? this.filtroSubcartera : null };
   }
 
   cargarReporte(): void {
@@ -739,8 +740,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     this.cargarLlamadas(0);
   }
 
-  alternarOpcion(opcion: string): void {
-    this.filtroOpcion = this.filtroOpcion === opcion ? null : opcion;
+  alternarOpcion(opcion: string, idSubcartera: number | null = null): void {
+    const mismo = this.filtroOpcion === opcion && this.filtroSubcartera === idSubcartera;
+    this.filtroOpcion = mismo ? null : opcion;
+    this.filtroSubcartera = mismo ? null : idSubcartera;
     this.cargarLlamadas(0);
   }
 
@@ -749,6 +752,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     this.buscarLlamadas = '';
     this.filtroEstado = null;
     this.filtroOpcion = null;
+    this.filtroSubcartera = null;
     this.cargarReporte();
   }
 
@@ -760,8 +764,17 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return this.colas.find((c) => c.id === this.filtroCola)?.nombre ?? `#${this.filtroCola}`;
   }
 
-  etiquetaOpcion(o: string | null): string {
-    return OPCIONES.find((x) => x.clave === o)?.etiqueta ?? '';
+  private menuDe(idSubcartera: number | null | undefined): FeriadoConsultasSubcartera['menu'] {
+    return this.resumen?.porSubcartera?.find((s) => s.idSubcartera === idSubcartera)?.menu ?? null;
+  }
+
+  nombreSubcartera(idSubcartera: number | null): string {
+    return this.resumen?.porSubcartera?.find((s) => s.idSubcartera === idSubcartera)?.subcartera ?? '';
+  }
+
+  etiquetaOpcion(o: string | null, idSubcartera: number | null = null): string {
+    const delMenu = this.menuDe(idSubcartera)?.find((m) => m.codigo === o)?.etiqueta;
+    return delMenu ?? OPCIONES.find((x) => x.clave === o)?.etiqueta ?? '';
   }
 
   get totalPaginas(): number {
@@ -774,8 +787,9 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return [...veces.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([clave, n]) => ({ clave, veces: n }));
   }
 
-  cortaOpcion(o: string): string {
-    return OPCIONES.find((x) => x.clave === o)?.corta ?? o;
+  cortaOpcion(o: string, idSubcartera: number | null = null): string {
+    const delMenu = this.menuDe(idSubcartera)?.find((m) => m.codigo === o)?.etiqueta;
+    return delMenu ?? OPCIONES.find((x) => x.clave === o)?.corta ?? o;
   }
 
   muestraOpcion(o: string): string {
@@ -824,14 +838,24 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
                pct: this.pct(n, total), barra: this.tonoEstado(e) };
     });
 
-    const valores = OPCIONES.map((o) => ({ o, n: Number((r as any)[o.campo]) || 0 }));
-    this.totalConsultas = valores.reduce((a, v) => a + v.n, 0);
-    let acumulado = 0;
-    this.consultas = valores.map(({ o, n }) => {
-      const s: Segmento = { clave: o.clave, etiqueta: o.etiqueta, n, pct: this.pct(n, this.totalConsultas),
-        muestra: o.muestra, trazo: o.trazo, dash: `${n} ${Math.max(0, this.totalConsultas - n)}`, offset: -acumulado };
-      acumulado += n;
-      return s;
+    const grupos: FeriadoConsultasSubcartera[] = r.porSubcartera ?? [{
+      idSubcartera: null, subcartera: null, total: r.total, deuda: r.deuda, fecha: r.fecha, canales: r.canales,
+      asesor: r.asesor, descuento: r.descuento, carta: r.carta, menu: null }];
+    this.graficosConsultas = grupos.map((g) => {
+      const opciones = g.menu
+        ? g.menu.map((m) => ({ m, o: OPCIONES.find((x) => x.clave === m.codigo) })).filter((x) => !!x.o)
+            .map(({ m, o }) => ({ ...o!, etiqueta: m.etiqueta }))
+        : OPCIONES.map((o) => ({ ...o }));
+      const valores = opciones.map((o) => ({ o, n: Number((g as any)[o.campo]) || 0 }));
+      const total = valores.reduce((a, v) => a + v.n, 0);
+      let acumulado = 0;
+      const segmentos = valores.map(({ o, n }) => {
+        const s: Segmento = { clave: o.clave, etiqueta: o.etiqueta, n, pct: this.pct(n, total),
+          muestra: o.muestra, trazo: o.trazo, dash: `${n} ${Math.max(0, total - n)}`, offset: -acumulado };
+        acumulado += n;
+        return s;
+      });
+      return { idSubcartera: g.idSubcartera, nombre: g.subcartera ?? '', total, segmentos };
     });
 
     const porHora = new Map((r.porHora || []).map((h) => [h.hora, h]));
