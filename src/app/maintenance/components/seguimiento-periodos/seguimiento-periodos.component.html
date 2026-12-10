@@ -290,6 +290,50 @@
             hoy no tiene promesa vigente ni rota. Las promesas entran solas, por su
             fecha de vencimiento, sin importar el estado del cliente.
           </p>
+
+          <!-- ===== PRIORIDAD POR TIPIFICACIÓN DE NIVEL 2 (control de cambios 1) =====
+               El orden de la lista ES la prioridad: entra por el primero que el
+               cliente tenga, y al asesor le salen primero los de arriba. -->
+          <div class="sp-nivel2">
+            <span class="sp-valores-label">Prioridad por tipificación de nivel 2</span>
+
+            <ol class="sp-nivel2-lista" *ngIf="nivel2Elegidos.length">
+              <li *ngFor="let n of nivel2Elegidos; let i = index">
+                <span class="sp-nivel2-pos">{{ i + 1 }}</span>
+                <span class="sp-nivel2-nombre">{{ n }}</span>
+                <span class="sp-nivel2-conteo">{{ clientesDe(n) }} clientes</span>
+                <button type="button" (click)="subirNivel2(i)" [disabled]="i === 0"
+                        title="Subir prioridad">↑</button>
+                <button type="button" (click)="bajarNivel2(i)"
+                        [disabled]="i === nivel2Elegidos.length - 1" title="Bajar prioridad">↓</button>
+                <button type="button" class="sp-nivel2-quitar" (click)="quitarNivel2(i)"
+                        title="Quitar">×</button>
+              </li>
+            </ol>
+
+            <select class="sp-nivel2-agregar" [value]="''"
+                    (change)="agregarNivel2($any($event.target).value); $any($event.target).value = ''"
+                    [disabled]="nivel2Cargando || !nivel2Libres.length">
+              <option value="" disabled selected>
+                {{ nivel2Cargando ? 'Cargando tipificaciones…'
+                   : (nivel2Libres.length ? 'Agregar una tipificación…' : 'No hay más tipificaciones') }}
+              </option>
+              <option *ngFor="let n of nivel2Libres" [value]="n.nivel2">
+                {{ n.nivel2 }} ({{ n.clientes }})
+              </option>
+            </select>
+
+            <p class="sp-ayuda">
+              <ng-container *ngIf="nivel2Elegidos.length; else sinNivel2">
+                Entra por la primera de la lista que el cliente tenga. Si no tiene
+                ninguna, no entra al día.
+              </ng-container>
+              <ng-template #sinNivel2>
+                Sin tipificaciones elegidas entran todos los CD del mes, como hasta
+                ahora. El número entre paréntesis es cuántos clientes tiene cada una.
+              </ng-template>
+            </p>
+          </div>
         </section>
 
         <!-- ============ 3 · PROMESAS ============ -->

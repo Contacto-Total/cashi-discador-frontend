@@ -10,6 +10,7 @@ import {
   InicioSeguimiento,
   MiEstadoSeguimiento,
   MiListaSeguimiento,
+  NivelDosDisponible,
   PadronCliente,
   RecalculoReparto,
   SeguimientoPeriodo
@@ -40,6 +41,22 @@ export class SeguimientoService {
 
   obtenerPeriodo(id: number): Observable<SeguimientoPeriodo> {
     return this.http.get<SeguimientoPeriodo>(`${this.baseUrl}/periodos/${id}`);
+  }
+
+  /**
+   * Los niveles 2 de tipificación que de verdad existen en esa subcartera ese
+   * mes, con su conteo de clientes.
+   *
+   * Va por subcartera y mes, no por período, porque el formulario de nuevo
+   * período necesita llenarlo antes de que el período exista.
+   *
+   * Si el backend todavía no tiene el endpoint devuelve lista vacía en vez de
+   * reventar: así la pantalla se puede desplegar antes que el jar.
+   */
+  nivelesDos(idSubcartera: number, anio: number, mes: number): Observable<NivelDosDisponible[]> {
+    const params = `?idSubcartera=${idSubcartera}&anio=${anio}&mes=${mes}`;
+    return this.http.get<NivelDosDisponible[]>(`${this.baseUrl}/periodos/niveles-dos${params}`)
+      .pipe(catchError(() => of([] as NivelDosDisponible[])));
   }
 
   /**

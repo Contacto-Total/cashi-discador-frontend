@@ -402,6 +402,111 @@ legend {
   line-height: 1.5;
 }
 
+/* ===== PRIORIDAD POR NIVEL 2 (control de cambios 1) =====
+   Los colores llevan !important porque styles.css fuerza con !important sobre
+   select e input bajo body.light-theme: sin esto el desplegable sale con el
+   fondo del tema viejo dentro de una tarjeta con tokens. */
+
+.sp-nivel2 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.sp-nivel2-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sp-nivel2-lista li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--card);
+  font-size: 0.8125rem;
+}
+
+.sp-nivel2-pos {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.sp-nivel2-nombre {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground) !important;
+}
+
+.sp-nivel2-conteo {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--muted-foreground) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-nivel2-lista button {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.sp-nivel2-lista button:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.sp-nivel2-lista button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sp-nivel2-quitar:hover:not(:disabled) {
+  border-color: var(--ro, #d0344f) !important;
+  color: var(--ro, #d0344f) !important;
+}
+
+.sp-nivel2-agregar {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border) !important;
+  border-radius: 0.375rem;
+  background: var(--card) !important;
+  color: var(--foreground) !important;
+  font-size: 0.8125rem;
+}
+
+.sp-nivel2-agregar:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .sp-ayuda code,
 .sp-tabla code {
   font-family: ui-monospace, SFMono-Regular, monospace;
