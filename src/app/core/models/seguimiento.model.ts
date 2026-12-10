@@ -102,6 +102,12 @@ export const ESTADOS_SEGMENTO: { valor: EstadoSegmento; etiqueta: string }[] = [
  * Se mantiene la constante porque el backend sigue aceptando los tres valores y un
  * periodo viejo puede traer otro guardado; lo que se quito es el selector.
  */
+/** Un nivel 2 de tipificación con cuántos clientes lo tienen este mes. */
+export interface NivelDosDisponible {
+  nivel2: string;
+  clientes: number;
+}
+
 export const CAMPOS_SEGMENTO: { valor: string; etiqueta: string }[] = [
   { valor: 'mejor_estado_historico', etiqueta: 'Mejor estado histórico' },
   { valor: 'mejor_estado_mes', etiqueta: 'Mejor estado del mes' },
@@ -122,6 +128,11 @@ export interface SeguimientoPeriodo {
   segmentoCampo?: string;
   /** CSV: 'PR' o 'PR,CI' */
   segmentoValores?: string | null;
+  /**
+   * CSV ORDENADO de ruta_nivel_2 para afinar el contacto directo. El orden ES la
+   * prioridad. Vacio o null = entran todos los CD del mes, como siempre.
+   */
+  segmentoNivel2Prioridad?: string | null;
 
   // Promesas: que entra a la lista de cada dia
   incluyeVencidas?: boolean;

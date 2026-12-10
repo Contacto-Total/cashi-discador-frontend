@@ -8,6 +8,7 @@ import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
   CoberturaSeguimiento,
   ESTADOS_SEGMENTO,
+  NivelDosDisponible,
   SeguimientoPeriodo
 } from '../../../core/models/seguimiento.model';
 import { CampaignAdminService, GrupoAsesor } from '../../../core/services/campaign-admin.service';
@@ -82,6 +83,72 @@ export class SeguimientoPeriodosComponent implements OnInit {
   }
 
   readonly estadosSegmento = ESTADOS_SEGMENTO;
+
+  // ==================== PRIORIDAD POR NIVEL 2 (control de cambios 1) ====================
+
+  /** Lo que ofrece el selector: los niveles 2 reales del mes, con su conteo. */
+  nivel2Disponibles: NivelDosDisponible[] = [];
+  /** Los elegidos, EN ORDEN. La posición es la prioridad. */
+  nivel2Elegidos: string[] = [];
+  nivel2Cargando = false;
+
+  /** Los que todavía no se eligieron, para el desplegable. */
+  get nivel2Libres(): NivelDosDisponible[] {
+    return this.nivel2Disponibles.filter(n => !this.nivel2Elegidos.includes(n.nivel2));
+  }
+
+  clientesDe(nivel2: string): number {
+    return this.nivel2Disponibles.find(n => n.nivel2 === nivel2)?.clientes ?? 0;
+  }
+
+  agregarNivel2(valor: string): void {
+    if (!valor || this.nivel2Elegidos.includes(valor)) return;
+    this.nivel2Elegidos = [...this.nivel2Elegidos, valor];
+  }
+
+  quitarNivel2(i: number): void {
+    this.nivel2Elegidos = this.nivel2Elegidos.filter((_, j) => j !== i);
+  }
+
+  subirNivel2(i: number): void {
+    if (i <= 0) return;
+    const copia = [...this.nivel2Elegidos];
+    [copia[i - 1], copia[i]] = [copia[i], copia[i - 1]];
+    this.nivel2Elegidos = copia;
+  }
+
+  bajarNivel2(i: number): void {
+    if (i >= this.nivel2Elegidos.length - 1) return;
+    const copia = [...this.nivel2Elegidos];
+    [copia[i], copia[i + 1]] = [copia[i + 1], copia[i]];
+    this.nivel2Elegidos = copia;
+  }
+
+  /**
+   * Carga las opciones del mes que el formulario tiene puesto.
+   *
+   * Si el backend no responde, el servicio devuelve lista vacía: el campo queda
+   * sin opciones y el período se guarda sin prioridad, que es el comportamiento
+   * de siempre. No bloquea el formulario.
+   */
+  cargarNivel2(): void {
+    const sub = this.form.idSubcartera;
+    const anio = this.form.anio;
+    const mes = this.form.mes;
+    if (!sub || !anio || !mes) return;
+
+    this.nivel2Cargando = true;
+    this.seguimientoService.nivelesDos(sub, anio, mes).subscribe({
+      next: (lista) => {
+        this.nivel2Disponibles = lista || [];
+        this.nivel2Cargando = false;
+      },
+      error: () => {
+        this.nivel2Disponibles = [];
+        this.nivel2Cargando = false;
+      }
+    });
+  }
 
   tab: 'periodos' | 'horarios' = 'periodos';
 
@@ -223,7 +290,10 @@ export class SeguimientoPeriodosComponent implements OnInit {
     this.form.idSubcartera = this.selectedSubcartera;
     this.form.anio = hoy.getFullYear();
     this.form.mes = hoy.getMonth() + 1;
-    this.valoresSeleccionados = { CD: true, PR: true };
+    // Solo CD (07/12): PR salió del segmento, las promesas entran por su fecha.
+    this.valoresSeleccionados = { CD: true };
+    this.nivel2Elegidos = [];
+    this.cargarNivel2();
     this.editMode = false;
     this.soloMarcado = false;
     // HALLAZGO 6.7: nuevo() y editar() no limpiaban el error, así que el modal
@@ -255,6 +325,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
       .map(v => v.trim().toUpperCase())
       .filter(v => v)
       .forEach(v => this.valoresSeleccionados[v] = true);
+    // El nivel 2 NO se pasa a mayúsculas: ruta_nivel_2 es texto de la tipificación
+    // y hay que compararlo tal cual viene, o el IN del backend no encuentra nada.
+    this.nivel2Elegidos = (p.segmentoNivel2Prioridad || '').split(',')
+      .map(v => v.trim())
+      .filter(v => v);
+    this.cargarNivel2();
     this.editMode = true;
     this.showModal = true;
   }
@@ -324,7 +400,14 @@ export class SeguimientoPeriodosComponent implements OnInit {
       return;
     }
 
-    const payload: SeguimientoPeriodo = { ...this.form, segmentoValores: valores.join(',') };
+    const payload: SeguimientoPeriodo = {
+      ...this.form,
+      segmentoValores: valores.join(','),
+      // El ORDEN de la lista es la prioridad, así que se guarda tal cual está en
+      // pantalla. Vacía = null y no '': el backend trata null como "sin filtro" y
+      // así un período que nunca se configuró queda igual que antes.
+      segmentoNivel2Prioridad: this.nivel2Elegidos.length ? this.nivel2Elegidos.join(',') : null
+    };
     this.saving = true;
 
     const req = this.editMode && this.form.id
