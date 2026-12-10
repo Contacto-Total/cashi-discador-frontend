@@ -1106,6 +1106,6 @@ export class ExcepcionesComponent implements OnInit {
 
   formatDate(dateStr: string): string {
     if (!dateStr) return '-';
-    return this.fmt.date(new Date(dateStr));
+    return this.fmt.date(dateStr);
   }
 }
