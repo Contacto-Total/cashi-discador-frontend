@@ -82,11 +82,26 @@ export type EstadoSegmento = 'CD' | 'CI' | 'PR' | 'NC';
  * seguir. El tipo sigue teniendo los cuatro valores porque la columna de la base
  * los tiene y un periodo viejo puede traerlos.
  */
+/**
+ * SOLO CD (ajustes del 07/12). PR salio del segmento.
+ *
+ * PR como ESTADO no decia nada util: una promesa concreta con fecha la cubren las
+ * sublistas de vigentes y rotas, y ahora el padron tambien se arma de las promesas,
+ * asi que el que tiene algo que cobrar entra por su promesa y no por su estado.
+ * Dejar PR aqui solo arrastraba promesas rotas viejas sin nada que trabajar.
+ *
+ * Contacto directo es el sobrante: lo que no es promesa vigente ni rota.
+ */
 export const ESTADOS_SEGMENTO: { valor: EstadoSegmento; etiqueta: string }[] = [
-  { valor: 'CD', etiqueta: 'CD - Contacto Directo' },
-  { valor: 'PR', etiqueta: 'PR - Promesa Rota' }
+  { valor: 'CD', etiqueta: 'CD - Contacto Directo' }
 ];
 
+/**
+ * El campo ya no se elige: es siempre el mejor estado del mes.
+ *
+ * Se mantiene la constante porque el backend sigue aceptando los tres valores y un
+ * periodo viejo puede traer otro guardado; lo que se quito es el selector.
+ */
 export const CAMPOS_SEGMENTO: { valor: string; etiqueta: string }[] = [
   { valor: 'mejor_estado_historico', etiqueta: 'Mejor estado histórico' },
   { valor: 'mejor_estado_mes', etiqueta: 'Mejor estado del mes' },

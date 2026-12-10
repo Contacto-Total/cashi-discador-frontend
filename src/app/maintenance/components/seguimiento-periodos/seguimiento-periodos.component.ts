@@ -6,7 +6,6 @@ import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
-  CAMPOS_SEGMENTO,
   CoberturaSeguimiento,
   ESTADOS_SEGMENTO,
   SeguimientoPeriodo
@@ -82,7 +81,6 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return this.menusAcc.puede('MANT_HORARIOS_RECORDATORIOS', accion);
   }
 
-  readonly camposSegmento = CAMPOS_SEGMENTO;
   readonly estadosSegmento = ESTADOS_SEGMENTO;
 
   tab: 'periodos' | 'horarios' = 'periodos';
@@ -688,8 +686,12 @@ export class SeguimientoPeriodosComponent implements OnInit {
       // con el mejor estado HISTÓRICO y 0 días hacia adelante, así que por más que el
       // back tuviera los defaults correctos, lo que se guardaba era lo de la
       // pantalla. El Word pide el mejor estado DEL MES con CD y PR, y 2 días.
+      // El campo ya no se elige en la pantalla (07/12): es siempre el mejor estado
+      // del mes. Y los valores quedaron en CD solo: PR como estado salio del
+      // segmento porque el padron ahora se arma tambien de las promesas, asi que el
+      // que tiene algo que cobrar entra por su promesa y no por su estado.
       segmentoCampo: 'mejor_estado_mes',
-      segmentoValores: 'CD,PR',
+      segmentoValores: 'CD',
       incluyeVencidas: true,
       incluyeVigentes: true,
       incluyeContactoDirecto: true,
