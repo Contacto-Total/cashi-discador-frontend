@@ -275,7 +275,13 @@ class Paginado<T> {
                   <div class="cmx-brk-r" [class.ok]="l.cumple">
                     <span class="ic" aria-hidden="true">{{ l.cumple ? '✓' : '·' }}</span>
                     <span class="k">
-                      <b>{{ l.nombre }}</b>
+                      <b>{{ l.nombre }}
+                        @if (l.tipo === 'BONO' && l.formaPago) {
+                          <span class="cmx-tag" [class.cmx-tag-v]="l.formaPago === 'TARJETA_ALIMENTOS'" [class.cmx-tag-s]="l.formaPago !== 'TARJETA_ALIMENTOS'">
+                            {{ l.formaPago === 'TARJETA_ALIMENTOS' ? 'Tarjeta de alimentos' : 'Efectivo' }}
+                          </span>
+                        }
+                      </b>
                       <span>{{ l.detalle }}</span>
                     </span>
                     <span class="a">{{ l.cumple ? 'S/ ' + (l.monto | appNumber:'1.2-2') : '—' }}</span>
@@ -287,7 +293,13 @@ class Paginado<T> {
               }
               <div class="cmx-brk-r tot ok">
                 <span class="ic"></span>
-                <span class="k"><b>{{ bonos ? 'Total de bonos' : 'Total de comisión' }}</b></span>
+                <span class="k">
+                  <b>{{ bonos ? 'Total de bonos' : 'Total de comisión' }}</b>
+                  @if (bonos) {
+                    @let fp = bonosPorPago(p);
+                    @if (fp.tarjeta > 0) { <span>Efectivo S/ {{ fp.efectivo | appNumber:'1.2-2' }} · Tarjeta de alimentos S/ {{ fp.tarjeta | appNumber:'1.2-2' }}</span> }
+                  }
+                </span>
                 <span class="a">S/ {{ (bonos ? p.bonos : p.comision) | appNumber:'1.2-2' }}</span>
               </div>
             </div>
@@ -685,6 +697,16 @@ export class SustentoTabComponent {
       partes.push('metas de cantidad');
     }
     return partes.join(' + ');
+  }
+
+  /** Bonos cobrados en efectivo y en tarjeta de alimentos (REQ-092) */
+  bonosPorPago(p: Persona): { efectivo: number; tarjeta: number } {
+    const cobrados = p.desglose.filter(l => l.tipo === 'BONO' && l.cumple);
+    const suma = (lineas: LineaDesglose[]) => Math.round(lineas.reduce((s, l) => s + (l.monto ?? 0), 0) * 100) / 100;
+    return {
+      efectivo: suma(cobrados.filter(l => l.formaPago !== 'TARJETA_ALIMENTOS')),
+      tarjeta: suma(cobrados.filter(l => l.formaPago === 'TARJETA_ALIMENTOS'))
+    };
   }
 
   tieneBonos(p: Persona): boolean {

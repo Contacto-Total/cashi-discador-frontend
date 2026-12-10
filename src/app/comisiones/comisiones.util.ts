@@ -7,9 +7,11 @@ import {
   DetalleComision,
   EscalaComision,
   EstadoPeriodo,
+  FormaPagoBono,
   GrupoComision,
   LineaDesglose,
   MetaCantidad,
+  ModoPagoBono,
   MotivoExclusion,
   PagoSustento,
   ParticipanteComision,
@@ -284,47 +286,87 @@ export const TIPOS_META: { tipo: TipoMetaCantidad; nombre: string; descripcion: 
 export const TIPOS_BONO: Record<TipoBono, string> = {
   LTD: 'Bono por LTD',
   PKM: 'Bono por PKM',
-  SOBRE: 'Bono por sobrecumplimiento'
+  SOBRE: 'Bono por sobrecumplimiento',
+  SIP: 'Bono SIP'
 };
+
+/** Solo fuera de Tramo Propio: Cartera Propia no tiene Bono SIP ni sobrecumplimiento (REQ-092) */
+export function soloFueraDeTramoPropio(tipo: TipoBono | null | undefined): boolean {
+  return tipo === 'SIP' || tipo === 'SOBRE';
+}
+
+/** Cómo se paga el bono: lo configurado o, por defecto, tarjeta de alimentos (REQ-092) */
+export function formaPagoBono(b: Pick<BonoPeriodo, 'formaPago'>): FormaPagoBono {
+  return b.formaPago ?? 'TARJETA_ALIMENTOS';
+}
+
+export const FORMAS_PAGO: Record<FormaPagoBono, string> = {
+  TARJETA_ALIMENTOS: 'Tarjeta de alimentos',
+  EFECTIVO: 'Efectivo'
+};
+
+/** LTD y PKM: por cada uno (asesor) o monto fijo (supervisor) si no está configurado (REQ-092) */
+export function modoPagoBono(b: Pick<BonoPeriodo, 'modoPago' | 'aplica'>): ModoPagoBono {
+  return b.modoPago ?? (b.aplica === 'SUPERVISOR' ? 'FIJO' : 'POR_CADA');
+}
+
+/** Bono SIP: mínimo de su meta individual que se propone para recibir la parte de los asesores */
+export const MINIMO_SIP = 70;
+
+/** Tabla de SIP de julio 2026 (alcance de la Meta SIP → bono) */
+export const TABLA_SIP_JUL26 = [{ desde: 80, monto: 700 }, { desde: 85, monto: 1200 }, { desde: 90, monto: 1800 }];
 
 /** Valores de campo_monto_origen que cuentan como LTD */
 export const ORIGENES_LTD = ['ltd', 'ltd_especial_feria', 'ltd_plus', 'ltd_especial'];
 
-export type PresetBono = 'LTD_A' | 'LTD_S' | 'PKM_A' | 'SOBRE_A' | 'SOBRE_S';
+export type PresetBono = 'LTD_A' | 'LTD_S' | 'PKM_A' | 'SOBRE_A' | 'SOBRE_S' | 'SIP';
 
 export const PRESETS_BONO: { clave: PresetBono; etiqueta: string }[] = [
   { clave: 'LTD_A', etiqueta: 'Bono por LTD · asesor' },
   { clave: 'LTD_S', etiqueta: 'Bono por LTD · supervisor' },
   { clave: 'PKM_A', etiqueta: 'Bono por PKM · asesor' },
   { clave: 'SOBRE_A', etiqueta: 'Bono por sobrecumplimiento · asesor' },
-  { clave: 'SOBRE_S', etiqueta: 'Bono por sobrecumplimiento · supervisor' }
+  { clave: 'SOBRE_S', etiqueta: 'Bono por sobrecumplimiento · supervisor' },
+  { clave: 'SIP', etiqueta: 'Bono SIP · asesores y supervisor' }
 ];
 
 /** Bono nuevo con los niveles de las tablas de setiembre 2026 (el sobrecumplimiento se llena a mano) */
 export function bonoDePreset(clave: PresetBono): BonoPeriodo {
   const nivel = (desde: number, monto: number) => ({ desde, monto, montoSegundo: null });
-  const base = { id: null, activo: true, origenes: [] as string[], baseTotal: false, porPuesto: false, requiereMetaSubcartera: false, porcentajeMetaIndividual: null, excluidos: [] as number[] };
+  const base = {
+    id: null, activo: true, origenes: [] as string[], baseTotal: false, porPuesto: false, requiereMetaSubcartera: false,
+    porcentajeMetaIndividual: null, excluidos: [] as number[], formaPago: 'TARJETA_ALIMENTOS' as FormaPagoBono
+  };
   switch (clave) {
     case 'LTD_A':
-      return { ...base, tipo: 'LTD', aplica: 'ASESOR', origenes: [...ORIGENES_LTD], niveles: [nivel(10, 15), nivel(26, 20), nivel(46, 25)] };
+      return { ...base, tipo: 'LTD', aplica: 'ASESOR', modoPago: 'POR_CADA', origenes: [...ORIGENES_LTD], niveles: [nivel(10, 15), nivel(26, 20)] };
     case 'LTD_S':
-      return { ...base, tipo: 'LTD', aplica: 'SUPERVISOR', origenes: [...ORIGENES_LTD], niveles: [nivel(70, 300), nivel(110, 500), nivel(160, 1000)] };
+      return { ...base, tipo: 'LTD', aplica: 'SUPERVISOR', modoPago: 'FIJO', origenes: [...ORIGENES_LTD], niveles: [nivel(70, 300), nivel(110, 500), nivel(160, 1000)] };
     case 'PKM_A':
-      return { ...base, tipo: 'PKM', aplica: 'ASESOR', niveles: [nivel(10, 15), nivel(26, 20), nivel(36, 25)] };
+      return { ...base, tipo: 'PKM', aplica: 'ASESOR', modoPago: 'POR_CADA', niveles: [nivel(10, 15), nivel(26, 20)] };
     case 'SOBRE_A':
       return { ...base, tipo: 'SOBRE', aplica: 'ASESOR', niveles: [] };
     case 'SOBRE_S':
       return { ...base, tipo: 'SOBRE', aplica: 'SUPERVISOR', niveles: [] };
+    case 'SIP':
+      return {
+        ...base, tipo: 'SIP', aplica: null, niveles: TABLA_SIP_JUL26.map(n => nivel(n.desde, n.monto)),
+        reparto: 'GRUPO', porcentajeAsesores: 60, porcentajeSupervisor: 40, porcentajes: [],
+        repartoAsesores: 'IGUALES', porcentajeMetaIndividual: MINIMO_SIP
+      };
   }
 }
 
 export function nombreBono(b: Pick<BonoPeriodo, 'tipo' | 'aplica'>): string {
+  if (b.tipo === 'SIP') {
+    return TIPOS_BONO.SIP;
+  }
   return `${TIPOS_BONO[b.tipo]} · ${b.aplica === 'ASESOR' ? 'asesor' : 'supervisor'}`;
 }
 
 /** Nombre corto de una línea de bono del desglose: "Bono por LTD · asesor" → "LTD" */
 export function bonoCorto(nombre: string): string {
-  return nombre.replace(/^Bono por /, '').replace(/ · .*$/, '');
+  return nombre.replace(/^Bono (por )?/, '').replace(/ · .*$/, '');
 }
 
 export interface ChipMeta {
