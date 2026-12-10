@@ -268,19 +268,14 @@
 
         <!-- ============ 2 · SEGMENTO ============ -->
         <section class="sp-bloque" *ngIf="!soloMarcado">
-          <h3>Segmento: qué clientes forman la lista</h3>
+          <h3>Segmento: de dónde sale el contacto directo</h3>
+          <!-- EL SELECTOR DE CAMPO SE QUITÓ (07/12): es siempre el mejor estado del
+               mes. Y PR salió de los valores: una promesa con fecha la cubren las
+               sublistas de vigentes y rotas, y el padrón ya se arma también de las
+               promesas, así que quien tiene algo que cobrar entra por su promesa. -->
           <div class="sp-fila">
-            <label>
-              <span>Campo</span>
-              <select [(ngModel)]="form.segmentoCampo">
-                <option *ngFor="let c of camposSegmento" [ngValue]="c.valor">{{ c.etiqueta }}</option>
-              </select>
-            </label>
             <div class="sp-valores">
               <span class="sp-valores-label">Valores</span>
-              <!-- SOLO CD Y PR (3.1). CI y NC se quitaron: con CI entraban clientes
-                   de los que solo se habló con un tercero, y con NC entraba el que
-                   nunca contestó, que no tiene nada que seguir. -->
               <div class="sp-chips">
                 <label class="sp-chip-check" *ngFor="let e of estadosSegmento">
                   <input type="checkbox" [(ngModel)]="valoresSeleccionados[e.valor]"
@@ -290,6 +285,11 @@
               </div>
             </div>
           </div>
+          <p class="sp-ayuda">
+            Contacto directo es el sobrante: el cliente con este estado en el mes que
+            hoy no tiene promesa vigente ni rota. Las promesas entran solas, por su
+            fecha de vencimiento, sin importar el estado del cliente.
+          </p>
         </section>
 
         <!-- ============ 3 · PROMESAS ============ -->
