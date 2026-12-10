@@ -239,6 +239,14 @@ export interface CoberturaAsesor {
   contactoDirecto?: number;
   /** Lo que todavia no se toco hoy: por llamar + en espera + en llamada. */
   porTrabajar?: number;
+
+  // AVANCE Y CONTACTABILIDAD (ajustes del 07/12). Ver DesgloseSublista.
+  contactados?: number;
+  trabajados?: number;
+  /** trabajados / asignados, EN PORCENTAJE y POR CORTE. */
+  avance?: number;
+  /** contactados / trabajados, en porcentaje. */
+  contactabilidad?: number;
 }
 
 /** Una fila del desglose por sublista del dia. */
@@ -253,6 +261,17 @@ export interface DesgloseSublista {
   completadas: number;
   sinTrabajar: number;
   descartadas: number;
+
+  // AVANCE Y CONTACTABILIDAD (ajustes del 07/12). Los calcula el backend para que
+  // las dos tablas de Cobertura midan igual.
+  /** Llego a hablar con el asesor y quedo gestion. No es lo mismo que marcado. */
+  contactados?: number;
+  /** COMPLETADA + EN_ESPERA: se le agotaron las vueltas del corte o se lo contacto. */
+  trabajados?: number;
+  /** trabajados / total, EN PORCENTAJE y POR CORTE: baja cuando entra un corte nuevo. */
+  avance?: number;
+  /** contactados / trabajados, en porcentaje. Sobre lo trabajado, no sobre lo asignado. */
+  contactabilidad?: number;
 }
 
 export interface ReasignacionResumen {
