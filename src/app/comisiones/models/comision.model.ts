@@ -81,8 +81,22 @@ export interface MetaCantidad {
 /**
  * LTD: PDP con campo_monto_origen en origenes y todas sus cuotas pagadas; cada nivel paga su monto por cada LTD de
  * su tramo. PKM: clientes con la columna PKM. SOBRE: sobrecumplimiento en soles.
+ * SIP (REQ-092): lo paga el cliente SIP si la subcartera no llega al 100 % de la Meta SIP; niveles = tabla de SIP
+ * (desde % de alcance → bono en soles).
  */
-export type TipoBono = 'LTD' | 'PKM' | 'SOBRE';
+export type TipoBono = 'LTD' | 'PKM' | 'SOBRE' | 'SIP';
+
+/** Reparto del Bono SIP: un % para asesores y otro para el supervisor, o un % por persona */
+export type RepartoSip = 'GRUPO' | 'PERSONA';
+
+/** EFECTIVO o TARJETA_ALIMENTOS (por defecto todos los bonos van en tarjeta de alimentos, REQ-092) */
+export type FormaPagoBono = 'EFECTIVO' | 'TARJETA_ALIMENTOS';
+
+/** LTD y PKM: POR_CADA = cantidad × monto del nivel más alto; FIJO = el monto del nivel */
+export type ModoPagoBono = 'POR_CADA' | 'FIJO';
+
+/** Bono SIP por grupo: la parte de los asesores en partes iguales o según su avance de la meta individual */
+export type RepartoAsesoresSip = 'IGUALES' | 'AVANCE';
 
 /** Nivel de un bono: desde (cantidad o soles) → monto; montoSegundo = 2° puesto */
 export interface NivelBono {
@@ -94,7 +108,8 @@ export interface NivelBono {
 export interface BonoPeriodo {
   id?: number | null;
   tipo: TipoBono;
-  aplica: RolComision;
+  /** null en el Bono SIP: es de asesores y supervisor */
+  aplica: RolComision | null;
   activo: boolean;
   /** Solo LTD */
   origenes: string[];
@@ -106,9 +121,22 @@ export interface BonoPeriodo {
   requiereMetaSubcartera: boolean;
   /** SOBRE de asesor contra su logrado: solo cobra quien llega a este % de su meta individual; null = no se exige (INC-010) */
   porcentajeMetaIndividual?: number | null;
-  /** Asesores que no lo reciben */
+  /** Asesores que no lo reciben (en el SIP, solo con el reparto por grupo) */
   excluidos: number[];
   niveles: NivelBono[];
+  /** Solo SIP */
+  reparto?: RepartoSip | null;
+  /** Solo SIP por grupo: % del bono para los asesores y para el supervisor */
+  porcentajeAsesores?: number | null;
+  porcentajeSupervisor?: number | null;
+  /** Solo SIP por persona: % de cada participante; quien no está recibe 0 % */
+  porcentajes?: { idUsuario: number; porcentaje: number }[] | null;
+  /** Solo SIP por grupo; null = IGUALES. El mínimo de la meta individual va en porcentajeMetaIndividual */
+  repartoAsesores?: RepartoAsesoresSip | null;
+  /** Solo LTD y PKM; null = POR_CADA asesor, FIJO supervisor */
+  modoPago?: ModoPagoBono | null;
+  /** null = TARJETA_ALIMENTOS */
+  formaPago?: FormaPagoBono | null;
 }
 
 /** Una línea de lo que cobra */
@@ -118,6 +146,8 @@ export interface LineaDesglose {
   detalle: string;
   cumple: boolean;
   monto: number;
+  /** Solo en las líneas BONO */
+  formaPago?: FormaPagoBono | null;
 }
 
 /** Candidato a asesor: el personal con la subcartera asignada en el mes (como suya o como otra cartera) */
@@ -181,6 +211,10 @@ export interface PeriodoComision {
   metasCantidad: MetaCantidad[];
   bonos: BonoPeriodo[];
   totalBonos: number;
+  /** Meta SIP del mes (en vivo si está abierto); null = no hay, sin Bono SIP o Tramo Propio */
+  metaSip?: number | null;
+  /** Total de la subcartera del último recálculo (con el que se comparan el SIP y el sobrecumplimiento) */
+  totalSubcartera?: number | null;
 }
 
 export interface ParticipanteComision {
@@ -211,6 +245,61 @@ export interface ParticipanteComision {
   montoBonos: number;
   /** Cómo se arma lo que cobra */
   desglose: LineaDesglose[];
+}
+
+/** Cruce de LTD y PKM (REQ-092) */
+export type TipoCasoCruce = 'LTD' | 'PKM';
+export type EstadoCasoCruce = 'POR_REVISAR' | 'CORRESPONDE' | 'NO_CORRESPONDE' | 'DUPLICADO';
+
+export interface CasoCruce {
+  id: number;
+  tipo: TipoCasoCruce;
+  idUsuario: number;
+  nombreAsesor: string | null;
+  documentoCliente: string;
+  nombreCliente: string | null;
+  /** yyyy-mm-dd */
+  fechaPago: string | null;
+  montoPago: number | null;
+  concepto: string | null;
+  canalPago: string | null;
+  estado: EstadoCasoCruce;
+  motivo: string | null;
+  /** Solo NO_CORRESPONDE: igual se factura al banco */
+  seFactura: boolean | null;
+  manual: boolean;
+  /** Aviso de Cashi: «Aparece 2 veces», «Cashi ya no lo encuentra en el mes» */
+  nota: string | null;
+  revisadoPor: string | null;
+  fechaRevision: string | null;
+}
+
+export interface CruceComision {
+  periodoId: number;
+  estado: 'EN_REVISION' | 'APROBADO';
+  aprobadoPor: string | null;
+  fechaAprobacion: string | null;
+  /** Período abierto y cruce sin aprobar */
+  editable: boolean;
+  casos: CasoCruce[];
+}
+
+export interface RevisionCasoCruce {
+  estado: EstadoCasoCruce;
+  motivo: string | null;
+  seFactura: boolean;
+}
+
+export interface NuevoCasoCruce {
+  tipo: TipoCasoCruce;
+  idUsuario: number | null;
+  documentoCliente: string;
+  nombreCliente: string | null;
+  fechaPago: string | null;
+  montoPago: number | null;
+  concepto: string | null;
+  canalPago: string | null;
+  motivo: string;
 }
 
 export interface ReportePeriodo {

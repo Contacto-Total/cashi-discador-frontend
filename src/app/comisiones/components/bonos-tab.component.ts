@@ -3,9 +3,11 @@ import { ToastService } from '@/shared/services/toast.service';
 import { ComisionesService } from '../services/comisiones.service';
 import { BonoPeriodo, NivelBono, ReportePeriodo } from '../models/comision.model';
 import {
-  METRICA_INFO, ORIGENES_LTD, PRESETS_BONO, PresetBono, TIPOS_BONO, bonoDePreset, codigoPeriodo, mensajeError, nombreBono
+  FORMAS_PAGO, METRICA_INFO, MINIMO_SIP, ORIGENES_LTD, PRESETS_BONO, PresetBono, TIPOS_BONO, bonoDePreset, codigoPeriodo, formaPagoBono,
+  mensajeError, modoPagoBono, nombreBono, soloFueraDeTramoPropio
 } from '../comisiones.util';
 import { CmxIconComponent } from './cmx-icon.component';
+import { SipBonoComponent } from './sip-bono.component';
 
 /**
  * Bonos del período: solo configuración. Lo que cobra cada uno sale en Resultados (columna Bonos)
@@ -15,7 +17,7 @@ import { CmxIconComponent } from './cmx-icon.component';
 @Component({
   selector: 'cmx-bonos-tab',
   standalone: true,
-  imports: [CmxIconComponent],
+  imports: [CmxIconComponent, SipBonoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cmx-note is-info cmx-enter">
@@ -35,13 +37,28 @@ import { CmxIconComponent } from './cmx-icon.component';
                 <input type="checkbox" [id]="'cmx-b-on-' + i" [checked]="b.activo" [disabled]="soloLectura()" (change)="cambiar(i, { activo: !b.activo })" />
                 <b>{{ tipos[b.tipo] }}</b>
               </label>
-              <span class="cmx-tag" [class.cmx-tag-s]="b.aplica === 'ASESOR'" [class.cmx-tag-b]="b.aplica === 'SUPERVISOR'">
-                {{ b.aplica === 'ASESOR' ? 'Asesor' : 'Supervisor' }}
-              </span>
+              @if (b.tipo === 'SIP') {
+                <span class="cmx-tag cmx-tag-b">Asesores y supervisor</span>
+              } @else {
+                <span class="cmx-tag" [class.cmx-tag-s]="b.aplica === 'ASESOR'" [class.cmx-tag-b]="b.aplica === 'SUPERVISOR'">
+                  {{ b.aplica === 'ASESOR' ? 'Asesor' : 'Supervisor' }}
+                </span>
+              }
+              <select class="cmx-bpay" [value]="formaPago(b)" [disabled]="soloLectura()" [attr.aria-label]="'Cómo se paga ' + nombre(b)"
+                      (change)="cambiar(i, { formaPago: $any($event.target).value })">
+                @for (f of formasPago; track f[0]) { <option [value]="f[0]" [selected]="f[0] === formaPago(b)">Se paga en {{ f[1] }}</option> }
+              </select>
               @if (!soloLectura()) {
                 <button type="button" class="cmx-bdel" (click)="quitar(i)" [attr.aria-label]="'Quitar ' + nombre(b)"><cmx-icon name="x" [size]="14" /></button>
               }
             </div>
+            @if (soloFuera(b) && tramoPropio()) {
+              <div class="cmx-warnbox" style="margin:12px 16px 0">No aplica en Tramo Propio: Cartera Propia no tiene Bono SIP ni sobrecumplimiento. Al recalcular no paga; quítalo.</div>
+            }
+            @if (b.tipo === 'SIP') {
+              <cmx-sip-bono [bono]="b" [periodo]="reporte().periodo" [participantes]="reporte().participantes" [soloLectura]="soloLectura()"
+                            (cambio)="cambiar(i, $event)" (aviso)="avisar($event)" />
+            } @else {
             <div class="cmx-bcard-b">
               <!-- Quién lo recibe -->
               @if (b.aplica === 'ASESOR') {
@@ -86,14 +103,28 @@ import { CmxIconComponent } from './cmx-icon.component';
               }
               @if (b.tipo === 'PKM') {
                 <p class="cmx-hint">
-                  <span>Sale de la columna <b>PKM</b> de la cartera actualizada (tabla dinámica de la subcartera, como la contención): cuenta los
-                  clientes distintos de sus pagos que suman que tienen PKM.</span>
+                  <span>Un cliente cuenta como PKM si la <b>suma de sus pagos del mes</b> llega a su deuda vencida (columna <b>PKM</b> de la cartera).
+                  @if (b.aplica === 'SUPERVISOR') { El supervisor suma las PKM de todos sus asesores. }</span>
                 </p>
               }
-              @if (b.tipo === 'LTD') {
-                <p class="cmx-hint"><span><b>Por tramos:</b> cada nivel paga su monto por cada LTD desde ese nivel hasta antes del siguiente.{{ ejemploTramos(b) }}</span></p>
-              } @else if (b.tipo === 'PKM') {
-                <p class="cmx-hint"><span><b>Los niveles se suman:</b> cada nivel alcanzado paga su monto una vez.{{ ejemploSuma(b) }}</span></p>
+              @if (b.tipo === 'LTD' || b.tipo === 'PKM') {
+                @let porCada = modoPago(b) === 'POR_CADA';
+                <div>
+                  <div class="cmx-bsub">Cómo paga</div>
+                  <div class="cmx-grid2">
+                    <label class="cmx-opt" [for]="'cmx-bm-c-' + i">
+                      <input type="radio" [name]="'cmx-bmodo-' + i" [id]="'cmx-bm-c-' + i" [checked]="porCada" [disabled]="soloLectura()"
+                             (change)="cambiar(i, { modoPago: 'POR_CADA' })" />
+                      <span><b>Por cada {{ b.tipo }}</b><span>Todas sus {{ b.tipo }} × el monto del nivel más alto al que llega.</span></span>
+                    </label>
+                    <label class="cmx-opt" [for]="'cmx-bm-f-' + i">
+                      <input type="radio" [name]="'cmx-bmodo-' + i" [id]="'cmx-bm-f-' + i" [checked]="!porCada" [disabled]="soloLectura()"
+                             (change)="cambiar(i, { modoPago: 'FIJO' })" />
+                      <span><b>Monto fijo</b><span>Cobra el monto del nivel al que llega, una sola vez.</span></span>
+                    </label>
+                  </div>
+                </div>
+                <p class="cmx-hint"><span>{{ ejemplo(b) }} Solo cuentan los casos que <b>corresponden</b> en la pestaña Cruce.</span></p>
               } @else {
                 <p class="cmx-hint"><span>Se compara el {{ metrica() }} en <b>soles</b>, no en porcentaje. Paga el nivel más alto que pase.</span></p>
                 @if (b.aplica === 'ASESOR') {
@@ -162,9 +193,10 @@ import { CmxIconComponent } from './cmx-icon.component';
                     <span class="cmx-money">
                       <span>S/</span>
                       <input type="number" min="0" step="5" [value]="n.monto" [disabled]="soloLectura()"
-                             [attr.aria-label]="'Nivel ' + (j + 1) + ': bono' + (b.tipo === 'LTD' ? ' por cada LTD' : '')" (input)="cambiarNivel(i, j, 'monto', $any($event.target).value)" />
+                             [attr.aria-label]="'Nivel ' + (j + 1) + ': bono' + (b.tipo !== 'SOBRE' && modoPago(b) === 'POR_CADA' ? ' por cada ' + b.tipo : '')"
+                             (input)="cambiarNivel(i, j, 'monto', $any($event.target).value)" />
                     </span>
-                    @if (b.tipo === 'LTD') { por cada LTD }
+                    @if (b.tipo !== 'SOBRE' && modoPago(b) === 'POR_CADA') { por cada {{ b.tipo }} }
                     @if (puestos) {
                       2°
                       <span class="cmx-money">
@@ -187,6 +219,7 @@ import { CmxIconComponent } from './cmx-icon.component';
                 }
               </div>
             </div>
+            }
           </div>
         } @empty {
           <p class="cmx-muted-txt">Este periodo no tiene bonos.</p>
@@ -228,6 +261,9 @@ export class BonosTabComponent {
   readonly tipos = TIPOS_BONO;
   readonly origenesLtd = ORIGENES_LTD;
   readonly nombre = nombreBono;
+  readonly formaPago = formaPagoBono;
+  readonly modoPago = modoPagoBono;
+  readonly formasPago = Object.entries(FORMAS_PAGO);
 
   readonly borrador = signal<BonoPeriodo[]>([]);
   readonly nuevo = signal<PresetBono | null>(null);
@@ -245,9 +281,15 @@ export class BonosTabComponent {
   readonly guardados = computed(() => this.limpiar(this.reporte().periodo.bonos ?? []));
   readonly sucio = computed(() => JSON.stringify(this.limpiar(this.borrador())) !== JSON.stringify(this.guardados()));
 
+  /** Tramo Propio (CP Antigua / CP Nueva): sin bonos en tarjeta de alimentos (REQ-092) */
+  readonly tramoPropio = computed(() => (this.reporte().periodo.grupo ?? 'GENERAL') !== 'GENERAL');
+
   /** Presets que todavía no están en el borrador */
   readonly disponibles = computed(() => PRESETS_BONO.filter(p => {
     const b = bonoDePreset(p.clave);
+    if (this.tramoPropio() && soloFueraDeTramoPropio(b.tipo)) {
+      return false;
+    }
     return !this.borrador().some(x => x.tipo === b.tipo && x.aplica === b.aplica);
   }));
   readonly nuevoElegido = computed(() => {
@@ -269,6 +311,9 @@ export class BonosTabComponent {
       if (b.tipo === 'LTD' && !b.origenes.length) {
         f.push(`${n}: marca al menos un valor de campo_monto_origen.`);
       }
+      if (b.tipo === 'SIP') {
+        f.push(...this.faltantesSip(b));
+      }
     }
     return f;
   });
@@ -288,39 +333,80 @@ export class BonosTabComponent {
     });
   }
 
+  soloFuera(b: BonoPeriodo): boolean {
+    return soloFueraDeTramoPropio(b.tipo);
+  }
+
+  avisar(a: { ok: boolean; texto: string }): void {
+    if (a.ok) {
+      this.toast.success(a.texto);
+    } else {
+      this.toast.error(a.texto);
+    }
+  }
+
+  /** Bono SIP: rangos desde un % mayor que 0, bono mayor que 0 y reparto que suma 100 % */
+  private faltantesSip(b: BonoPeriodo): string[] {
+    const f: string[] = [];
+    if (b.niveles.some(x => x.desde != null && (x.desde <= 0 || x.desde > 999.99))) {
+      f.push('Bono SIP: cada rango va desde un % mayor que 0.');
+    }
+    if (b.niveles.some(x => x.monto != null && x.monto <= 0)) {
+      f.push('Bono SIP: el bono de cada rango tiene que ser mayor que 0.');
+    }
+    const enRango = (x: number | null | undefined) => x != null && x >= 0 && x <= 100;
+    if (b.reparto === 'PERSONA') {
+      const pct = this.porcentajesVigentes(b);
+      const suma = Math.round(pct.reduce((s, r) => s + (r.porcentaje ?? 0), 0) * 100) / 100;
+      if (pct.some(r => !enRango(r.porcentaje))) {
+        f.push('Bono SIP: cada % va de 0 a 100.');
+      } else if (suma !== 100) {
+        f.push(`Bono SIP: los % suman ${suma} %; tienen que sumar 100 %.`);
+      }
+    } else {
+      const a = b.porcentajeAsesores;
+      const sup = b.porcentajeSupervisor;
+      if (!enRango(a) || !enRango(sup)) {
+        f.push('Bono SIP: escribe el % de los asesores y del supervisor (de 0 a 100).');
+      } else if (Math.round((a! + sup!) * 100) / 100 !== 100) {
+        f.push(`Bono SIP: asesores y supervisor suman ${a! + sup!} %; tienen que sumar 100 %.`);
+      } else if (!this.supervisor() && sup! > 0) {
+        f.push('Bono SIP: el periodo no tiene supervisor; su % tiene que ser 0.');
+      }
+      const minimo = b.porcentajeMetaIndividual;
+      if (minimo != null && (minimo <= 0 || minimo > 999)) {
+        f.push('Bono SIP: el mínimo de la meta individual va de 1 a 999 %.');
+      }
+    }
+    return f;
+  }
+
+  /** % por persona solo de quienes siguen en el período */
+  private porcentajesVigentes(b: BonoPeriodo): { idUsuario: number; porcentaje: number }[] {
+    const ids = new Set(this.reporte().participantes.map(p => p.idUsuario));
+    return (b.porcentajes ?? []).filter(r => ids.has(r.idUsuario));
+  }
+
   recibenDe(b: BonoPeriodo): number {
     return this.asesores().filter(a => !b.excluidos.includes(a.idUsuario)).length;
   }
 
-  ejemploSuma(b: BonoPeriodo): string {
-    const n = b.niveles.filter(x => x.desde != null && x.monto != null).sort((x, y) => x.desde - y.desde);
-    if (n.length < 2) {
-      return '';
-    }
-    const total = n.reduce((s, x) => s + x.monto, 0);
-    return ` Con ${n[n.length - 1].desde} ${b.tipo} cobra ${n.map(x => x.monto).join(' + ')} = S/ ${total}.`;
-  }
-
-  /** Ejemplo con el último nivel + 1: cuántas LTD caen en cada tramo y cuánto pagan */
-  ejemploTramos(b: BonoPeriodo): string {
+  /** Ejemplo con el primer nivel + 6 (asesor: 10 → 16 × 15 = 240; supervisor: 75 → S/ 300) */
+  ejemplo(b: BonoPeriodo): string {
     const n = b.niveles.filter(x => x.desde != null && x.monto != null).sort((x, y) => x.desde - y.desde);
     if (!n.length) {
       return '';
     }
-    const ltd = n[n.length - 1].desde + 1;
-    const partes = n
-      .map((x, k) => {
-        const hasta = k + 1 < n.length ? n[k + 1].desde - 1 : ltd;
-        const cantidad = Math.max(0, Math.min(ltd, hasta) - x.desde + 1);
-        return { cantidad, monto: x.monto };
-      })
-      .filter(x => x.cantidad > 0);
-    const total = partes.reduce((s, x) => s + x.cantidad * x.monto, 0);
-    return ` Con ${ltd} LTD cobra ${partes.map(x => `${x.cantidad} × ${x.monto}`).join(' + ')} = S/ ${total}.`;
+    const cantidad = n[0].desde + 6;
+    const nivel = n.filter(x => x.desde <= cantidad).pop()!;
+    const de = b.aplica === 'SUPERVISOR' ? ' de su equipo' : '';
+    return modoPagoBono(b) === 'POR_CADA'
+      ? `Ejemplo: con ${cantidad} ${b.tipo}${de} cobra ${cantidad} × S/ ${nivel.monto} = S/ ${cantidad * nivel.monto}.`
+      : `Ejemplo: con ${cantidad} ${b.tipo}${de} cobra S/ ${nivel.monto}.`;
   }
 
   /** INC-010: porcentaje que se propone al marcar «Solo si el asesor llega al … % de su meta individual» */
-  readonly MINIMO_INDIVIDUAL = 70;
+  readonly MINIMO_INDIVIDUAL = MINIMO_SIP;
 
   cambiarMinimoIndividual(i: number, valor: string): void {
     const n = Number(valor);
@@ -395,7 +481,7 @@ export class BonosTabComponent {
         if (aviso) {
           this.toast.warning(aviso);
         } else {
-          this.toast.success(`Bonos de ${this.codigo()} guardados · recalculado`);
+          this.toast.success(`Bonos de ${this.codigo()} guardados · pulsa Recalcular para ver lo que cobra cada uno`);
         }
         this.guardado.emit(reporte);
       },
@@ -411,20 +497,32 @@ export class BonosTabComponent {
     return bonos.map(b => {
       const sobreAsesor = b.tipo === 'SOBRE' && b.aplica === 'ASESOR';
       const porPuesto = sobreAsesor && !!b.porPuesto;
+      const sip = b.tipo === 'SIP';
+      const porPersona = sip && b.reparto === 'PERSONA';
       return {
         id: b.id ?? null,
         tipo: b.tipo,
-        aplica: b.aplica,
+        aplica: sip ? null : b.aplica,
         activo: !!b.activo,
         origenes: b.tipo === 'LTD' ? [...(b.origenes ?? [])].sort() : [],
         baseTotal: sobreAsesor && !!b.baseTotal,
         porPuesto,
         requiereMetaSubcartera: sobreAsesor && !b.baseTotal && !!b.requiereMetaSubcartera,
-        porcentajeMetaIndividual: sobreAsesor && !b.baseTotal ? b.porcentajeMetaIndividual ?? null : null,
-        excluidos: b.aplica === 'ASESOR' ? [...(b.excluidos ?? [])].sort((x, y) => x - y) : [],
+        porcentajeMetaIndividual: (sobreAsesor && !b.baseTotal) || (sip && !porPersona) ? b.porcentajeMetaIndividual ?? null : null,
+        excluidos: b.aplica === 'ASESOR' || (sip && !porPersona) ? [...(b.excluidos ?? [])].sort((x, y) => x - y) : [],
         niveles: [...b.niveles]
           .sort((x, y) => (x.desde ?? 0) - (y.desde ?? 0))
-          .map(n => ({ desde: n.desde, monto: n.monto, montoSegundo: porPuesto ? n.montoSegundo ?? null : null }))
+          .map(n => ({ desde: n.desde, monto: n.monto, montoSegundo: porPuesto ? n.montoSegundo ?? null : null })),
+        reparto: !sip ? null : porPersona ? 'PERSONA' : 'GRUPO',
+        porcentajeAsesores: sip && !porPersona ? b.porcentajeAsesores ?? null : null,
+        porcentajeSupervisor: sip && !porPersona ? b.porcentajeSupervisor ?? null : null,
+        porcentajes: porPersona
+          ? this.porcentajesVigentes(b).filter(r => r.porcentaje > 0).map(r => ({ idUsuario: r.idUsuario, porcentaje: r.porcentaje }))
+            .sort((x, y) => x.idUsuario - y.idUsuario)
+          : [],
+        repartoAsesores: sip && !porPersona ? b.repartoAsesores ?? 'IGUALES' : null,
+        modoPago: b.tipo === 'LTD' || b.tipo === 'PKM' ? modoPagoBono(b) : null,
+        formaPago: formaPagoBono(b)
       };
     });
   }

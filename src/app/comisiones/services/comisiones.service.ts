@@ -7,6 +7,7 @@ import {
   AuditoriaComision,
   BonoPeriodo,
   CandidatoAsesor,
+  CruceComision,
   Cartera,
   ClienteContenido,
   ConfiguracionPeriodo,
@@ -15,8 +16,10 @@ import {
   Inquilino,
   MesPeriodo,
   MiPeriodoComision,
+  NuevoCasoCruce,
   PagoSustento,
   ReportePeriodo,
+  RevisionCasoCruce,
   Subcartera,
   SupervisorCashi,
   VistaPeriodo
@@ -150,6 +153,35 @@ export class ComisionesService {
   /** Bonos: LTD, sobrecumplimiento y PKM con su total y los bonos asignados; con LTD, el detalle por PDP y las cuotas */
   exportarExcelBonos(id: number): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/periodos/${id}/excel-bonos`, { responseType: 'blob' });
+  }
+
+  // ==================== CRUCE DE LTD Y PKM (REQ-092) ====================
+
+  obtenerCruce(id: number): Observable<CruceComision> {
+    return this.http.get<CruceComision>(`${this.baseUrl}/periodos/${id}/cruce`);
+  }
+
+  /** Marca un caso y recalcula */
+  revisarCasoCruce(id: number, casoId: number, revision: RevisionCasoCruce): Observable<CruceComision> {
+    return this.http.put<CruceComision>(`${this.baseUrl}/periodos/${id}/cruce/casos/${casoId}`, revision);
+  }
+
+  /** Agrega un caso que Cashi no encontró y recalcula */
+  agregarCasoCruce(id: number, caso: NuevoCasoCruce): Observable<CruceComision> {
+    return this.http.post<CruceComision>(`${this.baseUrl}/periodos/${id}/cruce/casos`, caso);
+  }
+
+  aprobarCruce(id: number): Observable<CruceComision> {
+    return this.http.post<CruceComision>(`${this.baseUrl}/periodos/${id}/cruce/aprobar`, null);
+  }
+
+  reabrirCruce(id: number): Observable<CruceComision> {
+    return this.http.post<CruceComision>(`${this.baseUrl}/periodos/${id}/cruce/reabrir`, null);
+  }
+
+  /** banco = false: todos los casos para revisión; true: formato del banco (solo con el cruce aprobado) */
+  exportarExcelCruce(id: number, banco: boolean): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/periodos/${id}/cruce/${banco ? 'excel-banco' : 'excel-revision'}`, { responseType: 'blob' });
   }
 
   /** Todos los pagos conciliados del período, sumen o no */
