@@ -317,16 +317,56 @@ export class SeguimientoCoberturaComponent implements OnInit, OnDestroy {
     return ETIQUETAS_SUBLISTA[sublista] || sublista;
   }
 
-  /** El trabajado del día: completadas sobre asignadas. */
-  avance(a: { asignados: number; completadas: number }): number {
+  /**
+   * AVANCE DEL CORTE: lo trabajado sobre lo asignado, y trabajado es
+   * COMPLETADA + EN_ESPERA (ajustes del 07/12).
+   *
+   * Lo calcula el backend; estos métodos solo caen al cálculo local cuando el
+   * backend todavía no manda el campo, para que la pantalla se pueda desplegar
+   * antes del jar.
+   *
+   * Es del CORTE y no del día: EN_ESPERA vuelve a PENDIENTE en el corte
+   * siguiente, así que la cifra baja a las 14:00. La pantalla lo dice.
+   */
+  avance(a: { asignados: number; completadas: number; enEspera: number; avance?: number }): number {
+    if (a.avance != null) return a.avance;
     if (!a.asignados) return 0;
-    return Math.round((a.completadas / a.asignados) * 100);
+    return Math.round(((a.completadas + a.enEspera) / a.asignados) * 100);
   }
 
   /** Lo mismo para una fila del desglose por sublista. */
-  avanceSublista(d: { total: number; completadas: number }): number {
+  avanceSublista(d: { total: number; completadas: number; enEspera: number; avance?: number }): number {
+    if (d.avance != null) return d.avance;
     if (!d.total) return 0;
-    return Math.round((d.completadas / d.total) * 100);
+    return Math.round(((d.completadas + d.enEspera) / d.total) * 100);
+  }
+
+  /** Lo trabajado de una fila, para el "X de Y" al lado de la barra. */
+  trabajados(d: { completadas: number; enEspera: number; trabajados?: number }): number {
+    return d.trabajados != null ? d.trabajados : d.completadas + d.enEspera;
+  }
+
+  /**
+   * CONTACTABILIDAD: de lo trabajado, con cuánto se logró hablar.
+   *
+   * Sobre lo trabajado y no sobre lo asignado: si fuera sobre asignados, el
+   * asesor que todavía no empezó saldría con 0% y parecería malo cuando el
+   * problema es otro.
+   */
+  contactabilidad(d: { completadas: number; enEspera: number; contactados?: number; trabajados?: number; contactabilidad?: number }): number {
+    if (d.contactabilidad != null) return d.contactabilidad;
+    const base = this.trabajados(d);
+    if (!base) return 0;
+    return Math.round(((d.contactados || 0) / base) * 100);
+  }
+
+  /**
+   * La contactabilidad no es un avance: no hay un 100% deseable. Se pinta con el
+   * color de la sublista, no con la escala de severidad de la barra de avance,
+   * para que nadie lea un 35% de contactabilidad como "va mal".
+   */
+  colorContacto(sublista: string): string {
+    return this.color(sublista);
   }
 
   /**
