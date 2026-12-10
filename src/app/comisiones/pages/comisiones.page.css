@@ -702,3 +702,51 @@
 .cmx-calcbox .cr:first-child { margin-top: 0; }
 .cmx-calcbox .cr b { font-family: var(--cmx-mono); }
 .cmx-calcbox .cx { font-size: .72rem; color: var(--cmx-ink-3); }
+
+/* ===== Bono SIP (REQ-092): resumen del mes, tabla de SIP y reparto ===== */
+.cmx-sip-now { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--cmx-soft); border-bottom: 1px solid var(--cmx-line); }
+.cmx-sip-now > div { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; min-width: 0; }
+.cmx-sip-now > div + div { border-left: 1px solid var(--cmx-line); }
+.cmx-sip-lbl { font-size: .63rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--cmx-ink-3); }
+.cmx-sip-big { font-family: var(--cmx-mono); font-size: 1.02rem; font-weight: 600; color: var(--cmx-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmx-sip-now > div.is-ok .cmx-sip-big { color: var(--cmx-brand-ink); }
+.cmx-sip-sub { font-size: .72rem; color: var(--cmx-ink-3); }
+.cmx-sip-bar { position: relative; height: 8px; margin: 14px 34px 30px 16px; background: var(--cmx-line); border-radius: 99px; }
+.cmx-sip-bar i { position: absolute; inset: 0 auto 0 0; background: var(--cmx-brand); border-radius: 99px; transition: width .6s var(--cmx-ease-out); }
+.cmx-sip-bar s { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--cmx-ink-4); text-decoration: none; }
+.cmx-sip-bar s em { position: absolute; top: 17px; left: -22px; width: 46px; text-align: center; font-size: .64rem; font-style: normal; color: var(--cmx-ink-3); white-space: nowrap; }
+.cmx-sip-sec { padding: 14px 16px; }
+.cmx-sip-sec + .cmx-sip-sec { border-top: 1px solid var(--cmx-line); }
+.cmx-sip-sh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; }
+.cmx-sip-sh > b { font-size: .88rem; }
+.cmx-sip-n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--cmx-ink); color: #fff; font-size: .7rem; font-weight: 700; }
+.cmx-sip-d { font-size: .76rem; color: var(--cmx-ink-3); }
+.cmx-sip-acts { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.cmx-sip-acts label.cmx-btn { cursor: pointer; }
+.cmx-sip-hasta { margin-left: 6px; color: var(--cmx-ink-4); font-size: .78rem; }
+.cmx-sip-pill { margin-left: 8px; font-size: .66rem; font-weight: 600; color: var(--cmx-brand-ink); background: var(--cmx-brand-soft); border-radius: 99px; padding: 2px 8px; }
+.cmx.cmx-root .cmx-table tr.is-hit td { background-color: var(--cmx-brand-tint) !important; }
+.cmx-sip-tab td { padding-top: 7px !important; padding-bottom: 7px !important; }
+.cmx-sip-seg { display: inline-flex; border: 1px solid var(--cmx-line-2); border-radius: 8px; overflow: hidden; }
+.cmx-sip-seg button { border: 0; background: var(--cmx-surface); color: var(--cmx-ink-2); font-size: .78rem; font-weight: 600; padding: 6px 14px; cursor: pointer; }
+.cmx-sip-seg button[aria-pressed="true"] { background: var(--cmx-ink); color: #fff; }
+.cmx-sip-seg button:disabled { cursor: default; }
+.cmx-sip-split { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 2px 0 10px; font-size: .8rem; color: var(--cmx-ink-2); }
+.cmx.cmx-root .cmx-table tr.cmx-sip-tot td { font-weight: 700; border-top: 1px solid var(--cmx-line); border-bottom: 0; }
+.cmx.cmx-root .cmx-table td.is-bad { color: var(--cmx-red) !important; }
+@media (max-width: 900px) {
+  .cmx-sip-now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cmx-sip-now > div:nth-child(3) { border-left: 0; }
+}
+
+/* ---------- REQ-092: forma de pago del bono y cruce de LTD y PKM ---------- */
+.cmx.cmx-root .cmx-bpay { margin-left: auto; border: 1px solid var(--cmx-line-2); border-radius: 6px; padding: 4px 8px; font-size: .74rem; font-weight: 600; color: var(--cmx-ink-2); background: var(--cmx-surface); }
+.cmx-cruce-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cmx-cruce-acts { margin-left: auto; display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.cmx-cruce-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.cmx.cmx-root .cmx-cruce-tools select { border: 1px solid var(--cmx-line-2); border-radius: 6px; padding: 6px 8px; font-size: .8rem; }
+.cmx-tablewrap { overflow-x: auto; }
+.cmx-kpi.is-warn .cmx-kpi-v { color: var(--cmx-amber); }
+.cmx-note.is-ok { background: var(--cmx-brand-soft); border-color: var(--cmx-line); color: var(--cmx-brand-ink); }
+.cmx.cmx-root .cmx-modal textarea { width: 100%; border: 1px solid var(--cmx-line-2); border-radius: 6px; padding: 7px 10px; font: inherit; font-size: .8rem; resize: vertical; }
+.cmx-bpay + .cmx-bdel { margin-left: 0; }

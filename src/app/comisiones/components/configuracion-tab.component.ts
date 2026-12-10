@@ -750,7 +750,14 @@ export class ConfiguracionTabComponent {
         this.escalaAcumulativa.set(!!p.escalaAcumulativa);
         this.metas.set(metasParaEditar(p.metasCantidad));
         this.divisorEscrito.set(p.divisorMeta ?? null);
-        this.bonosCopiados.set((p.bonos ?? []).map(b => ({ ...b, id: null })));
+        // Bono SIP por persona: los % son de las personas del mes anterior; se copia por grupo para no dejar a nadie fuera
+        const sipPorPersona = (p.bonos ?? []).some(b => b.tipo === 'SIP' && b.reparto === 'PERSONA');
+        this.bonosCopiados.set((p.bonos ?? []).map(b => b.tipo === 'SIP' && b.reparto === 'PERSONA'
+          ? { ...b, id: null, reparto: 'GRUPO', porcentajeAsesores: 60, porcentajeSupervisor: 40, porcentajes: [], excluidos: [] }
+          : { ...b, id: null }));
+        if (sipPorPersona) {
+          this.toast.info('El Bono SIP se copió con reparto por grupo (60 % / 40 %): ajústalo en Bonos si va por persona.');
+        }
         this.copiadoDe.set(codigoPeriodo(anio, mes));
       },
       error: e => {

@@ -18,15 +18,17 @@ import { SustentoTabComponent } from '../components/sustento-tab.component';
 import { ConfiguracionTabComponent } from '../components/configuracion-tab.component';
 import { HistorialTabComponent } from '../components/historial-tab.component';
 import { BonosTabComponent } from '../components/bonos-tab.component';
+import { CruceTabComponent } from '../components/cruce-tab.component';
 import { AgregarParticipanteModalComponent } from '../components/agregar-participante-modal.component';
 
-type Vista = 'resultados' | 'sustento' | 'config' | 'bonos' | 'historial';
+type Vista = 'resultados' | 'sustento' | 'config' | 'bonos' | 'cruce' | 'historial';
 
 const VISTAS: { id: Vista; etiqueta: string }[] = [
   { id: 'resultados', etiqueta: 'Resultados' },
   { id: 'sustento', etiqueta: 'Sustento' },
   { id: 'config', etiqueta: 'Comisiones' },
   { id: 'bonos', etiqueta: 'Bonos' },
+  { id: 'cruce', etiqueta: 'Cruce LTD/PKM' },
   { id: 'historial', etiqueta: 'Historial' }
 ];
 
@@ -67,6 +69,7 @@ interface OpcionSubcartera {
     ConfiguracionTabComponent,
     HistorialTabComponent,
     BonosTabComponent,
+    CruceTabComponent,
     AgregarParticipanteModalComponent
   ],
   encapsulation: ViewEncapsulation.None,
@@ -378,6 +381,10 @@ interface OpcionSubcartera {
                       @case ('historial') {
                         <cmx-historial-tab [reporte]="r" />
                       }
+                      @case ('cruce') {
+                        <cmx-cruce-tab [reporte]="r" [periodoAbierto]="estado() === 'ABIERTO'" [puedeEditar]="puede('BONOS')"
+                                       [puedeAprobar]="puede('APROBAR_CRUCE')" [puedeExportar]="puede('EXPORTAR')" (recalculado)="cargarVista(true)" />
+                      }
                       @default {
                         <cmx-resultados-tab [reporte]="r" [puedeAgregar]="estado() === 'ABIERTO' && puede('PARTICIPANTES')"
                                             (agregar)="agregando.set(true)" (verSustento)="verSustento($event)" />
@@ -428,7 +435,7 @@ export class ComisionesPage implements OnInit {
   private readonly menusAcc = inject(MenuPermissionService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
-  puede(accion: 'CONFIGURAR' | 'PARTICIPANTES' | 'RECALCULAR' | 'CERRAR' | 'REABRIR' | 'BONOS' | 'EXPORTAR'): boolean {
+  puede(accion: 'CONFIGURAR' | 'PARTICIPANTES' | 'RECALCULAR' | 'CERRAR' | 'REABRIR' | 'BONOS' | 'APROBAR_CRUCE' | 'EXPORTAR'): boolean {
     return this.menusAcc.puede('COMISIONES', accion);
   }
   private readonly service = inject(ComisionesService);
