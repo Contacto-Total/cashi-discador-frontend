@@ -110,7 +110,7 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   private readonly menusAcc = inject(MenuPermissionService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
-  puede(accion: 'RECORDAR'): boolean {
+  puede(accion: 'RECORDAR' | 'REPARTIR'): boolean {
     return this.menusAcc.puede('BOT_AGENDA', accion);
   }
   readonly ui = CLASES;
@@ -218,19 +218,11 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Lo que se muestra en la última columna: 100 menos la probabilidad de recibir la próxima
-   * promesa. Quien tiene poca probabilidad ve un número alto, que se lee como "ya va bien de
-   * trabajo", en vez de un porcentaje bajo que parece castigo. El sorteo no cambia.
-   */
-  nivelCarga(a: { probabilidadPct: number }): number {
-    return Math.round((100 - a.probabilidadPct) * 10) / 10;
-  }
-
-  /** Lo prometido en promedio por asesor de la subcartera: es la línea de referencia de las barras. */
+  /** Lo prometido en promedio por asesor disponible de la subcartera: es la línea de referencia de las barras. */
   promedio(sc: RepartoSubcartera): number {
-    if (!sc.asesores.length) return 0;
-    return sc.asesores.reduce((s, a) => s + a.prometido, 0) / sc.asesores.length;
+    const enRueda = sc.asesores.filter((a) => a.disponible !== false);
+    if (!enRueda.length) return 0;
+    return enRueda.reduce((s, a) => s + a.prometido, 0) / enRueda.length;
   }
 
   /**
@@ -651,6 +643,31 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
     });
   }
 
+  asesorNuevo: number | null = null;
+
+  asesoresParaReasignar(c: CasoAgendaBot): AsesorAgenda[] {
+    return this.asesores.filter((a) => a.id !== c.idAgenteAsignado);
+  }
+
+  reasignar(c: CasoAgendaBot): void {
+    if (this.guardando || !this.asesorNuevo || !c.referencia) return;
+    const nuevo = this.asesores.find((a) => a.id === this.asesorNuevo);
+    this.guardando = true;
+    this.svc.reasignar(c.referencia, this.asesorNuevo).subscribe({
+      next: () => {
+        this.guardando = false;
+        this.asesorNuevo = null;
+        this.flash(`Promesa asignada a ${nuevo?.nombre ?? 'el asesor'}`);
+        this.cerrarFicha();
+        this.cargar(true);
+      },
+      error: (e) => {
+        this.guardando = false;
+        this.flash(e?.error?.message || e?.error?.error || 'No se pudo reasignar la promesa');
+      },
+    });
+  }
+
   recordar(r: RepartoAsesor): void {
     if (this.guardando) return;
     this.guardando = true;
@@ -670,6 +687,7 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
 
   abrirCaso(c: CasoAgendaBot): void {
     this.asesorAbierto = undefined;
+    this.asesorNuevo = null;
     this.casoAbierto = c;
   }
 
