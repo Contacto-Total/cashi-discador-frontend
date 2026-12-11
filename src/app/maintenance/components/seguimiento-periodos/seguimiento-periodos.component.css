@@ -402,6 +402,14 @@ legend {
   line-height: 1.5;
 }
 
+/* El filtro en línea, no en tarjeta: es algo que se toca una vez al entrar. */
+.sp-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
 /* ===== LA LÍNEA DEL AÑO Y EL MES EN MARCHA (11/12) =====
    Reemplazan la tabla de períodos. Los colores llevan !important donde el tema
    antiguo fuerza con !important bajo body.light-theme (h1..h6, table, td). */

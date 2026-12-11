@@ -6,6 +6,10 @@ import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
+  FiltroSubcarteraComponent,
+  SeleccionSubcartera
+} from '../../../features/reports/entregables-report/filtro-subcartera.component';
+import {
   CoberturaSeguimiento,
   ESTADOS_SEGMENTO,
   NivelDosDisponible,
@@ -65,7 +69,7 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
 @Component({
   selector: 'app-seguimiento-periodos',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, FiltroSubcarteraComponent],
   templateUrl: './seguimiento-periodos.component.html',
   styleUrls: ['./seguimiento-periodos.component.css'],
   // cashi-pantalla trae los colores de estado (--ok, --am, --ro, --info, --campo),
@@ -350,6 +354,22 @@ export class SeguimientoPeriodosComponent implements OnInit {
       next: subs => this.filteredSubPortfolios = subs,
       error: () => this.error = 'No se pudieron cargar las subcarteras'
     });
+  }
+
+  /**
+   * Lo que manda el filtro reutilizado de entregables.
+   *
+   * Él se encarga de la cascada, de recordar la última subcartera y de elegir
+   * sola la única opción cuando no hay más. Aquí solo se guarda lo elegido y se
+   * recarga, y se ignora el evento cuando todavía no hay subcartera: el filtro
+   * emite también en los pasos intermedios de la cascada.
+   */
+  onSeleccionSubcartera(sel: SeleccionSubcartera): void {
+    this.selectedTenant = sel.idProveedor;
+    this.selectedPortfolio = sel.idCartera;
+    if (this.selectedSubcartera === sel.idSubcartera) return;
+    this.selectedSubcartera = sel.idSubcartera;
+    this.onSubcarteraChange();
   }
 
   onSubcarteraChange(): void {
