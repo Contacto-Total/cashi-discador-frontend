@@ -2639,7 +2639,7 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
           if (isCsvContent) {
             // Leer como CSV (texto separado por comas)
             const textContent = new TextDecoder('utf-8').decode(data);
-            workbook = XLSX.read(textContent, { type: 'string', cellDates: true });
+            workbook = this.readTextWorkbook(textContent);
             console.log('📄 Archivo detectado como CSV (contenido de texto)');
           } else {
             // Leer como Excel binario normal
@@ -2688,6 +2688,31 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
       reader.onerror = () => reject(new Error('Error al leer el archivo'));
       reader.readAsArrayBuffer(file);
     });
+  }
+
+  /**
+   * Lee un archivo de texto (CSV o .xls que por dentro es texto/HTML).
+   * Con cellDates, SheetJS toma "05/11/2026" como MM/dd (11 de mayo): las celdas
+   * que convirtió en fecha se reemplazan por el texto original, que el servidor
+   * lee como d/M/yyyy. El resto de celdas queda igual (INC-016).
+   */
+  private readTextWorkbook(textContent: string): XLSX.WorkBook {
+    const workbook = XLSX.read(textContent, { type: 'string', cellDates: true });
+    const rawWorkbook = XLSX.read(textContent, { type: 'string', raw: true });
+    for (const sheetName of workbook.SheetNames) {
+      const sheet = workbook.Sheets[sheetName];
+      const rawSheet = rawWorkbook.Sheets[sheetName];
+      if (!rawSheet) continue;
+      for (const address of Object.keys(sheet)) {
+        if (address.startsWith('!')) continue;
+        const cell = sheet[address] as XLSX.CellObject;
+        const rawCell = rawSheet[address] as XLSX.CellObject | undefined;
+        if (cell.t === 'd' && rawCell) {
+          sheet[address] = { t: 's', v: String(rawCell.v) };
+        }
+      }
+    }
+    return workbook;
   }
 
   /**
@@ -2770,7 +2795,7 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
           if (isCsvContent) {
             // Leer como CSV (texto separado por comas)
             const textContent = new TextDecoder('utf-8').decode(data);
-            workbook = XLSX.read(textContent, { type: 'string', cellDates: true });
+            workbook = this.readTextWorkbook(textContent);
             console.log('📄 Archivo detectado como CSV en preview (contenido de texto)');
           } else {
             // Leer como Excel binario normal
