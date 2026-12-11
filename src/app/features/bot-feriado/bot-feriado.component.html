@@ -991,7 +991,11 @@
                   </div>
                 }
               } @empty {
-                <p [class]="ui.ayuda + ' !m-0'">Esta llamada no tiene transcripción (las anteriores a esta versión no la guardaban).</p>
+                @if (['COMPLETADA', 'SIN_IDENTIDAD', 'SIN_RESPUESTA'].includes(llamada.estado)) {
+                  <p [class]="ui.ayuda + ' !m-0'">Esta llamada no tiene transcripción guardada (es anterior a la versión que la guarda).</p>
+                } @else {
+                  <p [class]="ui.ayuda + ' !m-0'">No hubo conversación con el cliente: la llamada terminó como «{{ etiquetaResultado(llamada.estado) }}» antes de que el bot hablara.</p>
+                }
               }
             </div>
           </div>
