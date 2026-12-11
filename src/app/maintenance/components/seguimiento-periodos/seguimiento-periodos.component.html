@@ -37,51 +37,32 @@
     </button>
   </div>
 
-  <!-- Selección de subcartera -->
-  <section class="sp-tarjeta">
-    <h2>Subcartera</h2>
-    <div class="sp-cascada">
-      <label>
-        <span>Inquilino</span>
-        <select [(ngModel)]="selectedTenant" (ngModelChange)="onTenantChange()">
-          <option [ngValue]="null">Selecciona…</option>
-          <option *ngFor="let t of tenants" [ngValue]="t.id">{{ t.tenantName }}</option>
-        </select>
-      </label>
-      <label>
-        <span>Cartera</span>
-        <select [(ngModel)]="selectedPortfolio" (ngModelChange)="onPortfolioChange()"
-                [disabled]="!selectedTenant">
-          <option [ngValue]="null">Selecciona…</option>
-          <option *ngFor="let p of filteredPortfolios" [ngValue]="p.id">{{ p.portfolioName }}</option>
-        </select>
-      </label>
-      <label>
-        <span>Subcartera</span>
-        <select [(ngModel)]="selectedSubcartera" (ngModelChange)="onSubcarteraChange()"
-                [disabled]="!selectedPortfolio">
-          <option [ngValue]="null">Selecciona…</option>
-          <option *ngFor="let s of filteredSubPortfolios" [ngValue]="s.id">{{ s.subPortfolioName }}</option>
-        </select>
-      </label>
-      @if (puede('CREAR')) {
-      <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'periodos'"
-              [disabled]="!selectedSubcartera || saving" (click)="nuevo()">
-        <lucide-angular name="plus" [size]="16"></lucide-angular>
-        Nuevo período
-      </button>
-      }
-      <!-- "Horarios por defecto" se quitó (3.1): creaba tres tramos y BORRABA los
-           que hubiera, que es lo último que se quiere en una subcartera en marcha. -->
-      @if (puede('HORARIOS')) {
-      <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'horarios'"
-              [disabled]="!selectedSubcartera || saving" (click)="nuevoHorario()">
-        <lucide-angular name="plus" [size]="16"></lucide-angular>
-        Nuevo horario
-      </button>
-      }
-    </div>
-  </section>
+  <!-- EL FILTRO, pequeño y en línea (11/12).
+       Antes ocupaba una tarjeta entera con tres desplegables y había que elegir
+       los tres cada vez. Es el mismo componente de /admin/maintenance/entregables-reporte:
+       recuerda la última subcartera y, cuando un nivel tiene una sola opción, la
+       toma solo, así que quien trabaja siempre la misma ya no vuelve a elegirla. -->
+  <div class="sp-filtro">
+    <app-filtro-subcartera clave="seguimiento.filtro"
+                           (seleccion)="onSeleccionSubcartera($event)"></app-filtro-subcartera>
+    <span class="sp-mes-sep"></span>
+    @if (puede('CREAR')) {
+    <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'periodos'"
+            [disabled]="!selectedSubcartera || saving" (click)="nuevo()">
+      <lucide-angular name="plus" [size]="16"></lucide-angular>
+      Nuevo período
+    </button>
+    }
+    <!-- "Horarios por defecto" se quitó (3.1): creaba tres tramos y BORRABA los
+         que hubiera, que es lo último que se quiere en una subcartera en marcha. -->
+    @if (puede('HORARIOS')) {
+    <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'horarios'"
+            [disabled]="!selectedSubcartera || saving" (click)="nuevoHorario()">
+      <lucide-angular name="plus" [size]="16"></lucide-angular>
+      Nuevo horario
+    </button>
+    }
+  </div>
 
   <!-- Pestañas -->
   <nav class="sp-tabs" *ngIf="selectedSubcartera">
