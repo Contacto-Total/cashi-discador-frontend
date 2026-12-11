@@ -325,6 +325,19 @@ export interface CoberturaSeguimiento {
     totalAsesores: number;
     generadaEn: string | null;
   } | null;
+  // EL MOVIMIENTO DEL DIA (ajustes del 11/12). El padron activo cambia poco y
+  // visto solo no dice si la cartera crece o se agota; esto es lo que lo dice.
+  /** Entraron hoy: gestion o promesa nueva. */
+  altasHoy?: number;
+  /** Salieron hoy: pagaron, dejaron la cartera o cambiaron de segmento. */
+  bajasHoy?: number;
+  /**
+   * Lo repartido ayer. NULL cuando ayer no hubo lista -domingo, feriado o el
+   * primer dia del periodo-: un 0 ahi se leeria como "ayer no se repartio nada",
+   * que es otra afirmacion.
+   */
+  repartidoAyer?: number | null;
+
   /** Vacio mientras no haya lista del dia. */
   desglose?: DesgloseSublista[];
   asesores: CoberturaAsesor[];
