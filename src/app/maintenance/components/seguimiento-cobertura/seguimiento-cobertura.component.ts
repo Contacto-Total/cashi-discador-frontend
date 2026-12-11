@@ -26,17 +26,6 @@ import { TituloTarjetaComponent } from '../../../shared/ui/titulo-tarjeta.compon
 // hacen falta para ganarle al tema antiguo, que pinta las tablas con !important.
 import { TABLA, TABLA_CAJA, TD, TD_1, TD_NUM, TH, TH_NUM, THEAD, TR, VACIO } from '../../../features/asistencia/ui/clases';
 
-/** Un indicador de la fila de arriba. */
-interface Indicador {
-  clave: string;
-  etiqueta: string;
-  valor: number;
-  /** Letra chica bajo la cifra, solo donde el número necesita explicarse. */
-  detalle?: string;
-  /** El que se destaca: lleva el anillo de marca. */
-  marcado?: boolean;
-}
-
 /** El orden de la cascada y el color de cada sublista. */
 const SUBLISTAS: { clave: string; color: string }[] = [
   // Las tres ranuras categóricas del sistema (--c-1, --c-2, --c-3). NO se usan los
@@ -278,23 +267,30 @@ export class SeguimientoCoberturaComponent implements OnInit, OnDestroy {
    */
   readonly tono = computed(() => this.enVivo() ? 'var(--ok-pt)' : null);
 
-  readonly indicadores = computed<Indicador[]>(() => {
+  /** El saldo del día: lo que entró menos lo que salió. */
+  readonly saldoDelDia = computed<number>(() => {
     const c = this.cobertura();
-    if (!c) return [];
-    const reasignados = c.reasignados ?? 0;
-    return [
-      { clave: 'lista', etiqueta: 'En la lista', valor: c.padronActivo },
-      { clave: 'baja', etiqueta: 'Dados de baja', valor: c.padronExcluido },
-      { clave: 'repartidos', etiqueta: 'Repartidos hoy', valor: c.lista?.totalItems ?? 0 },
-      { clave: 'asesores', etiqueta: 'Asesores', valor: c.lista?.totalAsesores ?? 0 },
-      {
-        clave: 'reasignados',
-        etiqueta: 'Reasignados',
-        valor: reasignados,
-        detalle: reasignados > 0 ? 'cambiaron de dueño hoy' : undefined,
-        marcado: reasignados > 0
-      }
-    ];
+    return (c?.altasHoy ?? 0) - (c?.bajasHoy ?? 0);
+  });
+
+  /**
+   * POR QUÉ SALIERON, en vez de llamarlo "dados de baja".
+   *
+   * "De baja" mete en el mismo saco al que pagó y al que cambió de estado, y
+   * suena a castigo cuando lo normal es justo lo contrario: salió porque pagó.
+   * El motivo ya viene en la cobertura, así que se dice lo que de verdad pasó.
+   */
+  readonly porQueSalieron = computed<string>(() => {
+    const c = this.cobertura();
+    if (!c) return '';
+    const pagaron = (c.exclusiones || [])
+      .filter(e => e.motivo === 'PAGO_CUMPLIDO' || e.motivo === 'CUOTAS_MES_PAGADAS')
+      .reduce((n, e) => n + e.total, 0);
+    const otros = Math.max(0, (c.padronExcluido ?? 0) - pagaron);
+    const partes: string[] = [];
+    if (pagaron > 0) partes.push(`${pagaron} pagaron`);
+    if (otros > 0) partes.push(`${otros} por otro motivo`);
+    return partes.join(' · ');
   });
 
   /** El desglose en el orden de la cascada, no en el que llegue. */
