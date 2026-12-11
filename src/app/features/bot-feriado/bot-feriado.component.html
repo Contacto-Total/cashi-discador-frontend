@@ -419,6 +419,7 @@
             <tr>
               <th [class]="ui.th">Llamar el</th>
               <th [class]="ui.th">Feriado</th>
+              <th [class]="ui.th">Cartera</th>
               <th [class]="ui.th">Documento</th>
               <th [class]="ui.th">Teléfono</th>
               <th [class]="ui.th">Estado</th>
@@ -430,6 +431,10 @@
               <tr>
                 <td [class]="ui.td + ' whitespace-nowrap'">{{ s.fechaLlamada | date:'EEE dd/MM/yyyy' }}</td>
                 <td [class]="ui.td">{{ s.fechaFeriado | date:'dd/MM/yyyy' }}</td>
+                <td [class]="ui.td">
+                  <div class="font-medium">{{ s.proveedor || '—' }} · {{ s.nombreSubcartera || ('#' + s.idSubcartera) }}</div>
+                  @if (s.nombreCartera) { <div [class]="ui.ayuda">{{ s.nombreCartera }}</div> }
+                </td>
                 <td [class]="ui.td">{{ s.documento || '—' }}</td>
                 <td [class]="ui.td + ' tabular-nums'">{{ s.telefono || '—' }}</td>
                 <td [class]="ui.td">
@@ -447,7 +452,7 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td [class]="ui.td" colspan="6"><span [class]="ui.ayuda">No hay solicitudes.</span></td></tr>
+              <tr><td [class]="ui.td" colspan="7"><span [class]="ui.ayuda">No hay solicitudes.</span></td></tr>
             }
           </tbody>
         </table>

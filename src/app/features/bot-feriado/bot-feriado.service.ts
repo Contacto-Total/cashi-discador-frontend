@@ -192,6 +192,9 @@ export interface FeriadoSolicitud {
   fechaFeriado: string;
   fechaLlamada: string;
   idSubcartera: number;
+  proveedor?: string | null;
+  nombreCartera?: string | null;
+  nombreSubcartera?: string | null;
   documento: string | null;
   telefono: string | null;
   estado: 'PENDIENTE' | 'ATENDIDA';
