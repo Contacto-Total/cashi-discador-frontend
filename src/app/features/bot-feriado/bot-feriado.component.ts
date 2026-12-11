@@ -77,7 +77,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   proveedores: any[] = [];
   carteras: any[] = [];
   subcarteras: any[] = [];
-  form: { nombre: string; fecha: string; idInquilino: number | null; idCartera: number | null;
+  form: { nombre: string; idDia: number | null; fecha: string; idInquilino: number | null; idCartera: number | null;
           idSubcartera: number | null; intentosMaximos: number | null } = this.formVacio();
   campos: any[] = [];
   cargandoCampos = false;
@@ -264,7 +264,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   iniciar(c: FeriadoCola): void {
     this.svc.iniciarCola(c.id).subscribe({
       next: () => {
-        this.toast.success(this.esHoy(c) ? 'Cola iniciada' : `Cola lista: llamará el ${c.fecha} dentro del horario del feriado`);
+        this.toast.success(this.esHoy(c) ? 'Cola iniciada' : `Cola lista: llamará el ${c.fecha} de ${this.hhmm(c.horaInicio)} a ${this.hhmm(c.horaFin)}`);
         this.cargarColas();
       },
       error: (e) => this.error(e, 'No se pudo iniciar la cola'),
@@ -405,7 +405,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   }
 
   private formVacio() {
-    return { nombre: '', fecha: '', idInquilino: null, idCartera: null, idSubcartera: null, intentosMaximos: null };
+    return { nombre: '', idDia: null, fecha: '', idInquilino: null, idCartera: null, idSubcartera: null, intentosMaximos: null };
   }
 
   abrirNuevaCola(): void {
@@ -418,7 +418,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     this.svc.getDias(true).subscribe({
       next: (d) => {
         this.feriadosProximos = (d || []).filter((x) => x.activo);
-        if (this.feriadosProximos.length) this.alElegirFeriado(this.feriadosProximos[0].fecha);
+        if (this.feriadosProximos.length) this.alElegirFeriado(this.feriadosProximos[0].id ?? null);
       },
       error: (e) => this.error(e, 'No se pudieron cargar los feriados'),
     });
@@ -435,9 +435,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     this.modalCola = false;
   }
 
-  alElegirFeriado(fecha: string): void {
-    this.form.fecha = fecha;
-    const dia = this.feriadosProximos.find((d) => d.fecha === fecha);
+  alElegirFeriado(idDia: number | null): void {
+    const dia = this.feriadosProximos.find((d) => d.id === idDia);
+    this.form.idDia = dia?.id ?? null;
+    this.form.fecha = dia?.fecha ?? '';
     this.form.intentosMaximos = dia?.intentosMaximos ?? 2;
     this.conteo = null;
   }
@@ -554,6 +555,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     if (!f.fecha || !f.idInquilino || !f.idCartera || !f.idSubcartera) return null;
     return {
       nombre: f.nombre.trim() || null,
+      idDia: f.idDia,
       fecha: f.fecha,
       idInquilino: f.idInquilino,
       idCartera: f.idCartera,
@@ -620,6 +622,11 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   editarDia(d: FeriadoDia): void {
     this.diaForm = { ...d, horaInicio: this.hhmm(d.horaInicio), horaFin: this.hhmm(d.horaFin) };
     this.editandoDia = true;
+  }
+
+  otroHorario(d: FeriadoDia): void {
+    this.diaForm = { ...d, id: undefined, horaInicio: this.hhmm(d.horaInicio), horaFin: this.hhmm(d.horaFin) };
+    this.editandoDia = false;
   }
 
   nuevoDia(): void {

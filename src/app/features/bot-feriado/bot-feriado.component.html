@@ -129,6 +129,12 @@
                 <td [class]="ui.td">
                   <div class="font-semibold">{{ c.nombre }}</div>
                   <div [class]="ui.ayuda">#{{ c.id }} · {{ c.intentosMaximos }} intento(s) · {{ c.usuario || '—' }}</div>
+                  @if (c.horaInicio) {
+                    <div [class]="ui.ayuda + ' inline-flex items-center gap-1 tabular-nums'">
+                      <lucide-angular name="clock" [size]="12" class="block"></lucide-angular>
+                      {{ hhmm(c.horaInicio) }} – {{ hhmm(c.horaFin) }}
+                    </div>
+                  }
                 </td>
                 <td [class]="ui.td">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -285,6 +291,7 @@
       <div class="grid gap-4 lg:grid-cols-[360px_1fr]">
         <section [class]="ui.tarjeta">
           <h3 [class]="ui.tituloPaso">{{ editandoDia ? 'Editar feriado' : 'Registrar feriado' }}</h3>
+          <span [class]="ui.ayuda">Un mismo día se puede registrar varias veces con distintos horarios; cada cola llama solo en el horario que elijas.</span>
           <label class="flex flex-col gap-1">
             <span [class]="ui.etiqueta">Fecha</span>
             <input type="date" [(ngModel)]="diaForm.fecha" [disabled]="editandoDia" [class]="ui.campo">
@@ -367,6 +374,9 @@
                   </td>
                   <td [class]="ui.td">
                     <div class="flex justify-end gap-1.5">
+                      <button type="button" (click)="otroHorario(d)" [class]="ui.botonIcono" aria-label="Agregar otro horario" title="Agregar otro horario este día">
+                        <lucide-angular name="copy" [size]="14" class="block"></lucide-angular>
+                      </button>
                       <button type="button" (click)="editarDia(d)" [class]="ui.botonIcono" aria-label="Editar">
                         <lucide-angular name="pencil" [size]="14" class="block"></lucide-angular>
                       </button>
@@ -789,9 +799,9 @@
               <label class="flex flex-col gap-1">
                 <span [class]="ui.etiqueta">Día</span>
                 <span class="relative block">
-                  <select [ngModel]="form.fecha" (ngModelChange)="alElegirFeriado($event); contar()" [class]="ui.select">
+                  <select [ngModel]="form.idDia" (ngModelChange)="alElegirFeriado($event); contar()" [class]="ui.select">
                     @for (d of feriadosProximos; track d.id) {
-                      <option [ngValue]="d.fecha">{{ d.fecha | date:'EEE dd/MM/yyyy' }} · {{ d.nombre }} ({{ hhmm(d.horaInicio) }}–{{ hhmm(d.horaFin) }})</option>
+                      <option [ngValue]="d.id">{{ d.fecha | date:'EEE dd/MM/yyyy' }} · {{ d.nombre }} ({{ hhmm(d.horaInicio) }}–{{ hhmm(d.horaFin) }})</option>
                     }
                   </select>
                   <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
