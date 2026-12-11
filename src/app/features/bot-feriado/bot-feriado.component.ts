@@ -140,6 +140,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   embudo: Etapa[] = [];
   reparto: Tramo[] = [];
   graficosConsultas: GraficoConsultas[] = [];
+  subcarteraGrafico: number | null = null;
   horas: Hora[] = [];
   private esperaBusqueda?: ReturnType<typeof setTimeout>;
 
@@ -775,6 +776,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return this.resumen?.porSubcartera?.find((s) => s.idSubcartera === idSubcartera)?.menu ?? null;
   }
 
+  get graficoActual(): GraficoConsultas | null {
+    return this.graficosConsultas.find((g) => g.idSubcartera === this.subcarteraGrafico) ?? this.graficosConsultas[0] ?? null;
+  }
+
   nombreSubcartera(idSubcartera: number | null): string {
     return this.resumen?.porSubcartera?.find((s) => s.idSubcartera === idSubcartera)?.subcartera ?? '';
   }
@@ -862,8 +867,15 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
         acumulado += n;
         return s;
       });
-      return { idSubcartera: g.idSubcartera, nombre: g.subcartera ?? '', total, segmentos };
+      const repetido = grupos.filter((x) => x.subcartera === g.subcartera).length > 1;
+      const nombre = repetido && g.cartera ? `${g.cartera} · ${g.subcartera ?? ''}` : (g.subcartera ?? '');
+      return { idSubcartera: g.idSubcartera, nombre, total, segmentos };
     });
+    if (this.filtroSubcartera != null && this.graficosConsultas.some((g) => g.idSubcartera === this.filtroSubcartera)) {
+      this.subcarteraGrafico = this.filtroSubcartera;
+    } else if (!this.graficosConsultas.some((g) => g.idSubcartera === this.subcarteraGrafico)) {
+      this.subcarteraGrafico = this.graficosConsultas[0]?.idSubcartera ?? null;
+    }
 
     const porHora = new Map((r.porHora || []).map((h) => [h.hora, h]));
     const horasConDatos = [...porHora.keys()];

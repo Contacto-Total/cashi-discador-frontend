@@ -134,6 +134,7 @@ export interface FeriadoOpcionMenu {
 export interface FeriadoConsultasSubcartera {
   idSubcartera: number | null;
   subcartera: string | null;
+  cartera?: string | null;
   total: number;
   deuda: number;
   fecha: number;

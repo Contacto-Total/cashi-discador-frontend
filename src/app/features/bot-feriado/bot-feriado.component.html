@@ -568,10 +568,19 @@
                 <h3 class="!m-0 !text-[15px] !font-bold">Qué consultaron</h3>
                 <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">pulsa una opción para filtrar</span>
               </div>
-              @for (gr of graficosConsultas; track gr.idSubcartera) {
-                @if (graficosConsultas.length > 1) {
-                  <p class="!m-0 text-[13px] font-bold text-[#334155] dark:text-slate-300">{{ gr.nombre || 'Sin subcartera' }}</p>
-                }
+              @if (graficosConsultas.length > 1) {
+                <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Subcartera">
+                  @for (g of graficosConsultas; track g.idSubcartera) {
+                    <button type="button" role="tab" (click)="subcarteraGrafico = g.idSubcartera" [attr.aria-selected]="graficoActual?.idSubcartera === g.idSubcartera"
+                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] font-semibold transition-colors"
+                            [ngClass]="graficoActual?.idSubcartera === g.idSubcartera ? 'border-[#0f172a] bg-[#0f172a] text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-[#e6e9ee] bg-white hover:bg-[#f4f6f9] dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'">
+                      {{ g.nombre || 'Sin subcartera' }}
+                      <span class="tabular-nums opacity-70">{{ miles(g.total) }}</span>
+                    </button>
+                  }
+                </div>
+              }
+              @if (graficoActual; as gr) {
                 @if (gr.total) {
                 <div class="grid flex-1 grid-cols-[160px_1fr] items-center gap-5">
                   <div class="relative h-[160px] w-[160px]">
@@ -609,7 +618,7 @@
                 } @else {
                   <p class="!m-0 text-[13px] text-[#5f6c80] dark:text-slate-400">Nadie usó el menú todavía.</p>
                 }
-              } @empty {
+              } @else {
                 <div class="flex flex-1 items-center justify-center rounded-[10px] border border-dashed border-[#c5ccd6] px-4 py-10 text-center dark:border-slate-700">
                   <p class="!m-0 text-[13px] font-semibold text-[#5f6c80] dark:text-slate-400">Nadie usó el menú todavía.</p>
                 </div>
