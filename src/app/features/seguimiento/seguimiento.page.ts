@@ -95,7 +95,7 @@ const COLOR_SUBLISTA: Record<string, string> = {
              corte y la vuelta a la derecha, y debajo, a la izquierda, el botón o
              lo que el motor está haciendo; a la derecha, lo que tiene abierto. -->
         <section appTarjetaLuz [principal]="true" class="flex-none">
-          <app-page-header class="flex-none" titulo="Seguimiento de promesas" [subtitulo]="quienSoy"
+          <app-page-header class="flex-none" titulo="Tu seguimiento" [subtitulo]="quienSoy"
                            [sinRaya]="true" fila="flex-wrap items-center gap-y-2">
             <div class="flex flex-none flex-wrap items-center gap-2">
               <!-- El corte solo se pinta si DE VERDAD hay uno: sin corte la cabecera
@@ -318,9 +318,16 @@ const COLOR_SUBLISTA: Record<string, string> = {
                   <tr *ngFor="let f of e.filas" [class]="TR">
                     <td [class]="TD_1">{{ f.nombreCliente || '—' }}</td>
                     <td [class]="TD + ' text-muted-foreground!'">{{ etiquetaSublistaCorta(f.sublista) }}</td>
+                    <!-- QUE CUOTA ES, debajo de su fecha y su monto. En una ROTA
+                         el asesor necesita saber cual se cayo; en una VIGENTE, cual
+                         es la que toca pagar. Un cliente con varias cuotas tenia
+                         aqui una fecha suelta que no decia de que cuota era. -->
                     <td [class]="TD + ' text-muted-foreground!'">
                       <ng-container *ngIf="f.montoPromesa">
                         {{ f.fechaPromesa | date:'dd/MM' }} · S/ {{ f.montoPromesa | number:'1.2-2' }}
+                        <span *ngIf="f.numeroCuota" class="block text-[.75rem]">
+                          Cuota {{ f.numeroCuota }}
+                        </span>
                       </ng-container>
                       <span *ngIf="!f.montoPromesa">—</span>
                     </td>
