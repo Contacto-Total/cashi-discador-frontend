@@ -449,6 +449,12 @@ export interface FilaMiLista {
   idCorteHorario?: number | null;
   fechaPromesa: string | null;
   montoPromesa: number | null;
+  /**
+   * Que cuota es la del dia: la que se cayo en una ROTA, la que toca pagar en una
+   * VIGENTE. Con varias cuotas por cliente la fecha sola no lo dice. Opcional
+   * porque un backend sin desplegar todavia no la manda.
+   */
+  numeroCuota?: number | null;
   telefono: string | null;
   resultado: string | null;
   atendidoEn: string | null;
