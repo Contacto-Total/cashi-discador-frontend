@@ -187,6 +187,10 @@
                       <button type="button" (click)="rearmar(c)" [class]="ui.botonIcono" title="Añadir clientes nuevos de la subcartera" aria-label="Actualizar clientes">
                         <lucide-angular name="refresh-cw" [size]="14" class="block"></lucide-angular>
                       </button>
+                      <button type="button" (click)="abrirEditarCola(c)" [disabled]="c.estado === 'ACTIVA'" [class]="ui.botonIcono"
+                              [title]="c.estado === 'ACTIVA' ? 'Pausa la cola para editarla' : 'Editar cola'" aria-label="Editar cola">
+                        <lucide-angular name="pencil" [size]="14" class="block"></lucide-angular>
+                      </button>
                     }
                     <button type="button" (click)="verDetalle(c)" [class]="ui.botonIcono"
                             [ngClass]="{'!border-[#2563eb] !text-[#1d4ed8]': colaDetalle?.id === c.id}"
@@ -787,10 +791,10 @@
 
   @if (modalCola) {
     <div [class]="ui.fondo" (click)="cerrarModalCola()"></div>
-    <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-6" role="dialog" aria-modal="true" aria-label="Nueva cola de feriado">
+    <div class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-6" role="dialog" aria-modal="true" [attr.aria-label]="colaEditando ? 'Editar cola de feriado' : 'Nueva cola de feriado'">
       <div class="flex w-full max-w-[760px] flex-col gap-4 rounded-2xl bg-[#f6f7f9] p-5 shadow-xl dark:bg-slate-950">
         <div class="flex items-center justify-between">
-          <h2 class="!m-0 text-lg font-bold">Nueva cola de feriado</h2>
+          <h2 class="!m-0 text-lg font-bold">{{ colaEditando ? 'Editar cola #' + colaEditando.id : 'Nueva cola de feriado' }}</h2>
           <button type="button" (click)="cerrarModalCola()" [class]="ui.cerrar" aria-label="Cerrar">
             <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
           </button>
@@ -801,7 +805,7 @@
           @if (!feriadosProximos.length) {
             <div [class]="ui.aviso">
               <lucide-angular name="triangle-alert" [size]="15" class="mt-px block shrink-0"></lucide-angular>
-              <span>No hay feriados activos de hoy en adelante. Regístralo primero en «Calendario de feriados».</span>
+              <span>{{ colaEditando ? 'El día de esta cola ya no tiene horarios activos. Revísalo en «Calendario de feriados».' : 'No hay feriados activos de hoy en adelante. Regístralo primero en «Calendario de feriados».' }}</span>
             </div>
           } @else {
             <div class="grid gap-2.5 sm:grid-cols-[1fr_140px]">
@@ -830,11 +834,14 @@
 
         <section [class]="ui.tarjeta">
           <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">2</span> Cartera</h3>
+          @if (colaEditando) {
+            <p [class]="ui.ayuda + ' !m-0'">La cartera no se cambia al editar. Para otra subcartera, crea una cola nueva.</p>
+          }
           <div class="grid gap-2.5 sm:grid-cols-3">
             <label class="flex flex-col gap-1">
               <span [class]="ui.etiqueta">Proveedor</span>
               <span class="relative block">
-                <select [ngModel]="form.idInquilino" (ngModelChange)="alElegirProveedor($event)" [class]="ui.select">
+                <select [ngModel]="form.idInquilino" (ngModelChange)="alElegirProveedor($event)" [disabled]="!!colaEditando" [class]="ui.select">
                   <option [ngValue]="null">Seleccione…</option>
                   @for (p of proveedores; track p.id) {
                     <option [ngValue]="p.id">{{ p.nombreInquilino }}</option>
@@ -846,7 +853,7 @@
             <label class="flex flex-col gap-1">
               <span [class]="ui.etiqueta">Cartera</span>
               <span class="relative block">
-                <select [ngModel]="form.idCartera" (ngModelChange)="alElegirCartera($event)" [disabled]="!form.idInquilino" [class]="ui.select">
+                <select [ngModel]="form.idCartera" (ngModelChange)="alElegirCartera($event)" [disabled]="!form.idInquilino || !!colaEditando" [class]="ui.select">
                   <option [ngValue]="null">Seleccione…</option>
                   @for (c of carteras; track c.id) {
                     <option [ngValue]="c.id">{{ c.nombreCartera }}</option>
@@ -858,7 +865,7 @@
             <label class="flex flex-col gap-1">
               <span [class]="ui.etiqueta">Subcartera</span>
               <span class="relative block">
-                <select [ngModel]="form.idSubcartera" (ngModelChange)="alElegirSubcartera($event)" [disabled]="!form.idCartera" [class]="ui.select">
+                <select [ngModel]="form.idSubcartera" (ngModelChange)="alElegirSubcartera($event)" [disabled]="!form.idCartera || !!colaEditando" [class]="ui.select">
                   <option [ngValue]="null">Seleccione…</option>
                   @for (s of subcarteras; track s.id) {
                     <option [ngValue]="s.id">{{ s.nombreSubcartera }}</option>
@@ -938,12 +945,18 @@
           }
         </section>
 
+        @if (colaEditando) {
+          <div [class]="ui.aviso">
+            <lucide-angular name="info" [size]="15" class="mt-px block shrink-0"></lucide-angular>
+            <span>Al guardar, los clientes que aún no se llamaron se vuelven a elegir con estos filtros. Los que ya se llamaron se quedan en la cola.</span>
+          </div>
+        }
         <div class="flex flex-wrap items-center justify-end gap-2">
           @if (errorCola) { <span [class]="ui.error + ' mr-auto'">{{ errorCola }}</span> }
           <button type="button" (click)="cerrarModalCola()" [disabled]="guardandoCola" [class]="ui.botonSecundarioAlto">Cancelar</button>
           <button type="button" (click)="crearCola()" [disabled]="guardandoCola || !form.fecha || !form.idSubcartera" [class]="ui.botonPrimario">
             <lucide-angular name="save" [size]="15" class="block"></lucide-angular>
-            {{ guardandoCola ? 'Creando…' : 'Crear cola' }}
+            {{ colaEditando ? (guardandoCola ? 'Guardando…' : 'Guardar cambios') : (guardandoCola ? 'Creando…' : 'Crear cola') }}
           </button>
         </div>
       </div>
