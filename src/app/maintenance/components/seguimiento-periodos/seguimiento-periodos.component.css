@@ -613,6 +613,13 @@ legend {
 .sp-sube { color: var(--primary) !important; }
 .sp-baja { color: var(--ro, #b4472f) !important; }
 
+/* El porqué de las salidas, debajo del número: lo normal es que pagaran. */
+.sp-porque {
+  margin: 0.55rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted-foreground) !important;
+}
+
 .sp-mes-acciones {
   display: flex;
   flex-wrap: wrap;

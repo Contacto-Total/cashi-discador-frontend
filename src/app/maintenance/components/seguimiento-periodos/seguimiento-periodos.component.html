@@ -190,18 +190,25 @@
         </ul>
       </div>
 
-      <!-- Cómo se mueve la cartera -->
+      <!-- Cómo se mueve la cartera.
+           SIN el total de activos: se confundía con lo repartido del día, que es
+           el número de al lado y no tiene nada que ver.
+           Y "de baja" pasó a "salieron", con el motivo debajo: lo normal es que
+           salgan porque pagaron, y "de baja" sonaba a castigo. -->
       <div class="sp-bloque-dato">
         <h3>Cómo se mueve la cartera</h3>
         <p class="sp-cifra">
-          <strong>{{ c.padronActivo }}</strong>
-          <span>activos de {{ c.padronActivo + c.padronExcluido }}</span>
+          <strong [class.sp-sube]="saldoDelDia > 0" [class.sp-baja]="saldoDelDia < 0">
+            {{ saldoDelDia > 0 ? '+' : '' }}{{ saldoDelDia }}
+          </strong>
+          <span>hoy</span>
         </p>
         <ul class="sp-movimiento">
           <li><span>Entraron hoy</span><b class="sp-sube">+{{ c.altasHoy ?? 0 }}</b></li>
           <li><span>Salieron hoy</span><b class="sp-baja">−{{ c.bajasHoy ?? 0 }}</b></li>
-          <li><span>De baja en el mes</span><b>{{ c.padronExcluido }}</b></li>
+          <li><span>Salieron en el mes</span><b>{{ c.padronExcluido }}</b></li>
         </ul>
+        <p class="sp-porque" *ngIf="porQueSalieron">{{ porQueSalieron }}</p>
       </div>
 
       <!-- Equipo -->

@@ -151,6 +151,39 @@ export class SeguimientoPeriodosComponent implements OnInit {
     return this.coberturaActiva?.desglose?.find(d => d.sublista === clave)?.total ?? 0;
   }
 
+  /** El saldo del día: lo que entró menos lo que salió. */
+  get saldoDelDia(): number {
+    const c = this.coberturaActiva;
+    return (c?.altasHoy ?? 0) - (c?.bajasHoy ?? 0);
+  }
+
+  /**
+   * POR QUÉ SALIERON, en vez de llamarlo "dados de baja".
+   *
+   * "De baja" mete en el mismo saco al que pagó y al que cambió de estado, y
+   * suena a castigo cuando lo normal es justo lo contrario: salió porque pagó.
+   * El motivo ya viene en la cobertura, así que en vez de inventar un nombre se
+   * dice lo que de verdad pasó.
+   */
+  get salieronPorPago(): number {
+    return (this.coberturaActiva?.exclusiones || [])
+      .filter(e => e.motivo === 'PAGO_CUMPLIDO' || e.motivo === 'CUOTAS_MES_PAGADAS')
+      .reduce((n, e) => n + e.total, 0);
+  }
+
+  get salieronPorOtro(): number {
+    const total = this.coberturaActiva?.padronExcluido ?? 0;
+    return Math.max(0, total - this.salieronPorPago);
+  }
+
+  /** La línea de debajo: "71 pagaron · 28 por otro motivo". */
+  get porQueSalieron(): string {
+    const partes: string[] = [];
+    if (this.salieronPorPago > 0) partes.push(`${this.salieronPorPago} pagaron`);
+    if (this.salieronPorOtro > 0) partes.push(`${this.salieronPorOtro} por otro motivo`);
+    return partes.join(' · ');
+  }
+
   /** Abre el formulario ya puesto en ese mes, desde el aviso de la línea. */
   nuevoParaMes(anio: number, mes: number): void {
     this.nuevo();
