@@ -23,6 +23,7 @@ export interface FeriadoFiltro {
 
 export interface FeriadoColaRequest {
   nombre?: string | null;
+  idDia?: number | null;
   fecha: string;
   idInquilino: number;
   idCartera: number;
@@ -36,6 +37,8 @@ export interface FeriadoCola {
   nombre: string;
   fecha: string;
   nombreFeriado: string | null;
+  horaInicio?: string | null;
+  horaFin?: string | null;
   feriadoActivo: boolean;
   idInquilino: number;
   idCartera: number;
