@@ -868,7 +868,8 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
         return s;
       });
       const repetido = grupos.filter((x) => x.subcartera === g.subcartera).length > 1;
-      const nombre = repetido && g.cartera ? `${g.cartera} · ${g.subcartera ?? ''}` : (g.subcartera ?? '');
+      const origen = g.proveedor || g.cartera;
+      const nombre = repetido && origen ? `${origen} · ${g.subcartera ?? ''}` : (g.subcartera ?? '');
       return { idSubcartera: g.idSubcartera, nombre, total, segmentos };
     });
     if (this.filtroSubcartera != null && this.graficosConsultas.some((g) => g.idSubcartera === this.filtroSubcartera)) {
