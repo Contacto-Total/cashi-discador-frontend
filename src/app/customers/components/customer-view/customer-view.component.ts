@@ -1351,7 +1351,7 @@ export class CustomerViewComponent implements OnInit {
 
     // Mismo endpoint que usa Gestión de Cobranza: una sola query, sin gestiones
     // automáticas del discador (PROGRESIVO/PREDICTIVO/SISTEMA/AUTO-DIALER).
-    this.managementService.getHistorialLigero(documento, 50).subscribe({
+    this.managementService.getHistorialLigero(documento, 50, Number(this.customer()?.subPortfolioId) || null).subscribe({
       next: (managements) => {
         const historial = managements.map(m => {
           const fechaOnly = m.managementDate ? this.formatDateOnly(m.managementDate) : '-';

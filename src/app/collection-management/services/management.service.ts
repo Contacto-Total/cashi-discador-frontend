@@ -398,9 +398,10 @@ export class ManagementService {
    * Historial ligero: una sola query optimizada, sin lazy loading ni N+1.
    * Retorna solo los campos necesarios para mostrar el historial en la UI.
    */
-  getHistorialLigero(documento: string, limit: number = 50): Observable<ManagementResource[]> {
+  getHistorialLigero(documento: string, limit: number = 50, idSubcartera?: number | null): Observable<ManagementResource[]> {
     console.log('[MANAGEMENT] Fetching historial ligero for documento:', documento);
-    return this.http.get<any[]>(`${this.baseUrl}/documento/${documento}/historial?limit=${limit}`).pipe(
+    const subcartera = idSubcartera ? `&idSubcartera=${idSubcartera}` : '';
+    return this.http.get<any[]>(`${this.baseUrl}/documento/${documento}/historial?limit=${limit}${subcartera}`).pipe(
       map(records => records.map(r => {
         let managementDate = r.fechaGestion;
         let managementTime: string | undefined = undefined;
