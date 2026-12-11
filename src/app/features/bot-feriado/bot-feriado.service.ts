@@ -23,6 +23,7 @@ export interface FeriadoFiltro {
 
 export interface FeriadoColaRequest {
   nombre?: string | null;
+  idDia?: number | null;
   fecha: string;
   idInquilino: number;
   idCartera: number;
@@ -35,7 +36,10 @@ export interface FeriadoCola {
   id: number;
   nombre: string;
   fecha: string;
+  idDia?: number | null;
   nombreFeriado: string | null;
+  horaInicio?: string | null;
+  horaFin?: string | null;
   feriadoActivo: boolean;
   idInquilino: number;
   idCartera: number;
@@ -131,6 +135,8 @@ export interface FeriadoOpcionMenu {
 export interface FeriadoConsultasSubcartera {
   idSubcartera: number | null;
   subcartera: string | null;
+  cartera?: string | null;
+  proveedor?: string | null;
   total: number;
   deuda: number;
   fecha: number;
@@ -219,8 +225,12 @@ export class BotFeriadoService {
   crearCola(c: FeriadoColaRequest): Observable<FeriadoArmado> {
     return this.http.post<FeriadoArmado>(`${this.api}/colas`, c);
   }
-  previewCola(c: FeriadoColaRequest): Observable<FeriadoArmado> {
-    return this.http.post<FeriadoArmado>(`${this.api}/colas/preview`, c);
+  editarCola(id: number, c: FeriadoColaRequest): Observable<FeriadoArmado> {
+    return this.http.put<FeriadoArmado>(`${this.api}/colas/${id}`, c);
+  }
+  previewCola(c: FeriadoColaRequest, idCola?: number | null): Observable<FeriadoArmado> {
+    const params: Record<string, number> = idCola ? { idCola } : {};
+    return this.http.post<FeriadoArmado>(`${this.api}/colas/preview`, c, { params });
   }
   rearmarCola(id: number): Observable<FeriadoArmado> {
     return this.http.post<FeriadoArmado>(`${this.api}/colas/${id}/armar`, {});

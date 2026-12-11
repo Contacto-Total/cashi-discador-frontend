@@ -5299,7 +5299,7 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
     }
     console.log('[HISTORIAL] Cargando historial ligero para documento:', documento);
 
-    this.managementService.getHistorialLigero(documento, 50).subscribe({
+    this.managementService.getHistorialLigero(documento, 50, this.selectedSubPortfolioId).subscribe({
       next: (managements) => {
         console.log('[HISTORIAL] Gestiones recibidas:', managements.length);
 

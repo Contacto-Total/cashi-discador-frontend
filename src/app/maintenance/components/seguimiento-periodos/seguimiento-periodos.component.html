@@ -37,51 +37,32 @@
     </button>
   </div>
 
-  <!-- Selección de subcartera -->
-  <section class="sp-tarjeta">
-    <h2>Subcartera</h2>
-    <div class="sp-cascada">
-      <label>
-        <span>Inquilino</span>
-        <select [(ngModel)]="selectedTenant" (ngModelChange)="onTenantChange()">
-          <option [ngValue]="null">Selecciona…</option>
-          <option *ngFor="let t of tenants" [ngValue]="t.id">{{ t.tenantName }}</option>
-        </select>
-      </label>
-      <label>
-        <span>Cartera</span>
-        <select [(ngModel)]="selectedPortfolio" (ngModelChange)="onPortfolioChange()"
-                [disabled]="!selectedTenant">
-          <option [ngValue]="null">Selecciona…</option>
-          <option *ngFor="let p of filteredPortfolios" [ngValue]="p.id">{{ p.portfolioName }}</option>
-        </select>
-      </label>
-      <label>
-        <span>Subcartera</span>
-        <select [(ngModel)]="selectedSubcartera" (ngModelChange)="onSubcarteraChange()"
-                [disabled]="!selectedPortfolio">
-          <option [ngValue]="null">Selecciona…</option>
-          <option *ngFor="let s of filteredSubPortfolios" [ngValue]="s.id">{{ s.subPortfolioName }}</option>
-        </select>
-      </label>
-      @if (puede('CREAR')) {
-      <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'periodos'"
-              [disabled]="!selectedSubcartera || saving" (click)="nuevo()">
-        <lucide-angular name="plus" [size]="16"></lucide-angular>
-        Nuevo período
-      </button>
-      }
-      <!-- "Horarios por defecto" se quitó (3.1): creaba tres tramos y BORRABA los
-           que hubiera, que es lo último que se quiere en una subcartera en marcha. -->
-      @if (puede('HORARIOS')) {
-      <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'horarios'"
-              [disabled]="!selectedSubcartera || saving" (click)="nuevoHorario()">
-        <lucide-angular name="plus" [size]="16"></lucide-angular>
-        Nuevo horario
-      </button>
-      }
-    </div>
-  </section>
+  <!-- EL FILTRO, pequeño y en línea (11/12).
+       Antes ocupaba una tarjeta entera con tres desplegables y había que elegir
+       los tres cada vez. Es el mismo componente de /admin/maintenance/entregables-reporte:
+       recuerda la última subcartera y, cuando un nivel tiene una sola opción, la
+       toma solo, así que quien trabaja siempre la misma ya no vuelve a elegirla. -->
+  <div class="sp-filtro">
+    <app-filtro-subcartera clave="seguimiento.filtro"
+                           (seleccion)="onSeleccionSubcartera($event)"></app-filtro-subcartera>
+    <span class="sp-mes-sep"></span>
+    @if (puede('CREAR')) {
+    <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'periodos'"
+            [disabled]="!selectedSubcartera || saving" (click)="nuevo()">
+      <lucide-angular name="plus" [size]="16"></lucide-angular>
+      Nuevo período
+    </button>
+    }
+    <!-- "Horarios por defecto" se quitó (3.1): creaba tres tramos y BORRABA los
+         que hubiera, que es lo último que se quiere en una subcartera en marcha. -->
+    @if (puede('HORARIOS')) {
+    <button type="button" class="sp-btn sp-btn-primario" *ngIf="tab === 'horarios'"
+            [disabled]="!selectedSubcartera || saving" (click)="nuevoHorario()">
+      <lucide-angular name="plus" [size]="16"></lucide-angular>
+      Nuevo horario
+    </button>
+    }
+  </div>
 
   <!-- Pestañas -->
   <nav class="sp-tabs" *ngIf="selectedSubcartera">
@@ -110,62 +91,165 @@
     </p>
     <p class="sp-vacio" *ngIf="loading">Cargando…</p>
 
-    <table class="sp-tabla" *ngIf="periodos.length > 0">
-      <thead>
-        <tr>
-          <th>Período</th>
-          <th>Estado</th>
-          <th class="sp-acciones-col">Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let p of periodos">
-          <!-- ABRIR EL PERÍODO DE UN MES EN MARCHA ES ABRIR SU COBERTURA: es lo
-               único que se quiere ver de un mes que ya está activo. En BORRADOR o
-               CERRADO no hay día que mirar, así que el nombre va como texto. -->
-          <td class="sp-periodo">
-            <button type="button" class="sp-enlace" *ngIf="p.estado === 'ACTIVO'"
-                    (click)="verCobertura(p)">
-              <span>{{ nombreMes(p.mes) }} {{ p.anio }}</span>
-              <lucide-angular name="arrow-right" [size]="14"></lucide-angular>
-            </button>
-            <span *ngIf="p.estado !== 'ACTIVO'">{{ nombreMes(p.mes) }} {{ p.anio }}</span>
-          </td>
-          <td><span [class]="claseEstado(p.estado)">{{ p.estado }}</span></td>
-          <td class="sp-acciones">
-            @if (puede('EDITAR')) {
-            <button type="button" class="sp-btn sp-btn-chico"
-                    *ngIf="p.estado === 'BORRADOR' || p.estado === 'ACTIVO'"
-                    [disabled]="saving" (click)="editar(p)">
-              {{ p.estado === 'ACTIVO' ? 'Editar marcado' : 'Editar' }}
-            </button>
-            }
-            @if (puede('ACTIVAR')) {
-            <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
-                    *ngIf="p.estado === 'BORRADOR'" [disabled]="saving" (click)="activar(p)">
-              Activar
-            </button>
-            }
-            <button type="button" class="sp-btn sp-btn-chico"
-                    *ngIf="p.estado === 'ACTIVO'" [disabled]="saving" (click)="verCobertura(p)">
-              Cobertura
-            </button>
-            @if (puede('ACTIVAR')) {
-            <button type="button" class="sp-btn sp-btn-chico"
-                    *ngIf="p.estado === 'ACTIVO'" [disabled]="saving" (click)="regenerarLista(p)">
-              Regenerar lista
-            </button>
-            }
-            @if (puede('ACTIVAR')) {
-            <button type="button" class="sp-btn sp-btn-chico sp-btn-peligro"
-                    *ngIf="p.estado === 'ACTIVO'" [disabled]="saving" (click)="cerrar(p)">
-              Cerrar
-            </button>
-            }
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <!-- ===== LA LÍNEA DEL AÑO =====
+         Reemplaza la tabla de tres columnas. El modelo mental de "período" es el
+         calendario: así se ve de un golpe qué meses se trabajaron, cuál está en
+         marcha y cuál falta por crear. -->
+    <div class="sp-linea" *ngIf="periodos.length > 0">
+      <ol class="sp-linea-meses">
+        <li *ngFor="let m of mesesDelAnio"
+            [class.sp-mes-vacio]="!m.periodo"
+            [class.sp-mes-activo]="m.periodo?.estado === 'ACTIVO'"
+            [class.sp-mes-borrador]="m.periodo?.estado === 'BORRADOR'">
+          <button type="button" *ngIf="m.periodo && m.periodo.estado === 'ACTIVO'"
+                  (click)="verCobertura(m.periodo!)"
+                  [attr.aria-label]="'Ver cobertura de ' + nombreMes(m.mes) + ' ' + anioLinea">
+            <span class="sp-mes-nombre">{{ m.etiqueta }}</span>
+            <span class="sp-mes-barra"></span>
+            <span class="sp-mes-estado">En marcha</span>
+          </button>
+          <button type="button" *ngIf="m.periodo && m.periodo.estado !== 'ACTIVO'"
+                  (click)="editar(m.periodo!)"
+                  [attr.aria-label]="'Abrir ' + nombreMes(m.mes) + ' ' + anioLinea">
+            <span class="sp-mes-nombre">{{ m.etiqueta }}</span>
+            <span class="sp-mes-barra"></span>
+            <span class="sp-mes-estado">{{ m.periodo.estado === 'BORRADOR' ? 'Borrador' : 'Cerrado' }}</span>
+          </button>
+          <div class="sp-mes-hueco" *ngIf="!m.periodo" aria-hidden="true">
+            <span class="sp-mes-nombre">{{ m.etiqueta }}</span>
+            <span class="sp-mes-barra"></span>
+          </div>
+        </li>
+      </ol>
+
+      <!-- El hueco del mes siguiente se ve solo en la línea; aquí se nombra. -->
+      <div class="sp-linea-pie" *ngIf="proximoMesSinCrear as sig">
+        <span>
+          {{ nombreMes(sig.mes) }} {{ sig.anio }} todavía no existe. Créalo antes del
+          día 1 o los asesores arrancan el mes sin lista.
+        </span>
+        @if (puede('CREAR')) {
+        <button type="button" class="sp-btn sp-btn-crear"
+                [disabled]="saving" (click)="nuevoParaMes(sig.anio, sig.mes)">
+          + Crear {{ nombreMes(sig.mes) }} {{ sig.anio }}
+        </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== EL MES EN MARCHA ======================
+       Lo del día primero, que es lo accionable, y la cartera del mes después. -->
+  <section class="sp-tarjeta" *ngIf="selectedSubcartera && tab === 'periodos' && periodoActivo as act">
+    <div class="sp-mes-cabecera">
+      <h2>{{ nombreMes(act.mes) }} {{ act.anio }}</h2>
+      <span class="sp-mes-dia" *ngIf="esElMesEnCurso">día {{ diaDelMes }} de {{ diasDelMes }}</span>
+      <span class="sp-mes-sep"></span>
+      <button type="button" class="sp-btn sp-btn-primario" (click)="verCobertura(act)">
+        Ver cobertura
+        <lucide-angular name="arrow-right" [size]="15"></lucide-angular>
+      </button>
+    </div>
+
+    <div class="sp-bloques" *ngIf="coberturaActiva as c">
+
+      <!-- Lo de hoy -->
+      <div class="sp-bloque-dato">
+        <h3>Lo de hoy</h3>
+        <p class="sp-cifra">
+          <strong>{{ c.lista?.totalItems ?? 0 }}</strong>
+          <span>
+            repartidos
+            <ng-container *ngIf="c.repartidoAyer != null; else sinAyer">· ayer {{ c.repartidoAyer }}</ng-container>
+            <ng-template #sinAyer>· ayer sin lista</ng-template>
+          </span>
+        </p>
+        <ul class="sp-sublistas">
+          <li><i class="sp-punto sp-punto-vigente"></i><span>Promesas vigentes</span><b>{{ totalSublista('VIGENTE') }}</b></li>
+          <li><i class="sp-punto sp-punto-rota"></i><span>Promesas rotas</span><b>{{ totalSublista('ROTA') }}</b></li>
+          <li><i class="sp-punto sp-punto-cd"></i><span>Contacto directo</span><b>{{ totalSublista('CONTACTO_DIRECTO') }}</b></li>
+        </ul>
+      </div>
+
+      <!-- Cómo se mueve la cartera.
+           SIN el total de activos: se confundía con lo repartido del día, que es
+           el número de al lado y no tiene nada que ver.
+           Y "de baja" pasó a "salieron", con el motivo debajo: lo normal es que
+           salgan porque pagaron, y "de baja" sonaba a castigo. -->
+      <div class="sp-bloque-dato">
+        <h3>Cómo se mueve la cartera</h3>
+        <p class="sp-cifra">
+          <strong [class.sp-sube]="saldoDelDia > 0" [class.sp-baja]="saldoDelDia < 0">
+            {{ saldoDelDia > 0 ? '+' : '' }}{{ saldoDelDia }}
+          </strong>
+          <span>hoy</span>
+        </p>
+        <ul class="sp-movimiento">
+          <li><span>Entraron hoy</span><b class="sp-sube">+{{ c.altasHoy ?? 0 }}</b></li>
+          <li><span>Salieron hoy</span><b class="sp-baja">−{{ c.bajasHoy ?? 0 }}</b></li>
+          <li><span>Salieron en el mes</span><b>{{ c.padronExcluido }}</b></li>
+        </ul>
+        <p class="sp-porque" *ngIf="porQueSalieron">{{ porQueSalieron }}</p>
+      </div>
+
+      <!-- Equipo -->
+      <div class="sp-bloque-dato">
+        <h3>Equipo</h3>
+        <p class="sp-cifra">
+          <strong>{{ c.lista?.totalAsesores ?? 0 }}</strong>
+          <span>asesores</span>
+        </p>
+        <ul class="sp-movimiento">
+          <li><span>Reasignados hoy</span><b>{{ c.reasignados ?? 0 }}</b></li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="sp-ayuda" *ngIf="!coberturaActiva">
+      Cargando los números del mes…
+    </p>
+
+    <div class="sp-mes-acciones">
+      @if (puede('EDITAR')) {
+      <button type="button" class="sp-btn sp-btn-chico" [disabled]="saving" (click)="editar(act)">
+        Editar marcado
+      </button>
+      }
+      @if (puede('ACTIVAR')) {
+      <button type="button" class="sp-btn sp-btn-chico" [disabled]="saving" (click)="regenerarLista(act)">
+        Regenerar lista
+      </button>
+      }
+      <span class="sp-mes-sep"></span>
+      @if (puede('ACTIVAR')) {
+      <button type="button" class="sp-btn sp-btn-chico sp-btn-peligro"
+              [disabled]="saving" (click)="cerrar(act)">
+        Cerrar mes
+      </button>
+      }
+    </div>
+  </section>
+
+  <!-- Un borrador sin activar no tiene día que mirar, pero sí hay que poder activarlo. -->
+  <section class="sp-tarjeta" *ngIf="selectedSubcartera && tab === 'periodos'">
+    <ng-container *ngFor="let p of periodos">
+      <div class="sp-borrador" *ngIf="p.estado === 'BORRADOR'">
+        <span class="sp-borrador-nombre">{{ nombreMes(p.mes) }} {{ p.anio }}</span>
+        <span [class]="claseEstado(p.estado)">{{ p.estado }}</span>
+        <span class="sp-mes-sep"></span>
+        @if (puede('EDITAR')) {
+        <button type="button" class="sp-btn sp-btn-chico" [disabled]="saving" (click)="editar(p)">
+          Editar
+        </button>
+        }
+        @if (puede('ACTIVAR')) {
+        <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
+                [disabled]="saving" (click)="activar(p)">
+          Activar
+        </button>
+        }
+      </div>
+    </ng-container>
   </section>
 
   <!-- ====================== HORARIOS ====================== -->

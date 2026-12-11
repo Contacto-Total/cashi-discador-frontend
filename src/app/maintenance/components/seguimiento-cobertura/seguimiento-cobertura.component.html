@@ -81,23 +81,90 @@
 
   @if (cobertura(); as c) {
 
-    <!-- ==================== LOS CINCO INDICADORES ==================== -->
-    <div class="grid flex-none grid-cols-5 gap-3 @max-[72rem]/cob:grid-cols-3 @max-[44rem]/cob:grid-cols-2">
-      @for (m of indicadores(); track m.clave; let i = $index) {
-        <div appTarjetaLuz class="sc-entra gap-[.375rem]" [style.--i]="i"
-             [ngClass]="m.marcado ? 'ring-1 ring-(--ok-pt)' : ''">
-          <p class="m-0 text-[.75rem] leading-[1.4] font-medium text-muted-foreground">{{ m.etiqueta }}</p>
-          <!-- Sin tabular-nums: en una cifra grande y suelta, los dígitos de ancho
-               fijo la dejan floja. Va alineada a la izquierda, así que al rodar
-               crece hacia la derecha y no empuja nada. -->
-          <p class="m-0 text-[2rem] leading-[1.05] font-bold" [class.sc-cambio]="cambio(m.clave)"
-             [appCifra]="m.valor"></p>
-          @if (m.detalle) {
-            <p class="m-0 text-[.75rem] leading-[1.3] text-muted-foreground">{{ m.detalle }}</p>
+    <!-- ==================== LOS TRES BLOQUES ====================
+         Reemplazan las cinco tarjetas sueltas, que ponían "En la lista 437" como
+         número grande cuando era el padrón del mes y no la lista: el supervisor
+         lo leía como lo repartido del día y no cuadraba con nada.
+         Son los mismos tres bloques y el mismo lenguaje que la pantalla de
+         Períodos, para que no haya que traducir de una a otra. -->
+    <section appTarjeta class="sc-entra flex-none" [style.--i]="0">
+      <div class="grid gap-7 grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+
+        <!-- Lo de hoy -->
+        <div class="min-w-0">
+          <h2 class="m-0 mb-2.5 text-[.6875rem] font-bold tracking-[.07em] uppercase text-muted-foreground">Lo de hoy</h2>
+          <p class="m-0 mb-3 flex items-baseline gap-2.5">
+            <span class="text-[2.375rem] leading-none font-extrabold" [class.sc-cambio]="cambio('repartidos')"
+                  [appCifra]="c.lista?.totalItems ?? 0"></span>
+            <span class="text-[.8125rem] text-muted-foreground">
+              repartidos
+              @if (c.repartidoAyer != null) { · ayer {{ c.repartidoAyer }} }
+              @else { · ayer sin lista }
+            </span>
+          </p>
+          <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+            @for (d of desglose(); track d.sublista) {
+              <li class="flex items-center gap-2.5 text-[.8125rem]">
+                <span class="size-2 flex-none rounded-[.125rem]" [style.background]="color(d.sublista)"></span>
+                <span class="min-w-0 flex-1 truncate">{{ etiquetaSublista(d.sublista) }}</span>
+                <b class="tabular-nums">{{ d.total }}</b>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <!-- Cómo se mueve la cartera. Sin el total del padrón: era el 437. -->
+        <div class="min-w-0">
+          <h2 class="m-0 mb-2.5 text-[.6875rem] font-bold tracking-[.07em] uppercase text-muted-foreground">Cómo se mueve la cartera</h2>
+          <p class="m-0 mb-3 flex items-baseline gap-2.5">
+            <span class="text-[2.375rem] leading-none font-extrabold tabular-nums"
+                  [style.color]="saldoDelDia() < 0 ? 'var(--ro-pt)' : (saldoDelDia() > 0 ? 'var(--ok-pt)' : null)">
+              {{ saldoDelDia() > 0 ? '+' : '' }}{{ saldoDelDia() }}
+            </span>
+            <span class="text-[.8125rem] text-muted-foreground">hoy</span>
+          </p>
+          <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+            <li class="flex items-center gap-2.5 text-[.8125rem]">
+              <span class="flex-1">Entraron hoy</span>
+              <b class="tabular-nums text-(--ok-pt)">+{{ c.altasHoy ?? 0 }}</b>
+            </li>
+            <li class="flex items-center gap-2.5 text-[.8125rem]">
+              <span class="flex-1">Salieron hoy</span>
+              <b class="tabular-nums text-(--ro-pt)">−{{ c.bajasHoy ?? 0 }}</b>
+            </li>
+            <li class="flex items-center gap-2.5 text-[.8125rem]">
+              <span class="flex-1">Salieron en el mes</span>
+              <b class="tabular-nums">{{ c.padronExcluido }}</b>
+            </li>
+          </ul>
+          @if (porQueSalieron()) {
+            <p class="m-0 mt-2 text-[.75rem] leading-[1.4] text-muted-foreground">{{ porQueSalieron() }}</p>
           }
         </div>
-      }
-    </div>
+
+        <!-- Equipo -->
+        <div class="min-w-0">
+          <h2 class="m-0 mb-2.5 text-[.6875rem] font-bold tracking-[.07em] uppercase text-muted-foreground">Equipo</h2>
+          <p class="m-0 mb-3 flex items-baseline gap-2.5">
+            <span class="text-[2.375rem] leading-none font-extrabold"
+                  [appCifra]="c.lista?.totalAsesores ?? 0"></span>
+            <span class="text-[.8125rem] text-muted-foreground">asesores</span>
+          </p>
+          <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+            <li class="flex items-center gap-2.5 text-[.8125rem]" [class.sc-cambio]="cambio('reasignados')">
+              <span class="flex-1">Reasignados hoy</span>
+              <b class="tabular-nums">{{ c.reasignados ?? 0 }}</b>
+            </li>
+            @if (enLlamada() > 0) {
+              <li class="flex items-center gap-2.5 text-[.8125rem]">
+                <span class="flex-1">En llamada ahora</span>
+                <b class="tabular-nums text-(--ok-pt)">{{ enLlamada() }}</b>
+              </li>
+            }
+          </ul>
+        </div>
+      </div>
+    </section>
 
     <!-- ==================== SIN LISTA DE HOY ==================== -->
     @if (!c.lista) {
@@ -220,17 +287,6 @@
           </table>
         </div>
 
-        <p class="m-0 mt-3.5 text-[.8125rem] leading-[1.45] text-muted-foreground">
-          <strong class="font-semibold text-foreground">Trabajado</strong> es el cliente
-          contactado o al que se le agotaron las vueltas del corte sin que contestara: las
-          dos cosas son trabajo hecho. Por eso el avance es
-          <strong class="font-semibold text-foreground">del corte</strong> y vuelve a bajar
-          cuando entra el corte siguiente, que reparte vueltas nuevas.
-        </p>
-        <p class="m-0 mt-2 text-[.8125rem] leading-[1.45] text-muted-foreground">
-          Las listas quedan desparejas a propósito: el asesor que genera más promesas
-          acumula más vigentes y recibe menos contacto directo.
-        </p>
       </section>
     }
 

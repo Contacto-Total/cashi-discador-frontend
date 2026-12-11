@@ -6,6 +6,10 @@ import { Router } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
+  FiltroSubcarteraComponent,
+  SeleccionSubcartera
+} from '../../../features/reports/entregables-report/filtro-subcartera.component';
+import {
   CoberturaSeguimiento,
   ESTADOS_SEGMENTO,
   NivelDosDisponible,
@@ -65,7 +69,7 @@ import { Portfolio, SubPortfolio } from '../../models/portfolio.model';
 @Component({
   selector: 'app-seguimiento-periodos',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, FiltroSubcarteraComponent],
   templateUrl: './seguimiento-periodos.component.html',
   styleUrls: ['./seguimiento-periodos.component.css'],
   // cashi-pantalla trae los colores de estado (--ok, --am, --ro, --info, --campo),
@@ -83,6 +87,132 @@ export class SeguimientoPeriodosComponent implements OnInit {
   }
 
   readonly estadosSegmento = ESTADOS_SEGMENTO;
+
+  // ==================== LA LÍNEA DEL AÑO (11/12) ====================
+  //
+  // La tabla de tres columnas se cambió por una línea de meses. El modelo mental
+  // de "período" es el calendario, y en una línea se ve de un golpe qué meses se
+  // trabajaron, cuál está en marcha y —lo importante— cuál falta por crear.
+
+  /** La cobertura del período en marcha: alimenta los números del mes abierto. */
+  coberturaActiva: CoberturaSeguimiento | null = null;
+
+  get periodoActivo(): SeguimientoPeriodo | null {
+    return this.periodos.find(p => p.estado === 'ACTIVO') ?? null;
+  }
+
+  /** El año que se dibuja: el del período activo, o el de hoy si no hay. */
+  get anioLinea(): number {
+    return this.periodoActivo?.anio ?? new Date().getFullYear();
+  }
+
+  /** Los 12 meses del año con su período, si existe. */
+  get mesesDelAnio(): { mes: number; etiqueta: string; periodo: SeguimientoPeriodo | null }[] {
+    const anio = this.anioLinea;
+    const cortas = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+                    'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
+    return cortas.map((etiqueta, i) => ({
+      mes: i + 1,
+      etiqueta,
+      periodo: this.periodos.find(p => p.anio === anio && p.mes === i + 1) ?? null
+    }));
+  }
+
+  /** Qué día del mes es hoy, y de cuántos. Solo tiene sentido en el mes en curso. */
+  get diaDelMes(): number { return new Date().getDate(); }
+
+  get diasDelMes(): number {
+    const p = this.periodoActivo;
+    if (!p?.anio || !p?.mes) return 30;
+    return new Date(p.anio, p.mes, 0).getDate();
+  }
+
+  get esElMesEnCurso(): boolean {
+    const p = this.periodoActivo;
+    const hoy = new Date();
+    return !!p && p.anio === hoy.getFullYear() && p.mes === hoy.getMonth() + 1;
+  }
+
+  /**
+   * EL MES SIGUIENTE SIN CREAR.
+   *
+   * Es una trampa conocida: el período se cierra el día 1 y nadie abre el
+   * siguiente, así que los asesores arrancan el mes sin lista y nadie se entera
+   * hasta que lo dicen. En una línea de meses el hueco se ve solo, así que vale
+   * la pena avisarlo antes de que pase.
+   */
+  get proximoMesSinCrear(): { anio: number; mes: number } | null {
+    const p = this.periodoActivo;
+    if (!p?.anio || !p?.mes) return null;
+    const anio = p.mes === 12 ? p.anio + 1 : p.anio;
+    const mes = p.mes === 12 ? 1 : p.mes + 1;
+    const existe = this.periodos.some(x => x.anio === anio && x.mes === mes);
+    return existe ? null : { anio, mes };
+  }
+
+  /** El total del desglose de una sublista del día en curso. */
+  totalSublista(clave: string): number {
+    return this.coberturaActiva?.desglose?.find(d => d.sublista === clave)?.total ?? 0;
+  }
+
+  /** El saldo del día: lo que entró menos lo que salió. */
+  get saldoDelDia(): number {
+    const c = this.coberturaActiva;
+    return (c?.altasHoy ?? 0) - (c?.bajasHoy ?? 0);
+  }
+
+  /**
+   * POR QUÉ SALIERON, en vez de llamarlo "dados de baja".
+   *
+   * "De baja" mete en el mismo saco al que pagó y al que cambió de estado, y
+   * suena a castigo cuando lo normal es justo lo contrario: salió porque pagó.
+   * El motivo ya viene en la cobertura, así que en vez de inventar un nombre se
+   * dice lo que de verdad pasó.
+   */
+  get salieronPorPago(): number {
+    return (this.coberturaActiva?.exclusiones || [])
+      .filter(e => e.motivo === 'PAGO_CUMPLIDO' || e.motivo === 'CUOTAS_MES_PAGADAS')
+      .reduce((n, e) => n + e.total, 0);
+  }
+
+  get salieronPorOtro(): number {
+    const total = this.coberturaActiva?.padronExcluido ?? 0;
+    return Math.max(0, total - this.salieronPorPago);
+  }
+
+  /** La línea de debajo: "71 pagaron · 28 por otro motivo". */
+  get porQueSalieron(): string {
+    const partes: string[] = [];
+    if (this.salieronPorPago > 0) partes.push(`${this.salieronPorPago} pagaron`);
+    if (this.salieronPorOtro > 0) partes.push(`${this.salieronPorOtro} por otro motivo`);
+    return partes.join(' · ');
+  }
+
+  /** Abre el formulario ya puesto en ese mes, desde el aviso de la línea. */
+  nuevoParaMes(anio: number, mes: number): void {
+    this.nuevo();
+    if (!this.showModal) return;   // nuevo() no abre si falta la subcartera
+    this.form.anio = anio;
+    this.form.mes = mes;
+    this.cargarNivel2();           // las tipificaciones son del mes elegido
+  }
+
+  /**
+   * Se pide solo para el período en marcha: en BORRADOR no hay día que mirar y
+   * en CERRADO ya no se mueve nada.
+   *
+   * Si falla no se muestra error: los números del mes son un extra de esta
+   * pantalla, no su función. La pantalla sigue sirviendo para configurar.
+   */
+  private cargarCoberturaDelActivo(): void {
+    const activo = this.periodoActivo;
+    this.coberturaActiva = null;
+    if (!activo?.id) return;
+    this.seguimientoService.cobertura(activo.id).subscribe({
+      next: c => { this.coberturaActiva = c; },
+      error: () => { this.coberturaActiva = null; }
+    });
+  }
 
   // ==================== PRIORIDAD POR NIVEL 2 (control de cambios 1) ====================
 
@@ -226,6 +356,22 @@ export class SeguimientoPeriodosComponent implements OnInit {
     });
   }
 
+  /**
+   * Lo que manda el filtro reutilizado de entregables.
+   *
+   * Él se encarga de la cascada, de recordar la última subcartera y de elegir
+   * sola la única opción cuando no hay más. Aquí solo se guarda lo elegido y se
+   * recarga, y se ignora el evento cuando todavía no hay subcartera: el filtro
+   * emite también en los pasos intermedios de la cascada.
+   */
+  onSeleccionSubcartera(sel: SeleccionSubcartera): void {
+    this.selectedTenant = sel.idProveedor;
+    this.selectedPortfolio = sel.idCartera;
+    if (this.selectedSubcartera === sel.idSubcartera) return;
+    this.selectedSubcartera = sel.idSubcartera;
+    this.onSubcarteraChange();
+  }
+
   onSubcarteraChange(): void {
     this.error = null;
     if (!this.selectedSubcartera) {
@@ -272,6 +418,7 @@ export class SeguimientoPeriodosComponent implements OnInit {
         if (!this.esLaSubcarteraDeAhora(pedida)) return;
         this.periodos = p;
         this.loading = false;
+        this.cargarCoberturaDelActivo();
       },
       error: () => {
         if (!this.esLaSubcarteraDeAhora(pedida)) return;

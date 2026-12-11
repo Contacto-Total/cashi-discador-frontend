@@ -402,6 +402,255 @@ legend {
   line-height: 1.5;
 }
 
+/* El filtro en línea, no en tarjeta: es algo que se toca una vez al entrar. */
+.sp-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+/* ===== LA LÍNEA DEL AÑO Y EL MES EN MARCHA (11/12) =====
+   Reemplazan la tabla de períodos. Los colores llevan !important donde el tema
+   antiguo fuerza con !important bajo body.light-theme (h1..h6, table, td). */
+
+.sp-linea-meses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 70rem) {
+  .sp-linea-meses { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+@media (max-width: 36rem) {
+  .sp-linea-meses { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.sp-linea-meses li { min-width: 0; }
+
+.sp-linea-meses button,
+.sp-mes-hueco {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.7rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--card);
+  font: inherit;
+  text-align: center;
+}
+
+.sp-linea-meses button { cursor: pointer; }
+
+.sp-linea-meses button:hover {
+  border-color: var(--primary);
+}
+
+.sp-mes-nombre {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--foreground) !important;
+}
+
+.sp-mes-barra {
+  width: 100%;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--muted-foreground);
+  opacity: 0.55;
+}
+
+.sp-mes-estado {
+  font-size: 0.6875rem;
+  color: var(--muted-foreground) !important;
+}
+
+/* Un mes sin período: se ve el hueco, que es el punto de la línea. */
+.sp-mes-vacio .sp-mes-hueco {
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.sp-mes-vacio .sp-mes-nombre { font-weight: 500; }
+
+.sp-mes-vacio .sp-mes-barra {
+  background: var(--border);
+  opacity: 1;
+}
+
+.sp-mes-activo button {
+  border: 2px solid var(--primary);
+  padding: calc(0.7rem - 1px) calc(0.5rem - 1px);
+  background: color-mix(in srgb, var(--primary) 7%, var(--card));
+}
+
+.sp-mes-activo .sp-mes-barra { background: var(--primary); opacity: 1; }
+
+.sp-mes-activo .sp-mes-estado {
+  color: var(--primary) !important;
+  font-weight: 700;
+}
+
+.sp-mes-borrador .sp-mes-barra {
+  background: repeating-linear-gradient(
+    90deg, var(--muted-foreground) 0 4px, transparent 4px 8px);
+}
+
+.sp-linea-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground) !important;
+}
+
+.sp-linea-pie span { flex: 1 1 18rem; }
+
+.sp-btn-crear {
+  border: 1px dashed var(--primary) !important;
+  color: var(--primary) !important;
+  background: transparent !important;
+}
+
+/* ---- El mes en marcha ---- */
+
+.sp-mes-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.sp-mes-cabecera h2 { margin: 0; }
+
+.sp-mes-dia {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground) !important;
+}
+
+.sp-mes-sep { flex: 1 1 auto; }
+
+.sp-bloques {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.5rem;
+}
+
+.sp-bloque-dato h3 {
+  margin: 0 0 0.7rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted-foreground) !important;
+}
+
+.sp-cifra {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 0.75rem;
+}
+
+.sp-cifra strong {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground) !important;
+}
+
+.sp-cifra span {
+  font-size: 0.8125rem;
+  color: var(--muted-foreground) !important;
+}
+
+.sp-sublistas,
+.sp-movimiento {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.sp-sublistas li,
+.sp-movimiento li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.8125rem;
+  color: var(--foreground) !important;
+}
+
+.sp-sublistas li span,
+.sp-movimiento li span { flex: 1 1 auto; }
+
+.sp-sublistas li b,
+.sp-movimiento li b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.sp-punto {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  flex: none;
+}
+
+.sp-punto-vigente { background: var(--c-1, #2a78d6); }
+.sp-punto-rota    { background: var(--c-2, #eb6834); }
+.sp-punto-cd      { background: var(--c-3, #1baf7a); }
+
+.sp-sube { color: var(--primary) !important; }
+.sp-baja { color: var(--ro, #b4472f) !important; }
+
+/* El porqué de las salidas, debajo del número: lo normal es que pagaran. */
+.sp-porque {
+  margin: 0.55rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted-foreground) !important;
+}
+
+.sp-mes-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.sp-borrador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0;
+}
+
+.sp-borrador-nombre {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground) !important;
+}
+
 /* ===== PRIORIDAD POR NIVEL 2 (control de cambios 1) =====
    Los colores llevan !important porque styles.css fuerza con !important sobre
    select e input bajo body.light-theme: sin esto el desplegable sale con el

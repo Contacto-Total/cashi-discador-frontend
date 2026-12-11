@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
+import { forkJoin } from 'rxjs';
 import { CLASES } from '../bot-voz/bot-voz.component';
 import { ToastService } from '../../shared/services/toast.service';
 import {
@@ -71,13 +72,14 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   private refresco?: ReturnType<typeof setInterval>;
 
   modalCola = false;
+  colaEditando: FeriadoCola | null = null;
   guardandoCola = false;
   errorCola = '';
   feriadosProximos: FeriadoDia[] = [];
   proveedores: any[] = [];
   carteras: any[] = [];
   subcarteras: any[] = [];
-  form: { nombre: string; fecha: string; idInquilino: number | null; idCartera: number | null;
+  form: { nombre: string; idDia: number | null; fecha: string; idInquilino: number | null; idCartera: number | null;
           idSubcartera: number | null; intentosMaximos: number | null } = this.formVacio();
   campos: any[] = [];
   cargandoCampos = false;
@@ -140,6 +142,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   embudo: Etapa[] = [];
   reparto: Tramo[] = [];
   graficosConsultas: GraficoConsultas[] = [];
+  subcarteraGrafico: number | null = null;
   horas: Hora[] = [];
   private esperaBusqueda?: ReturnType<typeof setTimeout>;
 
@@ -264,7 +267,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   iniciar(c: FeriadoCola): void {
     this.svc.iniciarCola(c.id).subscribe({
       next: () => {
-        this.toast.success(this.esHoy(c) ? 'Cola iniciada' : `Cola lista: llamará el ${c.fecha} dentro del horario del feriado`);
+        this.toast.success(this.esHoy(c) ? 'Cola iniciada' : `Cola lista: llamará el ${c.fecha} de ${this.hhmm(c.horaInicio)} a ${this.hhmm(c.horaFin)}`);
         this.cargarColas();
       },
       error: (e) => this.error(e, 'No se pudo iniciar la cola'),
@@ -405,10 +408,11 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   }
 
   private formVacio() {
-    return { nombre: '', fecha: '', idInquilino: null, idCartera: null, idSubcartera: null, intentosMaximos: null };
+    return { nombre: '', idDia: null, fecha: '', idInquilino: null, idCartera: null, idSubcartera: null, intentosMaximos: null };
   }
 
   abrirNuevaCola(): void {
+    this.colaEditando = null;
     this.form = this.formVacio();
     this.carteras = [];
     this.subcarteras = [];
@@ -418,16 +422,65 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     this.svc.getDias(true).subscribe({
       next: (d) => {
         this.feriadosProximos = (d || []).filter((x) => x.activo);
-        if (this.feriadosProximos.length) this.alElegirFeriado(this.feriadosProximos[0].fecha);
+        if (this.feriadosProximos.length) this.alElegirFeriado(this.feriadosProximos[0].id ?? null);
       },
       error: (e) => this.error(e, 'No se pudieron cargar los feriados'),
     });
-    if (!this.proveedores.length) {
-      this.svc.getProveedores().subscribe({
-        next: (p) => (this.proveedores = p || []),
-        error: () => this.toast.error('No se pudieron cargar los proveedores'),
-      });
-    }
+    this.cargarProveedores();
+  }
+
+  abrirEditarCola(c: FeriadoCola): void {
+    this.colaEditando = c;
+    this.form = { nombre: c.nombre, idDia: c.idDia ?? null, fecha: c.fecha, idInquilino: c.idInquilino,
+                  idCartera: c.idCartera, idSubcartera: c.idSubcartera, intentosMaximos: c.intentosMaximos };
+    this.carteras = [];
+    this.subcarteras = [];
+    this.olvidarFiltros();
+    this.errorCola = '';
+    this.modalCola = true;
+    this.cargarProveedores();
+    this.svc.getDias(true).subscribe({
+      next: (d) => {
+        this.feriadosProximos = (d || []).filter((x) => x.activo && x.fecha === c.fecha);
+        if (!this.feriadosProximos.some((x) => x.id === this.form.idDia)) this.form.idDia = this.feriadosProximos[0]?.id ?? null;
+      },
+      error: (e) => this.error(e, 'No se pudieron cargar los feriados'),
+    });
+    this.svc.getCarteras(c.idInquilino).subscribe({ next: (x) => (this.carteras = x || []) });
+    this.svc.getSubcarteras(c.idCartera).subscribe({ next: (x) => (this.subcarteras = x || []) });
+    this.cargandoCampos = true;
+    this.svc.getCampos(c.idInquilino, c.idCartera, c.idSubcartera).subscribe({
+      next: (campos) => {
+        if (this.colaEditando !== c) return;
+        this.campos = campos || [];
+        const filtros = (c.filtros || []).filter((f) => this.campos.some((x) => x.codigo === f.fieldCode));
+        if (!filtros.length) { this.cargandoCampos = false; this.contar(); return; }
+        forkJoin(filtros.map((f) => this.svc.getValores(c.idInquilino, c.idCartera, c.idSubcartera, f.fieldCode))).subscribe({
+          next: (listas) => {
+            if (this.colaEditando !== c) return;
+            filtros.forEach((f, i) => {
+              const campo = this.campos.find((x) => x.codigo === f.fieldCode);
+              this.agregados.push({ codigo: f.fieldCode, etiqueta: campo?.etiqueta ?? f.fieldName ?? f.fieldCode,
+                                    valores: (listas[i] || []).map((x) => ({ ...x, valor: String(x.valor) })) });
+              const valores = this.valoresDe(f.selectedValues);
+              if (valores.length) this.marcados[f.fieldCode] = new Set(valores);
+            });
+            this.cargandoCampos = false;
+            this.contar();
+          },
+          error: () => { this.cargandoCampos = false; this.toast.error('No se pudieron cargar los valores'); },
+        });
+      },
+      error: () => { this.cargandoCampos = false; this.toast.error('No se pudieron cargar los campos'); },
+    });
+  }
+
+  private cargarProveedores(): void {
+    if (this.proveedores.length) return;
+    this.svc.getProveedores().subscribe({
+      next: (p) => (this.proveedores = p || []),
+      error: () => this.toast.error('No se pudieron cargar los proveedores'),
+    });
   }
 
   cerrarModalCola(): void {
@@ -435,9 +488,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     this.modalCola = false;
   }
 
-  alElegirFeriado(fecha: string): void {
-    this.form.fecha = fecha;
-    const dia = this.feriadosProximos.find((d) => d.fecha === fecha);
+  alElegirFeriado(idDia: number | null): void {
+    const dia = this.feriadosProximos.find((d) => d.id === idDia);
+    this.form.idDia = dia?.id ?? null;
+    this.form.fecha = dia?.fecha ?? '';
     this.form.intentosMaximos = dia?.intentosMaximos ?? 2;
     this.conteo = null;
   }
@@ -554,6 +608,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     if (!f.fecha || !f.idInquilino || !f.idCartera || !f.idSubcartera) return null;
     return {
       nombre: f.nombre.trim() || null,
+      idDia: f.idDia,
       fecha: f.fecha,
       idInquilino: f.idInquilino,
       idCartera: f.idCartera,
@@ -573,7 +628,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     const req = this.peticion();
     if (!req) { this.conteo = null; return; }
     this.contando = true;
-    this.svc.previewCola(req).subscribe({
+    this.svc.previewCola(req, this.colaEditando?.id).subscribe({
       next: (r) => { this.conteo = r; this.contando = false; },
       error: (e) => { this.contando = false; this.conteo = null; this.errorCola = e?.error?.error || ''; },
     });
@@ -582,18 +637,22 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   crearCola(): void {
     const req = this.peticion();
     if (!req) { this.errorCola = 'Elige el feriado y la subcartera.'; return; }
+    const editando = this.colaEditando;
     this.guardandoCola = true;
     this.errorCola = '';
-    this.svc.crearCola(req).subscribe({
+    (editando ? this.svc.editarCola(editando.id, req) : this.svc.crearCola(req)).subscribe({
       next: (r) => {
         this.guardandoCola = false;
         this.modalCola = false;
-        this.toast.success(`Cola creada con ${r.entran} clientes. Queda en pausa hasta que la inicies.`);
+        this.colaEditando = null;
+        this.toast.success(editando
+          ? `Cola actualizada: ${r.entran} clientes por llamar con los nuevos filtros. Los ya llamados se mantienen.`
+          : `Cola creada con ${r.entran} clientes. Queda en pausa hasta que la inicies.`);
         this.cargarColas();
       },
       error: (e) => {
         this.guardandoCola = false;
-        this.errorCola = e?.error?.error || 'No se pudo crear la cola';
+        this.errorCola = e?.error?.error || (editando ? 'No se pudo guardar la cola' : 'No se pudo crear la cola');
       },
     });
   }
@@ -620,6 +679,11 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   editarDia(d: FeriadoDia): void {
     this.diaForm = { ...d, horaInicio: this.hhmm(d.horaInicio), horaFin: this.hhmm(d.horaFin) };
     this.editandoDia = true;
+  }
+
+  otroHorario(d: FeriadoDia): void {
+    this.diaForm = { ...d, id: undefined, horaInicio: this.hhmm(d.horaInicio), horaFin: this.hhmm(d.horaFin) };
+    this.editandoDia = false;
   }
 
   nuevoDia(): void {
@@ -768,6 +832,10 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return this.resumen?.porSubcartera?.find((s) => s.idSubcartera === idSubcartera)?.menu ?? null;
   }
 
+  get graficoActual(): GraficoConsultas | null {
+    return this.graficosConsultas.find((g) => g.idSubcartera === this.subcarteraGrafico) ?? this.graficosConsultas[0] ?? null;
+  }
+
   nombreSubcartera(idSubcartera: number | null): string {
     return this.resumen?.porSubcartera?.find((s) => s.idSubcartera === idSubcartera)?.subcartera ?? '';
   }
@@ -855,8 +923,16 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
         acumulado += n;
         return s;
       });
-      return { idSubcartera: g.idSubcartera, nombre: g.subcartera ?? '', total, segmentos };
+      const repetido = grupos.filter((x) => x.subcartera === g.subcartera).length > 1;
+      const origen = g.proveedor || g.cartera;
+      const nombre = repetido && origen ? `${origen} · ${g.subcartera ?? ''}` : (g.subcartera ?? '');
+      return { idSubcartera: g.idSubcartera, nombre, total, segmentos };
     });
+    if (this.filtroSubcartera != null && this.graficosConsultas.some((g) => g.idSubcartera === this.filtroSubcartera)) {
+      this.subcarteraGrafico = this.filtroSubcartera;
+    } else if (!this.graficosConsultas.some((g) => g.idSubcartera === this.subcarteraGrafico)) {
+      this.subcarteraGrafico = this.graficosConsultas[0]?.idSubcartera ?? null;
+    }
 
     const porHora = new Map((r.porHora || []).map((h) => [h.hora, h]));
     const horasConDatos = [...porHora.keys()];
