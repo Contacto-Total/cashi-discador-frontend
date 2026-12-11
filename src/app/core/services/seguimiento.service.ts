@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import {
   AvisoReasignacion,
   CoberturaSeguimiento,
+  CorteDelAsesor,
   DiagnosticoReparto,
   InicioSeguimiento,
   MiEstadoSeguimiento,
@@ -57,6 +58,21 @@ export class SeguimientoService {
     const params = `?idSubcartera=${idSubcartera}&anio=${anio}&mes=${mes}`;
     return this.http.get<NivelDosDisponible[]>(`${this.baseUrl}/periodos/niveles-dos${params}`)
       .pipe(catchError(() => of([] as NivelDosDisponible[])));
+  }
+
+  /**
+   * EL DIA DE UN ASESOR, CORTE POR CORTE (REQ-023).
+   *
+   * Cuando inicio, cuantas veces pauso, cuanto tiempo estuvo parado y cuando
+   * salio, partido por la ventana horaria en la que paso cada cosa.
+   *
+   * Lista vacia si el backend todavia no tiene el endpoint: el detalle es un
+   * extra de la pantalla, no puede tumbarla.
+   */
+  diaDelAsesor(idAsesor: number, fecha?: string): Observable<CorteDelAsesor[]> {
+    const params = fecha ? `?fecha=${fecha}` : '';
+    return this.http.get<CorteDelAsesor[]>(`${this.baseUrl}/motor/dia-del-asesor/${idAsesor}${params}`)
+      .pipe(catchError(() => of([] as CorteDelAsesor[])));
   }
 
   /**

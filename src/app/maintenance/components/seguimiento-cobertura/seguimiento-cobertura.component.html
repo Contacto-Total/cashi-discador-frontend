@@ -248,6 +248,7 @@
                 <th [class]="TH_NUM">Trabajados</th>
                 <th [class]="TH_NUM">Contactados</th>
                 <th [class]="TH_NUM">Sin trabajar</th>
+                <th [class]="TH_NUM">Pausas</th>
                 <th [class]="TH + ' w-[13rem]'">Avance del corte</th>
               </tr>
             </thead>
@@ -255,7 +256,10 @@
               @for (a of asesores(); track a.idAsesor) {
                 <tr [class]="TR" [class.sc-cambio]="cambio('asesor:' + a.idAsesor)">
                   <td [class]="TD_1">
-                    {{ a.asesor }}
+                    <!-- El nombre abre su dia: que hizo en cada corte. -->
+                    <button type="button"
+                            class="cursor-pointer border-0 bg-transparent p-0 text-left font-inherit text-foreground underline decoration-border underline-offset-2 hover:decoration-(--brand)"
+                            (click)="alternarAsesor(a.idAsesor)">{{ a.asesor }}</button>
                     @if (a.enLlamada > 0) {
                       <span class="ml-2 inline-flex items-center gap-1.5 align-middle text-[.75rem] font-semibold text-(--ok)">
                         <span class="sc-punto-vivo size-[.375rem] rounded-full bg-current"></span>
@@ -272,6 +276,21 @@
                   <td [class]="TD_NUM + ' tabular-nums font-semibold'">{{ trabajados(a) }}</td>
                   <td [class]="TD_NUM + ' tabular-nums'">{{ a.contactados ?? 0 }}</td>
                   <td [class]="TD_NUM + ' tabular-nums text-muted-foreground!'">{{ a.porTrabajar ?? 0 }}</td>
+                  <!-- PAUSAS DEL DIA. Pausar no cambia el estado del asesor, asi
+                       que esto es lo unico que delata al que juega con el boton.
+                       En ambar desde la tercera: tres paradas en un dia ya es un
+                       patron, no una ida al bano. -->
+                  <td [class]="TD_NUM + ' tabular-nums'">
+                    @if ((a.pausas ?? 0) > 0) {
+                      <span [class.text-(--am)]="(a.pausas ?? 0) >= 3"
+                            [class.font-semibold]="(a.pausas ?? 0) >= 3">{{ a.pausas }}</span>
+                      <span class="block text-[.75rem] font-normal text-muted-foreground">
+                        {{ enPausa(a) }}
+                      </span>
+                    } @else {
+                      <span class="text-muted-foreground">0</span>
+                    }
+                  </td>
                   <td [class]="TD">
                     <div class="flex items-center gap-2.5">
                       <div class="sc-barra h-2 min-w-0 flex-1" [style.--relleno]="colorAvance(avance(a))">
@@ -282,6 +301,63 @@
                     </div>
                   </td>
                 </tr>
+
+                <!-- EL DIA DEL ASESOR, CORTE POR CORTE. Se pide al abrirlo y no
+                     con la cobertura: esta pantalla se refresca cada 10 segundos
+                     y serian doce consultas mas cada vez. -->
+                @if (asesorAbierto() === a.idAsesor) {
+                  <tr [class]="TR">
+                    <td colspan="9" class="bg-muted/40 px-4 py-3!">
+                      @if (cargandoDia()) {
+                        <p class="m-0 text-muted-foreground">Cargando su día…</p>
+                      } @else if (!diaDelAsesor().length) {
+                        <p class="m-0 text-muted-foreground">
+                          Hoy no hay nada anotado de este asesor.
+                        </p>
+                      } @else {
+                        <div class="flex flex-col gap-2">
+                          @for (c of diaDelAsesor(); track $index) {
+                            <div class="rounded-lg border border-border bg-card px-3.5 py-2.5">
+                              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                <span class="font-semibold">
+                                  @if (c.horaInicio) {
+                                    {{ c.horaInicio.substring(0, 5) }} – {{ c.horaFin?.substring(0, 5) }}
+                                  } @else {
+                                    Fuera de horario
+                                  }
+                                </span>
+                                @if (c.descripcion && c.horaInicio) {
+                                  <span class="text-[.8125rem] text-muted-foreground">{{ c.descripcion }}</span>
+                                }
+                                <span class="ml-auto text-[.8125rem]"
+                                      [class.text-muted-foreground]="c.pausas === 0">
+                                  @if (c.pausas > 0) {
+                                    {{ c.pausas }} {{ c.pausas === 1 ? 'pausa' : 'pausas' }}
+                                    · {{ duracion(c.segundosEnPausa) }} parado
+                                  } @else {
+                                    Sin pausas
+                                  }
+                                </span>
+                              </div>
+                              @if (c.eventos.length) {
+                                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-2 text-[.8125rem] text-muted-foreground">
+                                  @for (e of c.eventos; track $index) {
+                                    <span class="whitespace-nowrap">
+                                      <span class="tabular-nums">{{ horaDelEvento(e.ocurridoEn) }}</span>
+                                      {{ etiquetaEvento(e.evento) }}@if (e.segundos) {
+                                        <span> ({{ duracion(e.segundos) }})</span>
+                                      }
+                                    </span>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
