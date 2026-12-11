@@ -103,6 +103,27 @@ export const ESTADOS_SEGMENTO: { valor: EstadoSegmento; etiqueta: string }[] = [
  * periodo viejo puede traer otro guardado; lo que se quito es el selector.
  */
 /** Un nivel 2 de tipificación con cuántos clientes lo tienen este mes. */
+/** Un evento de la bitacora del asesor: iniciar, pausar, reanudar o salir. */
+export interface EventoSeguimiento {
+  evento: 'INICIO' | 'PAUSA' | 'REANUDA' | 'SALIDA';
+  ocurridoEn: string;
+  /** Lo que duro la pausa que este evento cierra. Solo en REANUDA y SALIDA. */
+  segundos: number | null;
+  motivo: string | null;
+}
+
+/** Una ventana horaria del dia del asesor, con lo que hizo dentro de ella. */
+export interface CorteDelAsesor {
+  /** null = lo que paso fuera de toda ventana. */
+  idCorte: number | null;
+  horaInicio: string | null;
+  horaFin: string | null;
+  descripcion: string | null;
+  pausas: number;
+  segundosEnPausa: number;
+  eventos: EventoSeguimiento[];
+}
+
 export interface NivelDosDisponible {
   nivel2: string;
   clientes: number;
@@ -271,6 +292,14 @@ export interface CoberturaAsesor {
   trabajados?: number;
   /** trabajados / asignados, EN PORCENTAJE y POR CORTE. */
   avance?: number;
+  /**
+   * Veces que pulso Pausar hoy, y segundos que estuvo en pausa (REQ-023).
+   *
+   * El detalle -que hizo en CADA corte- no viene aqui: se pide aparte al abrir
+   * al asesor, porque esta pantalla se refresca cada 10 segundos.
+   */
+  pausas?: number;
+  segundosEnPausa?: number;
   /** contactados / trabajados, en porcentaje. */
   contactabilidad?: number;
 }
