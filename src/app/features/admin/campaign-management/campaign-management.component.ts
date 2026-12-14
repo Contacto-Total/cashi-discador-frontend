@@ -227,7 +227,8 @@ export class CampaignManagementComponent implements OnInit, OnDestroy {
           ultimaDesactivacion: undefined,
           filters,
           orderFields,
-          promiseFilter
+          promiseFilter,
+          creadaConExcel: campaign.origen === 'EXCEL'
         };
         sessionStorage.setItem(DUPLICATE_CAMPAIGN_STORAGE_KEY, JSON.stringify(duplicate));
         this.router.navigate(['/admin/campaigns/new']);
