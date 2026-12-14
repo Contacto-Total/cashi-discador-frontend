@@ -453,7 +453,7 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
   readonly soloAutomaticas = signal(false);
   readonly pestana = signal<'tramos' | 'proveedores' | 'ayuda'>('tramos');
   readonly PESTANAS = [
-    { id: 'tramos' as const, texto: 'Tramos' },
+    { id: 'tramos' as const, texto: 'Carteras' },
     { id: 'proveedores' as const, texto: 'Proveedores de llamadas' },
     { id: 'ayuda' as const, texto: 'Cómo funciona' }
   ];
