@@ -1,9 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { LucideAngularModule } from 'lucide-angular';
 import { PageHeaderComponent } from '../../shared/ui/page-header.component';
-import { TituloTarjetaComponent } from '../../shared/ui/titulo-tarjeta.component';
 import { TarjetaDirective } from '../../shared/ui/tarjeta.directive';
 import { BotonDirective } from '../../shared/ui/boton.directive';
 import { LogoClienteComponent } from '../../shared/ui/logo-cliente.component';
@@ -38,7 +36,7 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
 @Component({
   selector: 'app-control-intensidad',
   standalone: true,
-  imports: [NgClass, DecimalPipe, DatePipe, LucideAngularModule, PageHeaderComponent, TituloTarjetaComponent,
+  imports: [NgClass, DecimalPipe, DatePipe, PageHeaderComponent,
     TarjetaDirective, BotonDirective, LogoClienteComponent],
   template: `
     <div class="font-cashi flex flex-col gap-3 text-[.875rem] leading-[1.5] text-foreground antialiased">
@@ -79,217 +77,230 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
             </div>
           </div>
 
-          <div class="flex flex-col gap-4">
-            <app-titulo-tarjeta titulo="Tramos"></app-titulo-tarjeta>
-            <div class="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-background p-3">
-              <label class="flex flex-col gap-1">
-                <span [class]="TUI.label">Cliente</span>
-                <select [class]="TUI.inputSm + ' w-52'" [value]="filtroCliente()" (change)="filtroCliente.set($any($event.target).value)">
-                  <option value="">Todos</option>
-                  @for (c of clientes(); track c) {
-                    <option [value]="c">{{ c }}</option>
-                  }
-                </select>
-              </label>
-              <label class="flex flex-col gap-1">
-                <span [class]="TUI.label">Buscar</span>
-                <input [class]="TUI.inputSm + ' w-56'" placeholder="Tramo o cartera" [value]="filtroTexto()" (input)="filtroTexto.set($any($event.target).value)">
-              </label>
-              <label class="flex h-[34px] cursor-pointer items-center gap-2">
-                <input type="checkbox" [checked]="soloAutomaticas()" (change)="soloAutomaticas.set($any($event.target).checked)">
-                <span>Solo automáticas</span>
-              </label>
-              <span class="ml-auto text-[.8125rem] text-muted-foreground">{{ tramosFiltrados().length }} de {{ e.tramos.length }} tramos</span>
-            </div>
-
-            @for (g of grupos(); track g.cliente) {
-              <div class="flex flex-col gap-3">
-                <div class="flex items-center gap-2">
-                  <app-logo-cliente [cliente]="g.cliente"></app-logo-cliente>
-                  <span class="text-[1rem] font-extrabold">{{ g.cliente }}</span>
-                  <span [class]="CHIP_GRIS">{{ g.tramos.length }} {{ g.tramos.length === 1 ? 'tramo' : 'tramos' }}</span>
-                </div>
-                <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-                  @for (t of g.tramos; track t.idSubcartera) {
-                    @let m = hoy(t);
-                    <article class="flex flex-col gap-4 rounded-xl border bg-background p-4"
-                             [ngClass]="t.activo ? 'border-(--ok-ln)' : 'border-border'">
-                      <header class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                          <div class="truncate text-[.9375rem] font-extrabold">{{ t.nombre }}</div>
-                          <div class="text-[.75rem] text-muted-foreground">{{ t.cartera ?? 'Sin cartera' }} · subcartera {{ t.idSubcartera }}</div>
-                        </div>
-                        <div class="flex flex-none items-center gap-2">
-                          <span class="text-[.75rem] font-semibold" [ngClass]="t.activo ? 'text-(--ok)' : 'text-muted-foreground'">{{ t.activo ? 'Automático' : 'Manual' }}</span>
-                          <button type="button" role="switch" [class]="switchClase(t.activo)" [attr.aria-checked]="t.activo"
-                                  [disabled]="guardando()" [attr.aria-label]="'Intensidad automática de ' + t.nombre"
-                                  (click)="guardarTramo(t, { activo: !t.activo })">
-                            <span [class]="perillaClase(t.activo)"></span>
-                          </button>
-                        </div>
-                      </header>
-
-                      <div class="flex items-end justify-between gap-3">
-                        <div class="flex flex-col">
-                          <span [class]="TUI.label">Intensidad hoy</span>
-                          <span class="text-[2.25rem] font-extrabold leading-none tabular-nums">{{ t.activo ? t.intensidadActual : '—' }}</span>
-                          <span class="text-[.75rem] text-muted-foreground">{{ t.activo ? 'llamadas por asesor libre · piso ' + t.piso : 'usa la intensidad manual de sus campañas' }}</span>
-                        </div>
-                        @if (m) {
-                          <div class="flex flex-col items-end gap-1">
-                            <span [class]="decisionChip(m)">{{ decision(m) }} {{ m.intensidadAnterior }} → {{ m.intensidadNueva }}</span>
-                            <span class="text-[.75rem] text-muted-foreground">{{ m.fecha | date:'HH:mm' }}</span>
-                          </div>
-                        }
-                      </div>
-
-                      @if (m) {
-                        <div class="flex flex-col gap-1">
-                          <div class="flex items-center justify-between text-[.75rem]">
-                            <span [class]="TUI.label">Puntaje</span>
-                            <span class="font-bold">{{ m.puntaje ?? '-' }} / 100</span>
-                          </div>
-                          <div class="h-2 overflow-hidden rounded-full bg-muted">
-                            <div class="h-full rounded-full" [ngClass]="puntajeColor(m.puntaje)" [style.width.%]="m.puntaje ?? 0"></div>
-                          </div>
-                          <div class="flex justify-between text-[.625rem] text-muted-foreground"><span>baja</span><span>se mantiene</span><span>sube</span></div>
-                        </div>
-                        <dl class="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-                          <div><dt [class]="TUI.label">Libres sin llamada</dt><dd class="m-0 font-bold" [ngClass]="m.asesoresLibresLargo === 0 ? 'text-(--ro)' : ''">{{ m.asesoresLibresLargo }} <span class="font-normal text-muted-foreground">de {{ m.asesoresDisponibles }}</span></dd></div>
-                          <div><dt [class]="TUI.label">Abandono en cola</dt><dd class="m-0 font-bold" [ngClass]="m.abandonoPct !== null && m.abandonoPct > ABANDONO_MAXIMO_PCT ? 'text-(--ro)' : ''">{{ m.abandonoPct === null ? 'nadie entró' : (m.abandonoPct | number:'1.0-1') + '%' }} <span class="font-normal text-muted-foreground">({{ m.colgaronCola }}/{{ m.entraronCola }})</span></dd></div>
-                          <div><dt [class]="TUI.label">Espera máx.</dt><dd class="m-0 font-bold" [ngClass]="m.esperaMaximaSeg > t.esperaMaximaSeg ? 'text-(--ro)' : ''">{{ m.esperaMaximaSeg }} s <span class="font-normal text-muted-foreground">tope {{ t.esperaMaximaSeg }}</span></dd></div>
-                          <div><dt [class]="TUI.label">Avance</dt><dd class="m-0 font-bold">{{ m.avance === null ? 'sin dato' : (m.avance | number:'1.0-0') }} <span class="font-normal" [ngClass]="vsNormalClase(m.avance, t.avanceNormal)">{{ vsNormal(m.avance, t.avanceNormal) }}</span></dd></div>
-                          <div><dt [class]="TUI.label">Contactabilidad</dt><dd class="m-0 font-bold">{{ m.contactabilidadPct === null ? 'sin dato' : (m.contactabilidadPct | number:'1.1-1') + '%' }} <span class="font-normal" [ngClass]="vsNormalClase(m.contactabilidadPct, t.contactabilidadNormalPct)">{{ vsNormal(m.contactabilidadPct, t.contactabilidadNormalPct) }}</span></dd></div>
-                          <div><dt [class]="TUI.label">Marcadas 5 min</dt><dd class="m-0 font-bold" [ngClass]="m.marcadas5Min === 0 ? 'text-(--ro)' : ''">{{ m.marcadas5Min ?? '-' }} <span class="font-normal text-muted-foreground">· {{ m.campanas }} {{ m.campanas === 1 ? 'campaña' : 'campañas' }}</span></dd></div>
-                        </dl>
-                        @if (m.motivo) {
-                          <p class="m-0 rounded-lg bg-muted px-3 py-2 text-[.75rem] text-muted-foreground">{{ m.motivo }}</p>
-                        }
-                      } @else {
-                        <p class="m-0 rounded-lg bg-muted px-3 py-2 text-[.75rem] text-muted-foreground">
-                          {{ t.activo ? 'Hoy todavía no decidió nada: no hay campañas activas marcando en este tramo.' : 'Apagado: no se mide ni se ajusta.' }}
-                        </p>
-                      }
-
-                      <footer class="flex flex-wrap items-end gap-3 border-t border-border pt-3">
-                        <label class="flex flex-col gap-1">
-                          <span [class]="TUI.label">Arranque</span>
-                          <input type="number" min="1" [class]="TUI.inputSm + ' w-20'" [value]="t.intensidadInicial" [attr.aria-label]="'Arranque de ' + t.nombre" (change)="guardarTramo(t, { intensidadInicial: num($event) })">
-                        </label>
-                        <label class="flex flex-col gap-1">
-                          <span [class]="TUI.label">Espera máx. (s)</span>
-                          <input type="number" min="1" [class]="TUI.inputSm + ' w-20'" [value]="t.esperaMaximaSeg" [attr.aria-label]="'Espera máxima de ' + t.nombre" (change)="guardarTramo(t, { esperaMaximaSeg: num($event) })">
-                        </label>
-                        <div class="flex flex-col gap-1">
-                          <span [class]="TUI.label">Normal del tramo</span>
-                          @if (t.conHistorial) {
-                            <span class="h-[34px] leading-[34px]">{{ t.avanceNormal }} clientes/h · {{ t.contactabilidadNormalPct | number:'1.1-1' }}%</span>
-                          } @else {
-                            <span class="h-[34px] leading-[34px] text-muted-foreground">Se calcula al encender</span>
-                          }
-                        </div>
-                        @if (t.activo || t.ultimoMinuto) {
-                          <button type="button" appBoton="secundario" appBotonAlto="chico" class="ml-auto"
-                                  [ngClass]="t.idSubcartera === tramoHistorial() ? 'ring-2 ring-(--ok-ln)' : ''"
-                                  (click)="verHistorial(t.idSubcartera)">Ver historial</button>
-                        }
-                      </footer>
-                    </article>
-                  }
-                </div>
-              </div>
-            } @empty {
-              <p class="m-0 rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">Ningún tramo coincide con el filtro.</p>
+          <div class="flex gap-1 border-b border-border" role="tablist">
+            @for (p of PESTANAS; track p.id) {
+              <button type="button" role="tab" [attr.aria-selected]="pestana() === p.id"
+                      class="-mb-px border-b-2 px-4 py-2.5 text-[.875rem] font-semibold transition-colors"
+                      [ngClass]="pestana() === p.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
+                      (click)="pestana.set(p.id)">{{ p.texto }}</button>
             }
           </div>
 
-          <div id="historial-intensidad" class="flex flex-col gap-3">
-            <app-titulo-tarjeta [titulo]="'Historial de hoy' + (tramoSeleccionado() ? ' · ' + tramoSeleccionado()!.nombre : '')"></app-titulo-tarjeta>
-            @if (tramosConControl().length > 1) {
-              <div class="flex flex-wrap gap-2">
-                @for (t of tramosConControl(); track t.idSubcartera) {
-                  <button type="button" appBoton="secundario" appBotonAlto="chico"
-                          [ngClass]="t.idSubcartera === tramoHistorial() ? 'font-bold ring-2 ring-(--ok-ln)' : ''"
-                          (click)="verHistorial(t.idSubcartera)">{{ t.nombre }}</button>
+          @if (pestana() === 'tramos') {
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+              <aside class="flex flex-col gap-3">
+                <div class="flex flex-col gap-2 rounded-xl border border-border bg-background p-3">
+                  <div class="grid grid-cols-2 gap-2">
+                    <select [class]="TUI.inputSm + ' w-full'" aria-label="Cliente" [value]="filtroCliente()" (change)="filtroCliente.set($any($event.target).value)">
+                      <option value="">Todos los clientes</option>
+                      @for (c of clientes(); track c) {
+                        <option [value]="c">{{ c }}</option>
+                      }
+                    </select>
+                    <input [class]="TUI.inputSm + ' w-full'" placeholder="Buscar tramo" aria-label="Buscar tramo" [value]="filtroTexto()" (input)="filtroTexto.set($any($event.target).value)">
+                  </div>
+                  <div class="flex items-center justify-between text-[.75rem] text-muted-foreground">
+                    <label class="flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" [checked]="soloAutomaticas()" (change)="soloAutomaticas.set($any($event.target).checked)">
+                      Solo automáticas
+                    </label>
+                    <span>{{ tramosFiltrados().length }} de {{ e.tramos.length }}</span>
+                  </div>
+                </div>
+
+                @for (g of grupos(); track g.cliente) {
+                  <div class="flex flex-col gap-1">
+                    <div class="flex items-center gap-2 px-1 pb-1">
+                      <app-logo-cliente [cliente]="g.cliente"></app-logo-cliente>
+                      <span class="font-extrabold">{{ g.cliente }}</span>
+                    </div>
+                    @for (t of g.tramos; track t.idSubcartera) {
+                      @let m = hoy(t);
+                      <button type="button" (click)="seleccionar(t.idSubcartera)"
+                              class="flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors"
+                              [ngClass]="t.idSubcartera === tramoHistorial() ? 'border-(--ok-ln) bg-(--ok-bg)' : 'border-border bg-background hover:bg-muted'">
+                        <span class="size-2.5 flex-none rounded-full" [ngClass]="t.activo ? 'bg-(--ok)' : 'bg-border'"></span>
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate font-bold">{{ t.nombre }}</span>
+                          <span class="block truncate text-[.75rem] text-muted-foreground">{{ t.cartera ?? 'Sin cartera' }} · {{ t.activo ? 'Automático' : 'Manual' }}</span>
+                        </span>
+                        @if (m && m.decision !== 'MANTIENE') {
+                          <span [class]="decisionChip(m)">{{ decision(m) }}</span>
+                        }
+                        <span class="w-9 text-right text-[1.25rem] font-extrabold tabular-nums" [ngClass]="t.activo ? '' : 'text-muted-foreground'">{{ t.activo ? t.intensidadActual : '—' }}</span>
+                      </button>
+                    }
+                  </div>
+                } @empty {
+                  <p class="m-0 rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">Ningún tramo coincide con el filtro.</p>
                 }
-              </div>
-            }
-            @if (historial().length === 0) {
-              <p class="m-0 rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">
-                Hoy el control todavía no decidió nada en este tramo (apagado, o sin campañas activas marcando).
-              </p>
-            } @else {
-              @let g = grafico();
-              <div class="flex flex-wrap gap-2">
-                <span [class]="CHIP_GRIS">Arrancó en {{ g.primera }}</span>
-                <span [class]="CHIP_GRIS">Máxima {{ g.maxima }}</span>
-                <span [class]="CHIP_GRIS">Ahora {{ g.ultima }}</span>
-                <span [class]="CHIP_OK">Subió {{ g.subio }}</span>
-                <span [class]="CHIP_RO">Bajó {{ g.bajo }}</span>
-                <span [class]="CHIP_GRIS">Se mantuvo {{ g.mantuvo }}</span>
-              </div>
-              <div class="rounded-xl border border-border bg-background p-3">
-                <svg [attr.viewBox]="'0 0 ' + g.ancho + ' ' + g.alto" class="h-56 w-full" role="img"
-                     [attr.aria-label]="'Intensidad de hoy: de ' + g.primera + ' a ' + g.ultima">
-                  @for (y of g.guias; track y.valor) {
-                    <line [attr.x1]="g.izq" [attr.x2]="g.ancho" [attr.y1]="y.y" [attr.y2]="y.y" stroke="currentColor" stroke-opacity=".12" />
-                    <text [attr.x]="g.izq - 6" [attr.y]="y.y + 4" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".55">{{ y.valor }}</text>
-                  }
-                  <polyline [attr.points]="g.linea" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-                  @for (p of g.puntos; track $index) {
-                    <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3.5" [attr.fill]="p.decision === 'SUBE' ? 'var(--ok)' : 'var(--ro)'" />
-                  }
-                  @for (x of g.horas; track $index) {
-                    <text [attr.x]="x.x" [attr.y]="g.alto - 2" [attr.text-anchor]="x.ancla" font-size="11" fill="currentColor" fill-opacity=".55">{{ x.texto }}</text>
-                  }
-                </svg>
-                <p class="m-0 mt-1 text-[.75rem] text-muted-foreground">Intensidad minuto a minuto. Puntos verdes: subió; rojos: bajó.</p>
-              </div>
-              <details class="rounded-xl border border-border bg-background">
-                <summary class="cursor-pointer px-4 py-3 font-semibold">Ver minuto a minuto ({{ historial().length }} decisiones)</summary>
-                <div class="max-h-96 overflow-auto px-4 pb-3">
-                  <table class="w-full border-collapse text-left tabular-nums">
-                    <thead class="sticky top-0 bg-background">
-                      <tr [class]="TUI.label">
-                        <th class="py-2 pr-3">Hora</th>
-                        <th class="py-2 pr-3">Decisión</th>
-                        <th class="py-2 pr-3">Puntaje</th>
-                        <th class="py-2 pr-3">Cambio</th>
-                        <th class="py-2 pr-3">Libres</th>
-                        <th class="py-2 pr-3">Abandono en cola</th>
-                        <th class="py-2 pr-3">Espera máx.</th>
-                        <th class="py-2 pr-3">Llamadas / canales</th>
-                        <th class="py-2 pr-3">Marcadas 5 min</th>
-                        <th class="py-2">Por qué</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (m of historialReciente(); track m.fecha) {
-                        <tr class="border-t border-border">
-                          <td class="py-1.5 pr-3 text-muted-foreground">{{ m.fecha | date:'HH:mm' }}</td>
-                          <td class="py-1.5 pr-3 font-bold" [ngClass]="decisionClase(m)">{{ decision(m) }} {{ m.intensidadAnterior }} → {{ m.intensidadNueva }}</td>
-                          <td class="py-1.5 pr-3">{{ m.puntaje ?? '-' }}</td>
-                          <td class="py-1.5 pr-3">{{ m.cambioPct === null ? '-' : (m.cambioPct > 0 ? '+' : '') + m.cambioPct + '%' }}</td>
-                          <td class="py-1.5 pr-3">{{ m.asesoresLibresLargo }}</td>
-                          <td class="py-1.5 pr-3" [ngClass]="m.abandonoPct !== null && m.abandonoPct > ABANDONO_MAXIMO_PCT ? 'font-bold text-(--ro)' : ''">
-                            {{ m.abandonoPct === null ? 'nadie entró' : (m.abandonoPct | number:'1.0-0') + '%' }}
-                            <span class="text-muted-foreground">({{ m.colgaronCola }} de {{ m.entraronCola }})</span>
-                          </td>
-                          <td class="py-1.5 pr-3">{{ m.esperaMaximaSeg }} s</td>
-                          <td class="py-1.5 pr-3">{{ m.llamadasProveedor ?? 'sin dato' }} / {{ m.canales ?? 'sin dato' }}</td>
-                          <td class="py-1.5 pr-3">{{ m.marcadas5Min ?? '-' }}</td>
-                          <td class="py-1.5 text-[.75rem] text-muted-foreground">{{ m.motivo }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            }
-          </div>
+              </aside>
 
+              @if (tramoSeleccionado(); as t) {
+                @let m = hoy(t);
+                <div class="flex min-w-0 flex-col gap-5 rounded-xl border border-border bg-background p-5">
+                  <header class="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <app-logo-cliente [cliente]="t.cliente ?? ''"></app-logo-cliente>
+                      <div class="min-w-0">
+                        <div class="truncate text-[1.125rem] font-extrabold leading-tight">{{ t.nombre }}</div>
+                        <div class="text-[.75rem] text-muted-foreground">{{ t.cliente ?? 'Sin cliente' }} · {{ t.cartera ?? 'Sin cartera' }} · subcartera {{ t.idSubcartera }}</div>
+                      </div>
+                    </div>
+                    <label class="flex items-center gap-2">
+                      <span class="text-[.8125rem] font-semibold" [ngClass]="t.activo ? 'text-(--ok)' : 'text-muted-foreground'">{{ t.activo ? 'Intensidad automática' : 'Intensidad manual' }}</span>
+                      <button type="button" role="switch" [class]="switchClase(t.activo)" [attr.aria-checked]="t.activo"
+                              [disabled]="guardando()" [attr.aria-label]="'Intensidad automática de ' + t.nombre"
+                              (click)="guardarTramo(t, { activo: !t.activo })">
+                        <span [class]="perillaClase(t.activo)"></span>
+                      </button>
+                    </label>
+                  </header>
+
+                  <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div class="flex flex-col gap-1 rounded-lg bg-muted p-3">
+                      <span [class]="TUI.label">Intensidad hoy</span>
+                      <span class="text-[2rem] font-extrabold leading-none tabular-nums">{{ t.activo ? t.intensidadActual : '—' }}</span>
+                      <span class="text-[.75rem] text-muted-foreground">{{ t.activo ? 'por asesor libre · piso ' + t.piso : 'usa la manual de sus campañas' }}</span>
+                    </div>
+                    <div class="flex flex-col gap-1 rounded-lg bg-muted p-3">
+                      <span [class]="TUI.label">Última decisión</span>
+                      @if (m) {
+                        <span><span [class]="decisionChip(m)">{{ decision(m) }} {{ m.intensidadAnterior }} → {{ m.intensidadNueva }}</span></span>
+                        <span class="text-[.75rem] text-muted-foreground">a las {{ m.fecha | date:'HH:mm' }}{{ m.cambioPct ? ' · ' + (m.cambioPct > 0 ? '+' : '') + m.cambioPct + '%' : '' }}</span>
+                      } @else {
+                        <span class="font-semibold text-muted-foreground">Sin decisiones hoy</span>
+                      }
+                    </div>
+                    <div class="flex flex-col gap-1 rounded-lg bg-muted p-3">
+                      <span [class]="TUI.label">Puntaje</span>
+                      <span class="text-[2rem] font-extrabold leading-none tabular-nums">{{ m?.puntaje ?? '—' }}<span class="text-[.875rem] font-semibold text-muted-foreground"> / 100</span></span>
+                      <div class="h-1.5 overflow-hidden rounded-full bg-background">
+                        <div class="h-full rounded-full" [ngClass]="puntajeColor(m?.puntaje ?? null)" [style.width.%]="m?.puntaje ?? 0"></div>
+                      </div>
+                    </div>
+                    <div class="flex flex-col gap-1 rounded-lg bg-muted p-3">
+                      <span [class]="TUI.label">Normal del tramo</span>
+                      @if (t.conHistorial) {
+                        <span class="font-bold">{{ t.avanceNormal }} clientes/h</span>
+                        <span class="font-bold">{{ t.contactabilidadNormalPct | number:'1.1-1' }}% contactab.</span>
+                      } @else {
+                        <span class="font-semibold text-muted-foreground">Se calcula al encender</span>
+                      }
+                    </div>
+                  </div>
+
+                  <section class="flex flex-col gap-2">
+                    <h3 [class]="TUI.label + ' m-0'">Último minuto</h3>
+                    @if (m) {
+                      <div class="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border p-3 md:grid-cols-3">
+                        <div><div [class]="TUI.label">Libres sin llamada</div><div class="font-bold" [ngClass]="m.asesoresLibresLargo === 0 ? 'text-(--ro)' : ''">{{ m.asesoresLibresLargo }} <span class="font-normal text-muted-foreground">de {{ m.asesoresDisponibles }} disponibles</span></div></div>
+                        <div><div [class]="TUI.label">Abandono en cola</div><div class="font-bold" [ngClass]="m.abandonoPct !== null && m.abandonoPct > ABANDONO_MAXIMO_PCT ? 'text-(--ro)' : ''">{{ m.abandonoPct === null ? 'nadie entró' : (m.abandonoPct | number:'1.0-1') + '%' }} <span class="font-normal text-muted-foreground">({{ m.colgaronCola }} de {{ m.entraronCola }})</span></div></div>
+                        <div><div [class]="TUI.label">Espera máxima</div><div class="font-bold" [ngClass]="m.esperaMaximaSeg > t.esperaMaximaSeg ? 'text-(--ro)' : ''">{{ m.esperaMaximaSeg }} s <span class="font-normal text-muted-foreground">tope {{ t.esperaMaximaSeg }} s</span></div></div>
+                        <div><div [class]="TUI.label">Avance</div><div class="font-bold">{{ m.avance === null ? 'sin dato' : (m.avance | number:'1.0-0') + ' clientes/h' }} <span class="font-normal" [ngClass]="vsNormalClase(m.avance, t.avanceNormal)">{{ vsNormal(m.avance, t.avanceNormal) }}</span></div></div>
+                        <div><div [class]="TUI.label">Contactabilidad</div><div class="font-bold">{{ m.contactabilidadPct === null ? 'sin dato' : (m.contactabilidadPct | number:'1.1-1') + '%' }} <span class="font-normal" [ngClass]="vsNormalClase(m.contactabilidadPct, t.contactabilidadNormalPct)">{{ vsNormal(m.contactabilidadPct, t.contactabilidadNormalPct) }}</span></div></div>
+                        <div><div [class]="TUI.label">Marcadas 5 min</div><div class="font-bold" [ngClass]="m.marcadas5Min === 0 ? 'text-(--ro)' : ''">{{ m.marcadas5Min ?? '-' }} <span class="font-normal text-muted-foreground">· {{ m.campanas }} {{ m.campanas === 1 ? 'campaña' : 'campañas' }} · {{ m.llamadasProveedor ?? '-' }}/{{ m.canales ?? '-' }} canales</span></div></div>
+                      </div>
+                      @if (m.motivo) {
+                        <p class="m-0 rounded-lg bg-muted px-3 py-2 text-[.75rem] text-muted-foreground"><span class="font-semibold text-foreground">Por qué: </span>{{ m.motivo }}</p>
+                      }
+                    } @else {
+                      <p class="m-0 rounded-lg bg-muted px-3 py-2 text-[.8125rem] text-muted-foreground">
+                        {{ t.activo ? 'Hoy todavía no decidió nada: no hay campañas activas marcando en este tramo.' : 'El tramo está en manual: no se mide ni se ajusta. Enciéndelo con el switch de arriba.' }}
+                      </p>
+                    }
+                  </section>
+
+                  <section class="flex flex-col gap-2">
+                    <h3 [class]="TUI.label + ' m-0'">Configuración</h3>
+                    <div class="flex flex-wrap items-end gap-4 rounded-lg border border-border p-3">
+                      <label class="flex flex-col gap-1">
+                        <span class="text-[.75rem] font-semibold">Arranque del día</span>
+                        <input type="number" min="1" [class]="TUI.inputSm + ' w-24'" [value]="t.intensidadInicial" (change)="guardarTramo(t, { intensidadInicial: num($event) })">
+                      </label>
+                      <label class="flex flex-col gap-1">
+                        <span class="text-[.75rem] font-semibold">Espera máxima (s)</span>
+                        <input type="number" min="1" [class]="TUI.inputSm + ' w-24'" [value]="t.esperaMaximaSeg" (change)="guardarTramo(t, { esperaMaximaSeg: num($event) })">
+                      </label>
+                      <p class="m-0 flex-1 text-[.75rem] text-muted-foreground">Se guardan al salir del campo. El piso es la mitad del arranque ({{ t.piso }}).</p>
+                    </div>
+                  </section>
+
+                  <section class="flex flex-col gap-2">
+                    <h3 [class]="TUI.label + ' m-0'">Historial de hoy</h3>
+                    @if (historial().length === 0) {
+                      <p class="m-0 rounded-lg border border-dashed border-border p-5 text-center text-[.8125rem] text-muted-foreground">
+                        Hoy el control todavía no decidió nada en este tramo.
+                      </p>
+                    } @else {
+                      @let g = grafico();
+                      <div class="flex flex-wrap gap-2">
+                        <span [class]="CHIP_GRIS">Arrancó en {{ g.primera }}</span>
+                        <span [class]="CHIP_GRIS">Máxima {{ g.maxima }}</span>
+                        <span [class]="CHIP_GRIS">Ahora {{ g.ultima }}</span>
+                        <span [class]="CHIP_OK">Subió {{ g.subio }}</span>
+                        <span [class]="CHIP_RO">Bajó {{ g.bajo }}</span>
+                        <span [class]="CHIP_GRIS">Se mantuvo {{ g.mantuvo }}</span>
+                      </div>
+                      <div class="rounded-lg border border-border p-3">
+                        <svg [attr.viewBox]="'0 0 ' + g.ancho + ' ' + g.alto" class="h-52 w-full" role="img"
+                             [attr.aria-label]="'Intensidad de hoy: de ' + g.primera + ' a ' + g.ultima">
+                          @for (y of g.guias; track y.valor) {
+                            <line [attr.x1]="g.izq" [attr.x2]="g.ancho" [attr.y1]="y.y" [attr.y2]="y.y" stroke="currentColor" stroke-opacity=".12" />
+                            <text [attr.x]="g.izq - 6" [attr.y]="y.y + 4" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".55">{{ y.valor }}</text>
+                          }
+                          <polyline [attr.points]="g.linea" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+                          @for (p of g.puntos; track $index) {
+                            <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3.5" [attr.fill]="p.decision === 'SUBE' ? 'var(--ok)' : 'var(--ro)'" />
+                          }
+                          @for (x of g.horas; track $index) {
+                            <text [attr.x]="x.x" [attr.y]="g.alto - 2" [attr.text-anchor]="x.ancla" font-size="11" fill="currentColor" fill-opacity=".55">{{ x.texto }}</text>
+                          }
+                        </svg>
+                        <p class="m-0 mt-1 text-[.75rem] text-muted-foreground">Intensidad minuto a minuto. Puntos verdes: subió; rojos: bajó.</p>
+                      </div>
+                      <details class="rounded-lg border border-border">
+                        <summary class="cursor-pointer px-3 py-2.5 text-[.8125rem] font-semibold">Ver minuto a minuto ({{ historial().length }} decisiones)</summary>
+                        <div class="max-h-96 overflow-auto px-3 pb-3">
+                          <table class="w-full border-collapse text-left text-[.8125rem] tabular-nums">
+                            <thead class="sticky top-0 bg-background">
+                              <tr [class]="TUI.label">
+                                <th class="py-2 pr-3">Hora</th>
+                                <th class="py-2 pr-3">Decisión</th>
+                                <th class="py-2 pr-3">Puntaje</th>
+                                <th class="py-2 pr-3">Libres</th>
+                                <th class="py-2 pr-3">Abandono</th>
+                                <th class="py-2 pr-3">Espera</th>
+                                <th class="py-2 pr-3">Marcadas 5 min</th>
+                                <th class="py-2">Por qué</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (h of historialReciente(); track h.fecha) {
+                                <tr class="border-t border-border">
+                                  <td class="py-1.5 pr-3 text-muted-foreground">{{ h.fecha | date:'HH:mm' }}</td>
+                                  <td class="py-1.5 pr-3 font-bold whitespace-nowrap" [ngClass]="decisionClase(h)">{{ decision(h) }} {{ h.intensidadAnterior }} → {{ h.intensidadNueva }}</td>
+                                  <td class="py-1.5 pr-3">{{ h.puntaje ?? '-' }}</td>
+                                  <td class="py-1.5 pr-3">{{ h.asesoresLibresLargo }}</td>
+                                  <td class="py-1.5 pr-3 whitespace-nowrap" [ngClass]="h.abandonoPct !== null && h.abandonoPct > ABANDONO_MAXIMO_PCT ? 'font-bold text-(--ro)' : ''">{{ h.abandonoPct === null ? '-' : (h.abandonoPct | number:'1.0-0') + '%' }} <span class="text-muted-foreground">({{ h.colgaronCola }}/{{ h.entraronCola }})</span></td>
+                                  <td class="py-1.5 pr-3">{{ h.esperaMaximaSeg }} s</td>
+                                  <td class="py-1.5 pr-3">{{ h.marcadas5Min ?? '-' }}</td>
+                                  <td class="py-1.5 text-[.75rem] text-muted-foreground">{{ h.motivo }}</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      </details>
+                    }
+                  </section>
+                </div>
+              } @else {
+                <p class="m-0 rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">Elige un tramo de la lista para ver su detalle.</p>
+              }
+            </div>
+          } @else if (pestana() === 'proveedores') {
           <div class="flex flex-col gap-3">
-            <app-titulo-tarjeta titulo="Proveedores de llamadas"></app-titulo-tarjeta>
             <div class="overflow-x-auto rounded-xl border border-border bg-background">
               <table class="w-full border-collapse text-left">
                 <thead>
@@ -388,8 +399,8 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
             }
           </div>
 
-          <details class="rounded-xl border border-border bg-background">
-            <summary class="cursor-pointer px-4 py-3 font-semibold">¿Cómo funciona la intensidad automática?</summary>
+          } @else {
+          <div class="rounded-xl border border-border bg-background pt-4">
             <div class="flex flex-col gap-2 px-4 pb-4 text-[.8125rem] text-muted-foreground">
               <p class="m-0">
                 Intensidad = llamadas por cada asesor libre. Cada día arranca en el arranque (100 / personas que contestan
@@ -414,7 +425,8 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
                 guardan solos: el switch al tocarlo y los números al salir del campo.
               </p>
             </div>
-          </details>
+          </div>
+          }
         } @else {
           <p class="m-0 text-muted-foreground">Cargando…</p>
         }
@@ -439,6 +451,12 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
   readonly filtroCliente = signal('');
   readonly filtroTexto = signal('');
   readonly soloAutomaticas = signal(false);
+  readonly pestana = signal<'tramos' | 'proveedores' | 'ayuda'>('tramos');
+  readonly PESTANAS = [
+    { id: 'tramos' as const, texto: 'Tramos' },
+    { id: 'proveedores' as const, texto: 'Proveedores de llamadas' },
+    { id: 'ayuda' as const, texto: 'Cómo funciona' }
+  ];
 
   readonly historialReciente = computed(() => [...this.historial()].reverse());
 
@@ -465,8 +483,6 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
       tramos: [...tramos].sort((a, b) => Number(b.activo) - Number(a.activo))
     }));
   });
-
-  readonly tramosConControl = computed(() => (this.estado()?.tramos ?? []).filter(t => t.activo || t.ultimoMinuto));
 
   readonly tramoSeleccionado = computed(() =>
     (this.estado()?.tramos ?? []).find(t => t.idSubcartera === this.tramoHistorial()) ?? null);
@@ -667,19 +683,19 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
     });
   }
 
-  verHistorial(idSubcartera: number): void {
+  seleccionar(idSubcartera: number): void {
+    if (this.tramoHistorial() === idSubcartera) return;
+    this.historial.set([]);
     this.tramoHistorial.set(idSubcartera);
     this.cargarHistorial();
-    document.getElementById('historial-intensidad')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   private cargar(): void {
     this.servicio.estado().subscribe({
       next: e => {
         this.estado.set(e);
-        const conControl = e.tramos.filter(t => t.activo || t.ultimoMinuto);
-        if (this.tramoHistorial() === null && conControl.length > 0) {
-          this.tramoHistorial.set((conControl.find(t => t.activo) ?? conControl[0]).idSubcartera);
+        if (this.tramoHistorial() === null && e.tramos.length > 0) {
+          this.tramoHistorial.set((e.tramos.find(t => t.activo) ?? e.tramos[0]).idSubcartera);
         }
         this.cargarHistorial();
       },
