@@ -107,6 +107,9 @@ export interface FilaDetalle {
   mejorEstado: string | null;
   ultimaGestion: GestionResumen | null;
   conOportunidadOPromesa: boolean;
+  /** Niveles de la gestión que define mejorEstado; solo salen en el Excel. */
+  tipificacionNivel1: string | null;
+  tipificacionNivel2: string | null;
 }
 
 export interface DashboardFluctuacion {
