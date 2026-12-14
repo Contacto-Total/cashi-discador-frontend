@@ -3,15 +3,16 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Observable, of, Subscription } from 'rxjs';
 import { LucideAngularModule } from 'lucide-angular';
-import { CampaignAdminService, Campaign, CampaignPromiseFilter, FilterableField, CampaignFilterRange, CampaignOrderField, TipoContacto, TIPOS_CONTACTO, TIPOS_FILTRO_ESTADO, ImportPreview, GrupoAsesor, AsesorMiembro } from '../../../core/services/campaign-admin.service';
+import { CampaignAdminService, Campaign, CampaignPromiseFilter, FilterableField, CampaignFilterRange, CampaignOrderField, TipoContacto, TIPOS_CONTACTO, TIPOS_FILTRO_ESTADO, ImportPreview, GrupoAsesor, AsesorMiembro, RevisionExcelClientes } from '../../../core/services/campaign-admin.service';
 import { TenantService } from '../../../maintenance/services/tenant.service';
 import { PortfolioService } from '../../../maintenance/services/portfolio.service';
 import { ControlIntensidadService } from '../../control-intensidad/control-intensidad.service';
 import { Tenant } from '../../../maintenance/models/tenant.model';
 import { Portfolio, SubPortfolio } from '../../../maintenance/models/portfolio.model';
 import { environment } from '../../../../environments/environment';
+import { ExcelClientes, leerExcelClientes } from './excel-clientes';
 import { Workbook, Worksheet } from 'exceljs';
 import { saveAs } from 'file-saver';
 import flatpickr from 'flatpickr';
@@ -200,6 +201,17 @@ export class CampaignFormComponent implements OnInit {
   dndDisponibles: AsesorMiembro[] = [];
   dndSeleccionados: AsesorMiembro[] = [];
 
+  // REQ-038: Excel de clientes. Con un Excel la campaña sale solo con esos clientes y sin filtros por rango.
+  excelClientes: ExcelClientes | null = null;
+  excelRevision: RevisionExcelClientes | null = null;
+  excelLeyendo = false;
+  excelError: string | null = null;
+  verNoEncontrados = false;
+  /** Se duplicó una campaña hecha con Excel: hay que subir uno o decidir seguir sin él. */
+  excelPendiente = false;
+  private revisionEnCurso?: Subscription;
+  private rangosSinExcel: { filtros: CampaignFilterRange[]; orden: CampaignOrderField[] } | null = null;
+
   // Modal de preview/confirmación
   showPreviewModal: boolean = false;
   previewLoading: boolean = false;
@@ -254,6 +266,8 @@ export class CampaignFormComponent implements OnInit {
 
     try {
       const draft = JSON.parse(rawDraft);
+      this.excelPendiente = !!draft.creadaConExcel;
+      delete draft.creadaConExcel;
       this.campaign = { ...draft, id: undefined, status: 'DRAFT', estaDiscando: false };
       this.campaignFilters = draft.filters || [];
       this.campaignOrderFields.set(draft.orderFields || []);
@@ -311,7 +325,83 @@ export class CampaignFormComponent implements OnInit {
     });
   }
 
+  async onExcelSeleccionado(evento: Event): Promise<void> {
+    const input = evento.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo) return;
+    this.excelLeyendo = true;
+    this.excelError = null;
+    try {
+      const excel = await leerExcelClientes(archivo);
+      this.excelClientes = excel;
+      this.excelPendiente = false;
+      if (!this.rangosSinExcel) {
+        this.rangosSinExcel = { filtros: this.campaignFilters, orden: this.campaignOrderFields() };
+      }
+      this.ponerRangos([], []);
+      this.revisarExcel();
+    } catch (err) {
+      this.excelError = err instanceof Error ? err.message : 'No se pudo leer el archivo';
+      this.excelLeyendo = false;
+    }
+  }
+
+  /** Vuelve a la campaña de siempre, con los filtros por rango que había antes de subir el Excel. */
+  quitarExcel(): void {
+    this.olvidarRevisionExcel();
+    this.excelClientes = null;
+    this.excelPendiente = false;
+    if (this.rangosSinExcel) {
+      this.ponerRangos(this.rangosSinExcel.filtros, this.rangosSinExcel.orden);
+      this.rangosSinExcel = null;
+    }
+  }
+
+  get filasOcultasExcel(): number {
+    if (!this.excelClientes || !this.excelRevision) return 0;
+    return this.excelRevision.columna === 'CJ' ? this.excelClientes.ocultasCj : this.excelClientes.ocultasDni;
+  }
+
+  private ponerRangos(filtros: CampaignFilterRange[], orden: CampaignOrderField[]): void {
+    this.campaignFilters = filtros;
+    this.campaignOrderFields.set(orden);
+    this.syncOrderableFilterFields();
+  }
+
+  private olvidarRevisionExcel(): void {
+    this.revisionEnCurso?.unsubscribe();
+    this.excelRevision = null;
+    this.excelError = null;
+    this.excelLeyendo = false;
+    this.verNoEncontrados = false;
+  }
+
+  /** Cruza el Excel con la subcartera elegida; se repite si cambian la subcartera. */
+  private revisarExcel(): void {
+    this.olvidarRevisionExcel();
+    if (!this.excelClientes || !(this.selectedSubPortfolioId > 0)) return;
+    this.excelLeyendo = true;
+    this.revisionEnCurso = this.campaignService.revisarClientesExcel(
+      this.selectedTenantId, this.selectedPortfolioId, this.selectedSubPortfolioId, this.excelClientes
+    ).subscribe({
+      next: revision => {
+        this.excelRevision = revision;
+        this.excelLeyendo = false;
+        if (revision.encontrados === 0) {
+          this.excelError = `Ningún ${revision.columna} del Excel está en la subcartera elegida.`;
+        }
+      },
+      error: err => {
+        console.error('Error revisando el Excel de clientes:', err);
+        this.excelError = err?.error?.message || 'No se pudo revisar el Excel. Vuelve a subirlo.';
+        this.excelLeyendo = false;
+      }
+    });
+  }
+
   onTenantChange(): void {
+    this.olvidarRevisionExcel();
     this.selectedPortfolioId = 0;
     this.selectedSubPortfolioId = 0;
     this.portfolios = [];
@@ -328,6 +418,7 @@ export class CampaignFormComponent implements OnInit {
   }
 
   onPortfolioChange(): void {
+    this.olvidarRevisionExcel();
     this.selectedSubPortfolioId = 0;
     this.subPortfolios = [];
     this.filterableFields = [];
@@ -350,6 +441,7 @@ export class CampaignFormComponent implements OnInit {
     this.filtroProductos = '';
     this.grupos = [];
     this.selectedGrupoId = null;
+    this.revisarExcel();
     if (this.selectedSubPortfolioId > 0) {
       this.loadFilterableFields(this.selectedSubPortfolioId);
       this.loadGrupos(this.selectedSubPortfolioId);
@@ -1231,6 +1323,14 @@ export class CampaignFormComponent implements OnInit {
       return;
     }
 
+    if (!this.isEditMode && (this.excelPendiente || this.excelClientes) && !this.excelRevision?.encontrados) {
+      this.error = this.excelPendiente ? 'Sube el Excel de clientes o elige crear la campaña sin Excel'
+        : this.excelLeyendo ? 'Espera a que termine la revisión del Excel'
+        : this.excelError || 'Vuelve a subir el Excel de clientes';
+      this.scrollToSection('assignment-section');
+      return;
+    }
+
     // Asignar los IDs seleccionados
     this.campaign.tenantId = this.selectedTenantId;
     this.campaign.portfolioId = this.selectedPortfolioId;
@@ -1370,28 +1470,15 @@ export class CampaignFormComponent implements OnInit {
         }
         this.draftCampaignId = newCampaignId;
                 
-        // 2) Guardar filtros con skipImport=true (no quiero importar todavía)
-        this.campaignService.saveCampaignFilters(newCampaignId, this.campaignFilters, true).subscribe({
-          next: () => {
-            this.campaignService.replaceCampaignOrderFields(newCampaignId, this.campaignOrderFields()).subscribe({
-              next: () => this.campaignService.replaceCampaignPromiseFilter(newCampaignId, this.buildPromiseFilter()).subscribe({
-                next: () => this.previewImportacion(newCampaignId, filtroRangoAnt, filtroTipoTel),
-                error: (err) => {
-                  console.error('Error guardando filtro de promesa:', err);
-                  this.previewError = 'Error al guardar el filtro de promesa';
-                  this.previewLoading = false;
-                }
-              }),
-              error: (err) => {
-                console.error('Error guardando prioridades de ordenamiento:', err);
-                this.previewError = 'Error al guardar las prioridades de ordenamiento';
-                this.previewLoading = false;
-              }
-            });
-          },
+        // 2) Con Excel, la campaña queda solo con sus clientes antes de calcular el resumen
+        const excel = this.excelClientes;
+        const guardarExcel: Observable<unknown> = excel
+          ? this.campaignService.guardarClientesExcel(newCampaignId, excel) : of(null);
+        guardarExcel.subscribe({
+          next: () => this.guardarFiltrosYResumir(newCampaignId, filtroRangoAnt, filtroTipoTel),
           error: (err) => {
-            console.error('Error guardando filtros:', err);
-            this.previewError = 'Error al guardar los filtros';
+            console.error('Error guardando el Excel de clientes:', err);
+            this.previewError = err?.error?.message || 'Error al guardar los clientes del Excel';
             this.previewLoading = false;
           }
         });
@@ -1399,6 +1486,34 @@ export class CampaignFormComponent implements OnInit {
       error: (err) => {
         console.error('Error creando campaña draft:', err);
         this.previewError = 'Error al crear la campaña draft';
+        this.previewLoading = false;
+      }
+    });
+  }
+
+  private guardarFiltrosYResumir(newCampaignId: number, filtroRangoAnt?: string, filtroTipoTel?: string): void {
+    // 3) Guardar filtros con skipImport=true (no quiero importar todavía)
+    this.campaignService.saveCampaignFilters(newCampaignId, this.campaignFilters, true).subscribe({
+      next: () => {
+        this.campaignService.replaceCampaignOrderFields(newCampaignId, this.campaignOrderFields()).subscribe({
+          next: () => this.campaignService.replaceCampaignPromiseFilter(newCampaignId, this.buildPromiseFilter()).subscribe({
+            next: () => this.previewImportacion(newCampaignId, filtroRangoAnt, filtroTipoTel),
+            error: (err) => {
+              console.error('Error guardando filtro de promesa:', err);
+              this.previewError = 'Error al guardar el filtro de promesa';
+              this.previewLoading = false;
+            }
+          }),
+          error: (err) => {
+            console.error('Error guardando prioridades de ordenamiento:', err);
+            this.previewError = 'Error al guardar las prioridades de ordenamiento';
+            this.previewLoading = false;
+          }
+        });
+      },
+      error: (err) => {
+        console.error('Error guardando filtros:', err);
+        this.previewError = 'Error al guardar los filtros';
         this.previewLoading = false;
       }
     });

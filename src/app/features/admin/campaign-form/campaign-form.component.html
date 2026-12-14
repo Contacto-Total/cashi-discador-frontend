@@ -95,6 +95,12 @@
         <h2>
           <lucide-angular name="building-2" [size]="20"></lucide-angular>
           Asignación
+          <button *ngIf="!isEditMode" type="button" class="btn-subir-excel" (click)="archivoExcel.click()" [disabled]="excelLeyendo"
+                  title="Crear la campaña solo con los clientes de un Excel: DNI en Financiera Oh, CJ en Interbank">
+            <lucide-angular name="upload" [size]="14"></lucide-angular>
+            {{ excelLeyendo ? 'Revisando...' : excelClientes ? 'Cambiar Excel' : 'Subir Excel' }}
+          </button>
+          <input #archivoExcel type="file" accept=".xlsx,.xls" hidden (change)="onExcelSeleccionado($event)">
         </h2>
 
         <div class="form-group">
@@ -147,6 +153,27 @@
               </option>
             </select>
           </div>
+        </div>
+
+        <div class="excel-clientes" *ngIf="!isEditMode && (excelClientes || excelPendiente || excelError)">
+          <div class="excel-clientes-archivo" *ngIf="excelClientes">
+            <span>{{ excelClientes.nombre }}</span>
+            <button type="button" (click)="quitarExcel()">Quitar</button>
+          </div>
+          <div class="excel-clientes-archivo" *ngIf="excelPendiente">
+            <span>La campaña que duplicas se creó con un Excel. Sube el Excel para esta.</span>
+            <button type="button" (click)="quitarExcel()">Crear sin Excel</button>
+          </div>
+          <p *ngIf="excelClientes && !excelRevision && !excelLeyendo && !excelError">Elige la subcartera para revisar el Excel.</p>
+          <p *ngIf="excelRevision">
+            {{ excelRevision.enExcel | appNumber }} {{ excelRevision.columna }} en el Excel:
+            <strong>{{ excelRevision.encontrados | appNumber }}</strong> en la subcartera<ng-container *ngIf="excelRevision.noEncontrados.length">,
+            {{ excelRevision.noEncontrados.length | appNumber }} {{ excelRevision.noEncontrados.length === 1 ? 'queda' : 'quedan' }} fuera
+            <button type="button" (click)="verNoEncontrados = !verNoEncontrados">{{ verNoEncontrados ? 'Ocultar' : 'Ver cuáles' }}</button></ng-container>
+          </p>
+          <p *ngIf="filasOcultasExcel > 0">Filas ocultas en el Excel que no se tomaron: {{ filasOcultasExcel | appNumber }}.</p>
+          <div class="excel-clientes-lista" *ngIf="verNoEncontrados && excelRevision">{{ excelRevision.noEncontrados.join(', ') }}</div>
+          <p class="excel-clientes-error" *ngIf="excelError">{{ excelError }}</p>
         </div>
       </div>
       </fieldset>
@@ -330,7 +357,7 @@
 
     <fieldset class="readonly-configuration readonly-configuration--details" *ngIf="!isEditMode || showReadOnlyConfiguration" [disabled]="isEditMode">
     <!-- SECCIÓN GRANDE: Filtros de Segmentación -->
-    <div class="form-section full-width filters-section !rounded-lg !p-3">
+    <div class="form-section full-width filters-section !rounded-lg !p-3" *ngIf="!excelClientes && !excelPendiente">
       <h2>
         <lucide-angular name="filter" [size]="20"></lucide-angular>
         Filtros de Segmentación por Rango
@@ -558,12 +585,16 @@
       </ng-template>
     </div>
 
-    <!-- SECCIÓN: Seguimiento de Promesas -->
+    <!-- SECCIÓN: Filtros personalizados (REQ-038). Cada filtro nuevo es otro subfiltro aquí. -->
     <div class="form-section full-width !rounded-lg !p-3">
       <h2>
-        <lucide-angular name="handshake" [size]="20"></lucide-angular>
-        Seguimiento de Promesas
+        <lucide-angular name="sliders" [size]="20"></lucide-angular>
+        Filtros personalizados
       </h2>
+      <h3 class="subfiltro-titulo">
+        <lucide-angular name="handshake" [size]="18"></lucide-angular>
+        Seguimiento de Promesas
+      </h3>
       <p class="section-description">
         Elija un único tipo de seguimiento; se aplicará junto con los demás filtros de la campaña.
       </p>
@@ -729,7 +760,7 @@
         <!-- Info de la subcartera -->
         <div class="preview-info">
           <div class="info-item">
-            <span class="info-label">Total en Subcartera:</span>
+            <span class="info-label">{{ excelClientes ? 'Del Excel en la subcartera:' : 'Total en Subcartera:' }}</span>
             <span class="info-value">{{ previewData.totalClientesSubcartera | appNumber }}</span>
           </div>
           <div class="info-item" *ngIf="previewData.excluidosPorBlacklist > 0">
