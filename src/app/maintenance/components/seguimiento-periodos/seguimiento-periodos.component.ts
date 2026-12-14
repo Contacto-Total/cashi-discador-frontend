@@ -294,6 +294,9 @@ export class SeguimientoPeriodosComponent implements OnInit {
 
   loading = false;
   saving = false;
+
+  /** Id del periodo que se esta activando, para avisarlo en pantalla. */
+  activando: number | null = null;
   error: string | null = null;
   aviso: string | null = null;
 
@@ -608,9 +611,17 @@ export class SeguimientoPeriodosComponent implements OnInit {
     if (!p.id) return;
     this.error = null;
     this.saving = true;
+    // ACTIVAR TARDA MINUTOS y hasta ahora la pantalla no lo decia: el 14/12 se
+    // quedo en gris los 3m35s que tardo el padron (2805 clientes) mas el reparto
+    // (2395 items), el supervisor creyo que se habia colgado, recargo y volvio a
+    // apretar Activar. [disabled]="saving" no lo evita, porque al recargar la
+    // pantalla arranca de cero. El segundo pedido choco contra el primero y murio
+    // con "Lock wait timeout exceeded". Por eso hace falta decirlo a la vista.
+    this.activando = p.id;
     this.seguimientoService.activarPeriodo(p.id).subscribe({
       next: () => {
         this.saving = false;
+        this.activando = null;
         // HALLAZGO de QA: decía "padrón generado y lista repartida" siempre, incluso
         // cuando la lista salía con cero clientes (pasa si el padrón no tiene a nadie
         // con promesa en ventana). El aviso definitivo lo pone la cobertura, que es
@@ -621,6 +632,7 @@ export class SeguimientoPeriodosComponent implements OnInit {
       },
       error: err => {
         this.saving = false;
+        this.activando = null;
         this.error = (err?.error?.message || err?.error?.mensaje
           || 'No se pudo activar el período')
           + ' El período queda en BORRADOR: corrige y vuelve a activarlo.';
