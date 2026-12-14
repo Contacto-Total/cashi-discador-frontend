@@ -312,6 +312,8 @@
                       [ngClass]="filtro() === f.v ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300'">{{ f.t }}</button>
             }
           </div>
+          <button type="button" appBoton="secundario" (click)="descargarExcel()"
+                  [disabled]="!detalleFiltrado().length || descargando()">Descargar Excel</button>
         </div>
       </div>
       <div class="overflow-x-auto">
