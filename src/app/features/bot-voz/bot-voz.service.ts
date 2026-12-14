@@ -83,6 +83,15 @@ export interface BotCola {
   diasAnticipacion?: number | null;
   maxDiasVencida?: number | null;
   /**
+   * A cuántos productos llama: vacío = a todos, UNO = solo al cliente con una deuda en
+   * la cartera, VARIOS = solo al que tiene dos o más.
+   *
+   * Es alcance de la cola, no una regla del guion: la primera promesa de Castigo
+   * Interbank empieza solo con el de un producto, porque con dos códigos judiciales
+   * hace falta un acuerdo por cada uno.
+   */
+  filtroProductos?: 'UNO' | 'VARIOS' | null;
+  /**
    * Cuando se armo por PRIMERA vez, y el criterio con el que el backend ordena la
    * lista. Puede venir null: una cola creada y nunca armada no ha empezado a trabajar.
    */
@@ -528,6 +537,7 @@ export class BotVozService {
     objetivos: string;
     intentosMaximos?: number | null; diasAnticipacion?: number | null;
     maxDiasVencida?: number | null;
+    filtroProductos?: 'UNO' | 'VARIOS' | null;
     filtros: BotColaFiltro[];
   }): Observable<{ entran?: number; candidatos?: number; error?: string }> {
     return this.http.post<any>(`${this.apiUrl}/subcarteras/${idSubcartera}/preview`, req);

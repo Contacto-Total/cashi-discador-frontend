@@ -1866,6 +1866,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       idTono: null, horaInicio: null, horaFin: null, diasSemana: null,
       maxLlamadasSimultaneas: null,
       intentosMaximos: 1, diasAnticipacion: 0, maxDiasVencida: 1,
+      filtroProductos: null,
     };
   }
 
@@ -2948,6 +2949,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
         intentosMaximos: this.nuevaCola.intentosMaximos,
         diasAnticipacion: this.nuevaCola.diasAnticipacion,
         maxDiasVencida: this.nuevaCola.maxDiasVencida,
+        filtroProductos: this.nuevaCola.filtroProductos ?? null,
         filtros: this.filtrosDeLoMarcado(),
       }).subscribe({
         next: (r) => {
