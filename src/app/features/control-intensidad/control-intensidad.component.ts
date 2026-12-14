@@ -48,10 +48,31 @@ const MOTIVO_CAMBIO: Record<string, string> = {
           <!-- Tramos -->
           <div class="flex flex-col gap-3">
             <app-titulo-tarjeta titulo="Intensidad por tramo"></app-titulo-tarjeta>
+            <div class="flex flex-wrap items-end gap-3">
+              <label class="flex flex-col gap-1">
+                <span [class]="TUI.label">Cliente</span>
+                <select [class]="TUI.inputSm + ' w-52'" [value]="filtroCliente()" (change)="filtroCliente.set($any($event.target).value)">
+                  <option value="">Todos</option>
+                  @for (c of clientes(); track c) {
+                    <option [value]="c">{{ c }}</option>
+                  }
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span [class]="TUI.label">Buscar</span>
+                <input [class]="TUI.inputSm + ' w-56'" placeholder="Tramo o cartera" [value]="filtroTexto()" (input)="filtroTexto.set($any($event.target).value)">
+              </label>
+              <label class="flex h-[34px] items-center gap-2">
+                <input type="checkbox" [checked]="soloAutomaticas()" (change)="soloAutomaticas.set($any($event.target).checked)">
+                <span>Solo automáticas</span>
+              </label>
+              <span class="ml-auto text-muted-foreground">{{ tramosFiltrados().length }} de {{ e.tramos.length }} tramos · {{ automaticas() }} en automático</span>
+            </div>
             <div class="overflow-x-auto">
               <table class="w-full border-collapse text-left tabular-nums">
                 <thead>
                   <tr [class]="TUI.label">
+                    <th class="py-2 pr-3">Cliente / cartera</th>
                     <th class="py-2 pr-3">Tramo</th>
                     <th class="py-2 pr-3">Automático</th>
                     <th class="py-2 pr-3">Arranque</th>
@@ -62,8 +83,9 @@ const MOTIVO_CAMBIO: Record<string, string> = {
                   </tr>
                 </thead>
                 <tbody>
-                  @for (t of e.tramos; track t.idSubcartera) {
+                  @for (t of tramosFiltrados(); track t.idSubcartera) {
                     <tr class="border-t border-border">
+                      <td class="py-2 pr-3 text-muted-foreground">{{ t.cliente ?? '-' }}<br><span class="text-[.75rem]">{{ t.cartera ?? '' }}</span></td>
                       <td class="py-2 pr-3 font-semibold">{{ t.nombre }} <span class="text-muted-foreground">({{ t.idSubcartera }})</span></td>
                       <td class="py-2 pr-3">
                         <button type="button" role="switch" [class]="switchClase(t.activo)" [attr.aria-checked]="t.activo"
@@ -75,20 +97,27 @@ const MOTIVO_CAMBIO: Record<string, string> = {
                       <td class="py-2 pr-3"><input type="number" min="1" [class]="TUI.inputSm + ' w-20'" [value]="t.intensidadInicial" [attr.aria-label]="'Arranque de ' + t.nombre" (change)="guardarTramo(t, { intensidadInicial: num($event) })"></td>
                       <td class="py-2 pr-3 font-bold">{{ t.activo ? t.intensidadActual : 'manual' }}</td>
                       <td class="py-2 pr-3"><input type="number" min="1" [class]="TUI.inputSm + ' w-20'" [value]="t.esperaMaximaSeg" [attr.aria-label]="'Espera máxima de ' + t.nombre" (change)="guardarTramo(t, { esperaMaximaSeg: num($event) })"></td>
-                      <td class="py-2 pr-3">{{ t.avanceNormal === null ? 'sin dato' : t.avanceNormal + ' clientes/h' }}</td>
-                      <td class="py-2 pr-3">{{ t.contactabilidadNormalPct === null ? 'sin dato' : (t.contactabilidadNormalPct | number:'1.1-1') + '%' }}</td>
+                      @if (t.conHistorial) {
+                        <td class="py-2 pr-3">{{ t.avanceNormal + ' clientes/h' }}</td>
+                        <td class="py-2 pr-3">{{ (t.contactabilidadNormalPct | number:'1.1-1') + '%' }}</td>
+                      } @else {
+                        <td class="py-2 pr-3 text-muted-foreground" colspan="2">Se calcula al encender</td>
+                      }
                     </tr>
+                  } @empty {
+                    <tr class="border-t border-border"><td class="py-3 text-muted-foreground" colspan="8">Ningún tramo coincide con el filtro.</td></tr>
                   }
                 </tbody>
               </table>
             </div>
             <p class="m-0 text-[.75rem] text-muted-foreground">
               Intensidad = llamadas por cada asesor libre. Cada día arranca en el arranque (100 / personas que contestan
-              por cada 100 marcadas) y nunca baja de la mitad. Avance y contactabilidad normal: la mediana de lo que midió
-              el sistema minuto a minuto en producción (1/08 al 23/10/2026). Solo aparecen los tramos con ese historial;
-              los demás marcan con su intensidad manual. Al apagar
-              un tramo, en el siguiente ciclo sus campañas vuelven a su intensidad manual. Los cambios se guardan solos:
-              el switch al tocarlo y los números al salir del campo.
+              por cada 100 marcadas) y nunca baja de la mitad. Aparecen todas las subcarteras activas con campañas; las
+              apagadas marcan con la intensidad manual de sus campañas. Al encender una por primera vez, el sistema calcula
+              su avance y contactabilidad normal con la mediana diaria de sus llamadas de los últimos 60 días (necesita al
+              menos 5 días con 200 llamadas o más) y, si nunca se configuró, también su arranque. Al apagar un tramo, en el
+              siguiente ciclo sus campañas vuelven a su intensidad manual. Los cambios se guardan solos: el switch al
+              tocarlo y los números al salir del campo.
             </p>
           </div>
 
@@ -152,7 +181,7 @@ const MOTIVO_CAMBIO: Record<string, string> = {
           <div class="flex flex-col gap-3">
             <app-titulo-tarjeta titulo="Historial de hoy"></app-titulo-tarjeta>
             <div class="flex flex-wrap gap-2">
-              @for (t of e.tramos; track t.idSubcartera) {
+              @for (t of tramosConControl(); track t.idSubcartera) {
                 <button type="button" appBoton="secundario" appBotonAlto="chico"
                         [ngClass]="t.idSubcartera === tramoHistorial() ? 'font-bold ring-2 ring-(--ok-ln)' : ''"
                         (click)="verHistorial(t.idSubcartera)">{{ t.nombre }}</button>
@@ -333,6 +362,21 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
   /** Tramo del historial; al cargar, el primero encendido. */
   readonly tramoHistorial = signal<number | null>(null);
   readonly historial = signal<UltimoMinuto[]>([]);
+  readonly filtroCliente = signal('');
+  readonly filtroTexto = signal('');
+  readonly soloAutomaticas = signal(false);
+  readonly clientes = computed(() =>
+    [...new Set((this.estado()?.tramos ?? []).map(t => t.cliente).filter((c): c is string => !!c))].sort());
+  readonly tramosFiltrados = computed(() => {
+    const cliente = this.filtroCliente();
+    const texto = this.filtroTexto().trim().toLowerCase();
+    return (this.estado()?.tramos ?? []).filter(t =>
+      (!cliente || t.cliente === cliente)
+      && (!this.soloAutomaticas() || t.activo)
+      && (!texto || `${t.nombre} ${t.cartera ?? ''} ${t.idSubcartera}`.toLowerCase().includes(texto)));
+  });
+  readonly automaticas = computed(() => (this.estado()?.tramos ?? []).filter(t => t.activo).length);
+  readonly tramosConControl = computed(() => (this.estado()?.tramos ?? []).filter(t => t.activo || t.ultimoMinuto));
   /** El último minuto arriba. */
   readonly historialReciente = computed(() => [...this.historial()].reverse());
   /** La intensidad de hoy como línea: x = minuto, y = intensidad después de decidir. */
@@ -482,8 +526,9 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
     this.servicio.estado().subscribe({
       next: e => {
         this.estado.set(e);
-        if (this.tramoHistorial() === null && e.tramos.length > 0) {
-          this.tramoHistorial.set((e.tramos.find(t => t.activo) ?? e.tramos[0]).idSubcartera);
+        const conControl = e.tramos.filter(t => t.activo || t.ultimoMinuto);
+        if (this.tramoHistorial() === null && conControl.length > 0) {
+          this.tramoHistorial.set((conControl.find(t => t.activo) ?? conControl[0]).idSubcartera);
         }
         this.cargarHistorial();
       },

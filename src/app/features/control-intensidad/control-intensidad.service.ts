@@ -36,6 +36,8 @@ export interface UltimoMinuto {
 export interface Tramo {
   idSubcartera: number;
   nombre: string;
+  cliente: string | null;
+  cartera: string | null;
   activo: boolean;
   intensidadInicial: number;
   /** La de hoy: la inicial si todavía no se decidió nada en el día. */
@@ -46,6 +48,7 @@ export interface Tramo {
   avanceNormal: number | null;
   /** % de marcadas que llegan a un asesor en el tramo; null si no está cargado. */
   contactabilidadNormalPct: number | null;
+  conHistorial: boolean;
   ultimoMinuto: UltimoMinuto | null;
 }
 
