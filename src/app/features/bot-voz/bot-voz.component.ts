@@ -186,7 +186,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * para todas las carteras, asi que quien bajaba ahi los intentos se los bajaba a las
    * colas de los demas. Esos numeros se editan hoy dentro de cada cola.
    */
-  vista: 'colas' | 'tonos' | 'reglas' | 'llamadas' = 'colas';
+  vista: 'colas' | 'plantillas' | 'tonos' | 'reglas' | 'llamadas' = 'colas';
 
   /** Las clases compartidas, para la plantilla. */
   readonly ui = CLASES;
@@ -196,8 +196,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** El selector de la cabecera, como Activos/Archivados en Tenores: lo que se mira a
    *  diario. Voces y tonos y Reglas se configuran de vez en cuando y van como botones
    *  junto a "Nueva cola". */
-  readonly secciones: ReadonlyArray<{ valor: 'colas' | 'llamadas'; texto: string }> = [
+  readonly secciones: ReadonlyArray<{ valor: 'colas' | 'plantillas' | 'llamadas'; texto: string }> = [
     { valor: 'colas', texto: 'Colas' },
+    { valor: 'plantillas', texto: 'Plantillas' },
     { valor: 'llamadas', texto: 'Llamadas' },
   ];
 
@@ -215,7 +216,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** Pestaña: pulsar la que ya está abierta no hace nada. `abrir` la trataba como ida y vuelta.
    *  Con una cola abierta, cualquier pestaña (Colas incluida) cierra antes su vista. */
-  irAVista(v: 'colas' | 'tonos' | 'reglas' | 'llamadas'): void {
+  irAVista(v: 'colas' | 'plantillas' | 'tonos' | 'reglas' | 'llamadas'): void {
     if (this.detalleDe != null) this.cerrarDetalleCola();
     if (this.vista !== v) this.abrir(v);
   }
@@ -1531,7 +1532,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       .sort((a, b) => b.n - a.n);
   }
 
-  abrir(v: 'colas' | 'tonos' | 'reglas' | 'llamadas'): void {
+  abrir(v: 'colas' | 'plantillas' | 'tonos' | 'reglas' | 'llamadas'): void {
     // Un segundo clic en el mismo botón devuelve a las colas: hace de ida y de vuelta.
     this.vista = this.vista === v && v !== 'colas' ? 'colas' : v;
     const t = this.vista;
@@ -1970,6 +1971,76 @@ export class BotVozComponent implements OnInit, OnDestroy {
       next: (c) => { this.colas = c; this.componerOpcionesCartera(); this.refrescarColasFiltro(); },
       error: () => this.flash('No se pudieron cargar las colas', true),
     });
+    this.cargarPlantillas();
+  }
+
+  plantillas: BotCola[] = [];
+  generandoPlantilla?: number;
+
+  cargarPlantillas(): void {
+    this.svc.getPlantillas().subscribe({
+      next: (p) => { this.plantillas = p; this.componerOpcionesCartera(); },
+      error: () => {},
+    });
+  }
+
+  get plantillasVisibles(): BotCola[] {
+    const q = this.busquedaCola.trim().toLowerCase();
+    return this.plantillas.filter((c) => this.enCartera(c) && (!q || (c.nombre || '').toLowerCase().includes(q)));
+  }
+
+  tipoPlantilla(c: BotCola): string {
+    const o = (c.objetivos || '').trim().toUpperCase();
+    if (o === 'RECORDATORIO') return 'Seguimiento';
+    if (o === 'LEVANTAMIENTO') return 'Levantamiento';
+    return 'Cobranza';
+  }
+
+  nombreQueGenera(c: BotCola): string {
+    const o = (c.objetivos || '').trim().toUpperCase();
+    const prefijo = o === 'RECORDATORIO' ? 'BOT_SEG' : o === 'LEVANTAMIENTO' ? 'BOT_LEV' : 'BOT_CBRZ';
+    return `${prefijo}_dd_mm_aaaa_n`;
+  }
+
+  abrirModalPlantilla(): void {
+    this.abrirModalCola();
+    this.nuevaCola.esPlantilla = true;
+    this.nuevaCola.plantillaActiva = false;
+  }
+
+  get etiquetaModal(): string {
+    return this.nuevaCola?.esPlantilla ? 'plantilla' : 'cola';
+  }
+
+  alternarPlantilla(p: BotCola): void {
+    if (!p.id) return;
+    const activa = !p.plantillaActiva;
+    this.svc.activarPlantilla(p.id, activa).subscribe({
+      next: (actualizada) => {
+        p.plantillaActiva = actualizada.plantillaActiva;
+        this.flash(activa ? 'Plantilla activada: creará su cola cada día' : 'Plantilla desactivada');
+        this.cargarPlantillas();
+      },
+      error: () => this.flash('No se pudo cambiar la plantilla', true),
+    });
+  }
+
+  generarDesdePlantilla(p: BotCola): void {
+    if (!p.id) return;
+    this.generandoPlantilla = p.id;
+    this.svc.generarDesdePlantilla(p.id).subscribe({
+      next: (r) => {
+        this.generandoPlantilla = undefined;
+        this.cargarColas();
+        this.cargarContadores();
+        if (r.creada) this.flash(`Se creó la cola ${r.cola} con ${this.miles(r.encolados ?? 0)} cliente(s)`);
+        else this.flash(r.motivo || 'No se creó la cola', true);
+      },
+      error: () => {
+        this.generandoPlantilla = undefined;
+        this.flash('No se pudo crear la cola desde la plantilla', true);
+      },
+    });
   }
 
   /**
@@ -2052,10 +2123,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
       return [...m].map(([i, n]) => ({ id: i, nombre: n })).sort((a, b) => a.nombre.localeCompare(b.nombre));
     };
     const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    const inq = unicas(this.colas, (c) => c.idInquilino, (c) => c.nombreInquilino);
-    const car = unicas(this.colas.filter((c) => c.idInquilino === this.filtroInquilino),
+    const todas = [...this.colas, ...this.plantillas];
+    const inq = unicas(todas, (c) => c.idInquilino, (c) => c.nombreInquilino);
+    const car = unicas(todas.filter((c) => c.idInquilino === this.filtroInquilino),
                        (c) => c.idCartera, (c) => c.nombreCartera);
-    const sub = unicas(this.colas.filter((c) => c.idCartera === this.filtroCartera),
+    const sub = unicas(todas.filter((c) => c.idCartera === this.filtroCartera),
                        (c) => c.idSubcartera, (c) => c.nombreSubcartera);
     if (!igual(inq, this.opcionesInquilino)) this.opcionesInquilino = inq;
     if (!igual(car, this.opcionesCartera)) this.opcionesCartera = car;
@@ -2230,7 +2302,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
       this.flash('Detén la cola antes de eliminarla', true);
       return;
     }
-    if (!confirm(`¿Eliminar la cola "${c.nombre}"? Se borra también lo que tenga pendiente hoy.`)) return;
+    const aviso = c.esPlantilla
+      ? `¿Eliminar la plantilla "${c.nombre}"? Deja de crear su cola cada día; las colas que ya creó se quedan.`
+      : `¿Eliminar la cola "${c.nombre}"? Se borra también lo que tenga pendiente hoy.`;
+    if (!confirm(aviso)) return;
     const borrada = c.id;
     this.svc.eliminarCola(c.id).subscribe({
       next: () => {
@@ -2240,7 +2315,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
         if (this.detalleDe === borrada) { this.cerrarDetalleCola(); this.cola = []; this.descartes = []; }
         this.cargarColas();
         this.cargarContadores();
-        this.flash('Cola eliminada');
+        this.flash(c.esPlantilla ? 'Plantilla eliminada' : 'Cola eliminada');
       },
       error: () => this.flash('No se pudo eliminar la cola', true),
     });
@@ -2307,7 +2382,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
           // La nueva sale la primera: se vuelve a la pagina 1 para que se vea.
           if (!editaba) this.paginaColas = 1;
           this.cargarColas();
-          this.flash(editaba ? 'Cola actualizada' : 'Cola creada');
+          this.flash(cola.esPlantilla ? (editaba ? 'Plantilla actualizada' : 'Plantilla creada')
+            : (editaba ? 'Cola actualizada' : 'Cola creada'));
         };
 
         /**

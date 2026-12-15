@@ -45,6 +45,15 @@ function conCartera(p: HttpParams, f?: FiltroCartera): HttpParams {
   return p;
 }
 
+export interface ResultadoPlantilla {
+  idPlantilla: number;
+  creada: boolean;
+  motivo?: string;
+  idCola?: number;
+  cola?: string;
+  encolados?: number;
+}
+
 export interface BotCola {
   id?: number;
   nombre: string;
@@ -91,6 +100,9 @@ export interface BotCola {
    * hace falta un acuerdo por cada uno.
    */
   filtroProductos?: 'UNO' | 'VARIOS' | null;
+  esPlantilla?: boolean;
+  plantillaActiva?: boolean;
+  idPlantilla?: number | null;
   /**
    * Cuando se armo por PRIMERA vez, y el criterio con el que el backend ordena la
    * lista. Puede venir null: una cola creada y nunca armada no ha empezado a trabajar.
@@ -365,6 +377,13 @@ export class BotVozService {
    *  reordenan: dos criterios de orden es como se acaba viendo una lista distinta
    *  segun por donde entres. Lo unico que hace el navegador es filtrar. */
   getColas(): Observable<BotCola[]> { return this.http.get<BotCola[]>(`${this.apiUrl}/colas`); }
+  getPlantillas(): Observable<BotCola[]> { return this.http.get<BotCola[]>(`${this.apiUrl}/plantillas`); }
+  activarPlantilla(id: number, activa: boolean): Observable<BotCola> {
+    return this.http.put<BotCola>(`${this.apiUrl}/plantillas/${id}/activa`, { activa });
+  }
+  generarDesdePlantilla(id: number): Observable<ResultadoPlantilla> {
+    return this.http.post<ResultadoPlantilla>(`${this.apiUrl}/plantillas/${id}/generar`, {});
+  }
   /** 400 con `{error}` si `objetivos` no trae exactamente uno de los tres valores:
    *  una cola con dos no sabria cuantos intentos aplicarle a cada tarea. */
   crearCola(c: BotCola): Observable<BotCola> { return this.http.post<BotCola>(`${this.apiUrl}/colas`, c); }
