@@ -217,6 +217,8 @@ export class CampaignManagementComponent implements OnInit, OnDestroy {
           primeraActivacion: undefined,
           ultimaActivacion: undefined,
           ultimaDesactivacion: undefined,
+          // La copia no hereda la marca EXCEL: solo la recibe si se le sube su propio Excel
+          origen: undefined,
           filters,
           orderFields,
           promiseFilter,
