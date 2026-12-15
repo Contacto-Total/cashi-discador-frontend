@@ -1474,15 +1474,17 @@
             <!-- Cuántas deudas tiene el cliente en la cartera. Es alcance de la cola:
                  al que tiene dos códigos judiciales hay que pactarle un acuerdo por
                  cada uno, y eso el bot todavía no lo hace. -->
-            <label class="flex flex-col gap-1">
-              <span [class]="ui.subetiqueta">A qué clientes llama</span>
-              <select [(ngModel)]="nuevaCola.filtroProductos" (ngModelChange)="recalcular()" [class]="ui.campo">
-                <option [ngValue]="null">A todos</option>
-                <option ngValue="UNO">Solo con un producto</option>
-                <option ngValue="VARIOS">Solo con varios productos</option>
-              </select>
-              <span [class]="ui.ayuda">Cuenta las deudas que tiene en la cartera. El bot negocia un producto por llamada: con varios, el acuerdo lo cierra un asesor.</span>
-            </label>
+            @if (porProducto) {
+              <label class="flex flex-col gap-1">
+                <span [class]="ui.subetiqueta">A qué clientes llama</span>
+                <select [(ngModel)]="nuevaCola.filtroProductos" (ngModelChange)="recalcular()" [class]="ui.campo">
+                  <option [ngValue]="null">A todos</option>
+                  <option ngValue="UNO">Solo con un producto</option>
+                  <option ngValue="VARIOS">Solo con varios productos</option>
+                </select>
+                <span [class]="ui.ayuda">Cuenta las deudas que tiene en la cartera. El bot negocia un producto por llamada: con varios, el acuerdo lo cierra un asesor.</span>
+              </label>
+            }
           </div>
 
           @if (nuevaCola.idSubcartera) {

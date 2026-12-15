@@ -392,6 +392,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
   inquilinos: any[] = [];
   carteras: any[] = [];
   subcarteras: any[] = [];
+  /** La subcartera elegida trae una fila por deuda: solo ahí se puede filtrar por
+   *  cuántos productos tiene el cliente. Lo dice el backend desde Config. Cabeceras. */
+  porProducto = false;
   idInquilinoSel = 0;
   idCarteraSel = 0;
   armandoCola?: number;
@@ -2197,9 +2200,21 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * columnas— así que este es el primer momento en que se pueden pedir. Antes vivían
    * en un modal aparte que exigía la cola ya creada.
    */
+  /** Si esta subcartera se gestiona por producto. Al cambiarla se olvida el filtro:
+   *  dejarlo puesto mandaría al backend un alcance que esa cartera no entiende. */
+  private cargarPorProducto(idSubcartera: number): void {
+    this.porProducto = false;
+    this.nuevaCola.filtroProductos = null;
+    this.svc.getPorProducto(idSubcartera).subscribe({
+      next: (r) => (this.porProducto = !!r?.porProducto),
+      error: () => (this.porProducto = false),
+    });
+  }
+
   alElegirSubcartera(): void {
     if (!this.nuevaCola.idSubcartera) return;
     this.verEfectivas(this.nuevaCola.idSubcartera);
+    this.cargarPorProducto(this.nuevaCola.idSubcartera);
     this.cargarCampos(this.nuevaCola.idSubcartera);
     this.cargarMuestra();
     this.cargarEscalones();

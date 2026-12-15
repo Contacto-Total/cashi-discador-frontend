@@ -504,6 +504,12 @@ export class BotVozService {
   // todavía no existe. Colgarlos de `/colas/{id}` obligaba a guardar primero y volver
   // después por otro formulario.
 
+  /** Si la carga de esta subcartera trae una fila por deuda (Interbank, por CJ). */
+  getPorProducto(idSubcartera: number): Observable<{ porProducto: boolean }> {
+    return this.http.get<{ porProducto: boolean }>(
+      `${this.apiUrl}/subcarteras/${idSubcartera}/por-producto`);
+  }
+
   /** Por qué campos se puede segmentar esta subcartera. */
   getCampos(idInquilino: number, idCartera: number, idSubcartera: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/subcarteras/${idSubcartera}/campos`,
