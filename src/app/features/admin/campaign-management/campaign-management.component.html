@@ -19,12 +19,6 @@
         <lucide-angular name="users" [size]="18"></lucide-angular>
         <span>Administrar grupos</span>
       </button>
-      @if (contingenciaHabilitada) {
-        <button class="btn-create" routerLink="/admin/campaigns/contingencia">
-          <lucide-angular name="shield-alert" [size]="18"></lucide-angular>
-          <span>Campaña de contingencia</span>
-        </button>
-      }
       @if (puede('CREAR')) {
         <button class="btn-create" routerLink="/admin/campaigns/new">
           <lucide-angular name="plus-circle" [size]="18"></lucide-angular>
