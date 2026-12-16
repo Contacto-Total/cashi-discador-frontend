@@ -25,19 +25,24 @@ import { CmxIconComponent } from './cmx-icon.component';
         <div class="cmx-kpi-l">Meta del mes</div>
         <div class="cmx-kpi-v"><small>S/</small>{{ p.metaDelMes | appNumber:'1.2-2' }}</div>
         <div class="cmx-kpi-d">
-          @if (p.metaAjustada != null) { Ajustada solo para comisiones · reporte: S/ {{ p.metaGrupal | appNumber:'1.2-2' }} }
-          @else { Reporte de producción · interna }
+          @if (p.metaAjustada != null) { Cambiada para comisiones (en el reporte: S/ {{ p.metaGrupal | appNumber:'1.2-2' }}) }
+          @else { Del Reporte de Producción }
         </div>
       </div>
       <div class="cmx-kpi">
         <div class="cmx-kpi-l">{{ metrica().logrado }} total</div>
         <div class="cmx-kpi-v"><small>S/</small>{{ recaudoTotal() | appNumber:'1.2-2' }}</div>
-        <div class="cmx-kpi-d">{{ truncar2(porcentajeTotal()) | appNumber:'1.2-2' }} % de la meta · {{ supervisor() ? 'lo que mide el supervisor' : 'suma de los asesores' }}</div>
+        <div class="cmx-kpi-d">{{ truncar2(porcentajeTotal()) | appNumber:'1.2-2' }} % de la meta · {{ supervisor() ? 'lo que logró el equipo' : 'suma de los asesores' }}</div>
       </div>
       <div class="cmx-kpi">
         <div class="cmx-kpi-l">Meta por asesor</div>
-        <div class="cmx-kpi-v"><small>S/</small>{{ metaPorAsesor() | appNumber:'1.2-2' }}</div>
-        <div class="cmx-kpi-d">@if (conMetaPropia()) { {{ conMetaPropia() }} con meta propia o ingreso } @else { La misma para todos los asesores }</div>
+        @if (todosConMetaPropia(); as t) {
+          <div class="cmx-kpi-v">@if (t.unica != null) { <small>S/</small>{{ t.unica | appNumber:'1.2-2' }} } @else { Varía }</div>
+          <div class="cmx-kpi-d">{{ t.unica != null ? 'Todos con meta propia' : 'Cada asesor tiene su propia meta' }}</div>
+        } @else {
+          <div class="cmx-kpi-v"><small>S/</small>{{ metaPorAsesor() | appNumber:'1.2-2' }}</div>
+          <div class="cmx-kpi-d">@if (conMetaPropia()) { {{ conMetaPropia() }} con otra meta o solo parte del mes } @else { La misma para todos los asesores }</div>
+        }
       </div>
       <div class="cmx-kpi">
         <div class="cmx-kpi-l">A pagar</div>
@@ -55,7 +60,7 @@ import { CmxIconComponent } from './cmx-icon.component';
             <cmx-icon name="user-plus" [size]="15" /> Agregar participante
           </button>
         }
-        <span class="cmx-block-extra" [style.margin-left]="puedeAgregar() ? '0' : 'auto'">S/ {{ comisionAsesores() | appNumber:'1.2-2' }}</span>
+        <span class="cmx-block-extra" [style.margin-left]="puedeAgregar() ? '0' : 'auto'">Comisiones: S/ {{ comisionAsesores() | appNumber:'1.2-2' }}</span>
       </div>
       <div class="cmx-tw">
         <table class="cmx-table">
@@ -79,9 +84,9 @@ import { CmxIconComponent } from './cmx-icon.component';
                 <td class="who">
                   {{ a.nombre }}
                   <span class="cmx-role">Asesor</span>
-                  @if (a.metaManual != null) { <span class="cmx-tag cmx-tag-v" style="margin-top:3px">Meta propia · excepción</span> }
+                  @if (a.metaManual != null) { <span class="cmx-tag cmx-tag-v" style="margin-top:3px">Meta propia</span> }
                   @if (fechas(a); as f) { <span class="cmx-tag cmx-tag-v" style="margin-top:3px">{{ f }} · {{ a.diasHabiles }} de {{ p.diasHabiles }} días hábiles</span> }
-                  @if (!a.calculado) { <span class="cmx-tag cmx-tag-off" style="margin-top:3px">Entra al recalcular</span> }
+                  @if (!a.calculado) { <span class="cmx-tag cmx-tag-off" style="margin-top:3px">Aparece al recalcular</span> }
                 </td>
                 <td class="n">{{ a.metaIndividual | appNumber:'1.2-2' }}</td>
                 <td class="n">{{ a.logrado | appNumber:'1.2-2' }}</td>
@@ -98,7 +103,7 @@ import { CmxIconComponent } from './cmx-icon.component';
                       @if (b.siguiente; as s) {
                         <span class="cmx-gap-t">Faltan S/ {{ s.falta | appNumber:'1.0-0' }} para {{ s.desde }} %</span>
                       } @else {
-                        <span class="cmx-top-t">{{ p.escalaAcumulativa ? 'Todos los logros' : 'Nivel máximo' }}</span>
+                        <span class="cmx-top-t">Llegó al último nivel</span>
                       }
                     </div>
                   </div>
@@ -132,8 +137,8 @@ import { CmxIconComponent } from './cmx-icon.component';
     <section class="cmx-block cmx-enter" style="--i:2" aria-labelledby="cmx-res-sup">
       <div class="cmx-block-head">
         <h3 id="cmx-res-sup" class="cmx-block-title">Supervisor</h3>
-        <span class="cmx-block-desc">{{ reporte().periodo.tipoMetrica === 'CONTENCION' ? 'Comisiona sobre el capital de todos los clientes contenidos del mes' : reporte().periodo.grupo !== 'GENERAL' ? 'Comisiona sobre todos los pagos conciliados del mes de los clientes de ' + grupoInfo[reporte().periodo.grupo] + ' (según su periodo de compra)' : 'Comisiona sobre todos los pagos conciliados del mes, sumen o no a un asesor' }}, contra la meta del mes</span>
-        @if (supervisor(); as s) { <span class="cmx-block-extra">S/ {{ s.montoComision | appNumber:'1.2-2' }}</span> }
+        <span class="cmx-block-desc">Cobra según lo que logra todo el equipo frente a la meta del mes</span>
+        @if (supervisor(); as s) { <span class="cmx-block-extra">Comisión: S/ {{ s.montoComision | appNumber:'1.2-2' }}</span> }
       </div>
       @if (supervisor(); as s) {
         @let b = barra(s, 'SUPERVISOR');
@@ -241,6 +246,15 @@ export class ResultadosTabComponent {
   readonly diaMes = diaMes;
   readonly truncar2 = truncar2;
   readonly divisor = computed(() => this.reporte().periodo.divisorMeta ?? Math.max(this.asesores().length - this.conMetaPropia(), 1));
+  /** Todos los asesores con meta propia o fechas: la meta dividida no aplica a nadie. unica = si todas son iguales */
+  readonly todosConMetaPropia = computed(() => {
+    const a = this.asesores();
+    if (!a.length || this.conMetaPropia() < a.length) {
+      return null;
+    }
+    const metas = new Set(a.map(x => x.metaIndividual));
+    return { unica: metas.size === 1 ? a[0].metaIndividual : null };
+  });
   readonly metaPorAsesor = computed(() => this.reporte().periodo.metaDelMes / this.divisor());
   readonly porcentajeTotal = computed(() => {
     const meta = this.reporte().periodo.metaDelMes;

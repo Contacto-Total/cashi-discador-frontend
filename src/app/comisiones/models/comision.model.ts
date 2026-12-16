@@ -336,6 +336,10 @@ export interface VistaPeriodo {
   diasHabiles: number;
   /** Feriados del mes que caen de lunes a viernes (yyyy-mm-dd) */
   feriados: string[];
+  /** Se puede medir por contención (su tabla trae la fecha de contención). Sin el dato, se decide por nombre */
+  admiteContencion?: boolean;
+  /** Admite el Bono por PKM (su tabla marca a los clientes PKM: Tramo 3). Sin el dato, se asume que sí */
+  admitePkm?: boolean;
 }
 
 /** Lo que el sustento usa de la vista: el mes y hasta qué día entran los pagos */

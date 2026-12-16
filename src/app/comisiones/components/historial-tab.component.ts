@@ -50,7 +50,7 @@ const AUTOMATICO = 'Recálculo automático';
                       <b>{{ titulo(a) }}</b>
                       <span>{{ esAutomatico(a) ? 'Sistema' : (a.nombreCompleto || 'Usuario ' + a.idUsuario) }} · {{ a.fecha | appDateTime }}</span>
                     </div>
-                    @if (a.detalle) { <p>{{ a.detalle }}</p> }
+                    @if (a.detalle) { <p>{{ legible(a.detalle) }}</p> }
                   </li>
                 }
               </ol>
@@ -103,5 +103,21 @@ export class HistorialTabComponent {
       return a.estadoNuevo === 'CERRADO' ? 'Cerró el periodo' : 'Reabrió el periodo';
     }
     return ACCION_INFO[a.accion];
+  }
+
+  /**
+   * El detalle tal como lo guarda el backend, en palabras de usuario: sin «select», fechas dd/mm/aaaa y montos con
+   * separador de miles. Solo cambia cómo se muestra.
+   */
+  legible(detalle: string): string {
+    return detalle
+      .replace(/: select de (\d+) pagos conciliados \((\d+) suman\)/g, ': $1 pagos del banco ($2 suman)')
+      .replace(/, con fecha banco hasta el /g, ', hasta el ')
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})(T[\d:.]+)?\b/g, '$3/$2/$1')
+      .replace(/S\/ (\d+(?:\.\d+)?)/g, (_, n: string) => 'S/ ' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+      .replace(/: cuadre no aplicado\./g, ' (montos provisionales).')
+      .replace(/ \(INTERNA\)/g, ' (meta interna)')
+      .replace(/ \(SIP\)/g, ' (Meta SIP)')
+      .replace(/Advertencias: /g, 'Avisos: ');
   }
 }

@@ -4,7 +4,7 @@ import { AppNumberPipe } from '@/shared/pipes/format.pipes';
 import { ComisionesService } from '../services/comisiones.service';
 import { Observable, Subscription, catchError, forkJoin, of } from 'rxjs';
 import { ClienteContenido, DetalleComision, EscalaComision, LineaDesglose, PagoSustento, ReportePeriodo, VistaSustento } from '../models/comision.model';
-import { CUADRE_INFO, DiaDetalle, GRUPO_INFO, MESES, METRICA_INFO, MOTIVO_INFO, PARCIAL_EN_ESPERA, agruparContenidosPorDia, agruparPagosPorDia, agruparPorDia, diaMes, mensajeError, siguienteTramo, tramosDe, truncar2, fechasEnCartera } from '../comisiones.util';
+import { Paginado, CUADRE_INFO, DiaDetalle, GRUPO_INFO, MESES, METRICA_INFO, MOTIVO_INFO, PARCIAL_EN_ESPERA, agruparContenidosPorDia, agruparPagosPorDia, agruparPorDia, diaMes, mensajeError, nombreOferta, siguienteTramo, tramosDe, truncar2, fechasEnCartera } from '../comisiones.util';
 import { CmxIconComponent } from './cmx-icon.component';
 
 interface Persona {
@@ -52,40 +52,11 @@ function plural(n: number, uno: string, varios: string): string {
 
 const W = 780;
 const H = 270;
-const L = 44;
-const R = 118;
+const L = 58;
+const R = 18;
 const T = 16;
 const B = 28;
 
-/** Paginado en pantalla de una lista que ya llegó completa */
-class Paginado<T> {
-  readonly tamanos = [10, 15, 20];
-  readonly tamano = signal(10);
-  private readonly pedida = signal(1);
-  readonly total = computed(() => this.lista().length);
-  readonly paginas = computed(() => Math.max(1, Math.ceil(this.total() / this.tamano())));
-  /** La lista puede achicarse en un recálculo: la página no pasa de la última */
-  readonly pagina = computed(() => Math.min(this.pedida(), this.paginas()));
-  readonly desde = computed(() => this.total() ? (this.pagina() - 1) * this.tamano() + 1 : 0);
-  readonly hasta = computed(() => Math.min(this.pagina() * this.tamano(), this.total()));
-  readonly filas = computed(() => this.lista().slice(this.desde() - 1, this.hasta()));
-
-  constructor(private readonly lista: Signal<T[]>) {
-  }
-
-  cambiarTamano(valor: string): void {
-    this.tamano.set(Number(valor));
-    this.pedida.set(1);
-  }
-
-  mover(paso: number): void {
-    this.pedida.set(Math.min(Math.max(this.pagina() + paso, 1), this.paginas()));
-  }
-
-  reiniciar(): void {
-    this.pedida.set(1);
-  }
-}
 
 /**
  * Sustento del período por persona. En CONTENCION, el supervisor ve todos los clientes contenidos del mes
@@ -142,7 +113,7 @@ class Paginado<T> {
         <div class="cmx-who" role="group" aria-label="Persona">
           @for (p of personas(); track p.clave) {
             @if (p.esSupervisor) { <span class="cmx-who-sep" aria-hidden="true"></span> }
-            <button type="button" [class.is-sup]="p.esSupervisor" [attr.aria-pressed]="p.clave === seleccion()"
+            <button type="button" [class.is-sup]="p.esSupervisor" [attr.aria-pressed]="p.clave === persona().clave"
                     (click)="elegir(p.clave)">{{ p.nombre }}{{ p.esSupervisor ? ' · supervisor' : '' }}</button>
           }
         </div>
@@ -155,59 +126,99 @@ class Paginado<T> {
             <span class="cmx-block-desc">
               @if (p.esSupervisor) {
                 @if (porCapital()) {
-                  Suma el saldo capital asignado de todos los clientes CONTENIDO del mes, gestionados o no por su equipo.
-                  Meta del mes: S/ {{ p.meta | appNumber:'1.2-2' }}.
+                  Suma la deuda de todos los clientes contenidos del mes, los gestione quien sea. Meta: S/ {{ p.meta | appNumber:'1.2-2' }}.
                 } @else {
                   @if (cartera(); as c) {
-                    Suma todos los pagos conciliados del mes de los clientes de {{ c }} (según su periodo de compra), los gestione quien sea, incluidos los pagos voluntarios y los no asignados, contra la meta del mes (S/ {{ p.meta | appNumber:'1.2-2' }}). No suma los de clientes de la otra cartera.
+                    Suma todos los pagos del mes de los clientes de {{ c }}, los gestione quien sea. Meta: S/ {{ p.meta | appNumber:'1.2-2' }}.
                   } @else {
-                    Suma todos los pagos conciliados del mes de la subcartera, incluidos los pagos voluntarios, los no asignados y los de gestiones de quien no participa, contra la meta del mes (S/ {{ p.meta | appNumber:'1.2-2' }})
+                    Suma todos los pagos del mes de la subcartera, los gestione quien sea. Meta: S/ {{ p.meta | appNumber:'1.2-2' }}.
                   }
                 }
               } @else {
-                {{ metrica().acumulado }} contra su meta individual (S/ {{ p.meta | appNumber:'1.2-2' }}{{ p.metaPropia ? ', meta propia' : '' }}{{ p.ingreso ? ', ' + p.ingreso : '' }})
+                Su meta: S/ {{ p.meta | appNumber:'1.2-2' }}{{ p.metaPropia ? ' (meta cambiada)' : '' }}{{ p.ingreso ? ' · ' + p.ingreso : '' }}
               }
             </span>
           </div>
-          <div class="cmx-legend"><span><i></i>{{ metrica().acumulado }} por {{ p.esSupervisor && porCapital() ? 'fecha de contención' : 'fecha banco' }}</span></div>
+          <div class="cmx-reads is-top">
+            <div>
+              <div class="cmx-reads-l">Su meta</div>
+              <div class="cmx-reads-v">S/ {{ p.meta | appNumber:'1.2-2' }}</div>
+              <div class="cmx-reads-d">{{ p.esSupervisor ? 'La del mes, de todo el equipo' : p.metaPropia ? 'Meta cambiada' : p.ingreso ? 'Por los días que estuvo' : 'La meta del mes dividida' }}</div>
+            </div>
+            <div>
+              <div class="cmx-reads-l">{{ p.esSupervisor ? 'Logró el equipo' : 'Logró' }}</div>
+              <div class="cmx-reads-v">S/ {{ p.logrado | appNumber:'1.2-2' }}</div>
+              <div class="cmx-reads-d"><b>{{ truncar2(p.porcentaje) | appNumber:'1.2-2' }} %</b> de su meta</div>
+            </div>
+            <div>
+              <div class="cmx-reads-l">Nivel alcanzado</div>
+              <div class="cmx-reads-v">{{ p.nivel != null && p.comision ? p.nivel + ' % → S/ ' + (p.comision | appNumber:'1.2-2') : 'Ninguno' }}</div>
+              <div class="cmx-reads-d">
+                @if (siguiente(); as s) { Faltan S/ {{ s.falta | appNumber:'1.2-2' }} para {{ s.desde }} % } @else { Llegó al último nivel }
+              </div>
+            </div>
+            <div>
+              <div class="cmx-reads-l">A pagar</div>
+              <div class="cmx-reads-v">S/ {{ p.comision + p.bonos | appNumber:'1.2-2' }}</div>
+              <div class="cmx-reads-d">
+                Comisión S/ {{ p.comision | appNumber:'1.2-2' }}@if (p.bonos) { + bonos S/ {{ p.bonos | appNumber:'1.2-2' }} }
+              </div>
+            </div>
+          </div>
+          <div class="cmx-legend">
+            <span><i></i>{{ metrica().acumulado }} por {{ p.esSupervisor && porCapital() ? 'fecha de contención' : 'fecha de pago' }}</span>
+            @if (grafico(); as g) {
+              @if (g.lineas.length) {
+                <span><i class="is-tramo"></i>Niveles@if (g.compacto) {:@for (l of g.lineas; track l.desde) { <b [class.is-hit]="l.hit">{{ l.hit ? '✓' : '' }}{{ l.desde }} % → S/ {{ l.monto | appNumber:'1.0-0' }}</b> } } @else { de comisión (✓ = ya lo pasó)}</span>
+              }
+            }
+            @if (grafico()?.pendiente; as pe) { <span><i class="is-corte"></i>{{ p.esSupervisor && porCapital() ? 'Contenidos' : 'Pagos del banco' }} hasta el {{ pe.hasta }}</span> }
+          </div>
           <div style="padding:6px 14px 8px">
             @if (grafico(); as g) {
               <div class="cmx-ch-wrap">
               <svg class="cmx-chart" [attr.viewBox]="'0 0 ' + g.w + ' ' + g.h" role="img"
-                   [attr.aria-label]="'Avance de ' + p.nombre + ' sobre su meta por ' + (p.esSupervisor && porCapital() ? 'fecha de contención' : 'fecha banco')"
+                   [attr.aria-label]="'Avance de ' + p.nombre + ' sobre su meta por ' + (p.esSupervisor && porCapital() ? 'fecha de contención' : 'fecha de pago')"
                    (pointermove)="apuntar($event)" (pointerdown)="apuntar($event)" (pointerleave)="activo.set(null)">
                 <defs>
-                  <pattern id="cmx-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect width="6" height="6" fill="#F8FAFC" /><line x1="0" y1="0" x2="0" y2="6" stroke="#E2E8F0" stroke-width="3" />
-                  </pattern>
+                  <linearGradient id="cmx-ch-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#059669" stop-opacity=".22" />
+                    <stop offset="1" stop-color="#059669" stop-opacity="0" />
+                  </linearGradient>
                 </defs>
+                <!-- Rayas guía y eje Y -->
+                @for (e of g.ejeY; track e.v) {
+                  <line class="cmx-ch-grid" [class.is-base]="e.cero" [attr.x1]="g.l" [attr.x2]="g.xFin" [attr.y1]="e.y" [attr.y2]="e.y" />
+                  <text class="cmx-ch-axis" [attr.x]="g.l - 8" [attr.y]="e.y + 3.5" text-anchor="end">{{ e.v }} %</text>
+                }
+                @for (e of g.ejeX; track e.d) {
+                  <line class="cmx-ch-grid is-v" [attr.x1]="e.x" [attr.x2]="e.x" [attr.y1]="g.t" [attr.y2]="g.base" />
+                }
+                <!-- Días que el banco todavía no reporta -->
                 @if (g.pendiente; as pe) {
-                  <rect [attr.x]="pe.x" [attr.y]="g.t" [attr.width]="pe.w" [attr.height]="g.alto" fill="url(#cmx-hatch)" />
-                  <text class="cmx-ch-axis" [attr.x]="pe.x + pe.w / 2" [attr.y]="g.base - 8" text-anchor="middle">{{ p.esSupervisor && porCapital() ? 'sin nuevos contenidos' : 'aún sin pagos' }}</text>
+                  <rect class="cmx-ch-pend" [attr.x]="pe.x" [attr.y]="g.t" [attr.width]="pe.w" [attr.height]="g.alto" />
+                  <line class="cmx-ch-corte is-pend" [attr.x1]="pe.x" [attr.x2]="pe.x" [attr.y1]="g.t" [attr.y2]="g.base" />
                 }
                 @for (z of g.fuera; track z.titulo) {
                   <rect class="cmx-ch-zona" [attr.x]="z.x" [attr.y]="g.t" [attr.width]="z.w" [attr.height]="g.alto" />
                   <line class="cmx-ch-corte" [attr.x1]="z.corte" [attr.x2]="z.corte" [attr.y1]="g.t" [attr.y2]="g.base" />
                   <text class="cmx-ch-zona-t" [attr.x]="z.x + z.w / 2" [attr.y]="g.t + 12" text-anchor="middle">{{ z.titulo }}</text>
                 }
-                @if (g.lineas.length) {
-                  <text class="cmx-ch-label is-title" [attr.x]="g.xFin + 6" [attr.y]="g.yTitulo">Metas comisionales</text>
-                }
+                <!-- Niveles de comisión -->
                 @for (l of g.lineas; track l.desde) {
                   <line class="cmx-ch-tramo" [class.is-hit]="l.hit" [attr.x1]="g.l" [attr.x2]="g.xFin" [attr.y1]="l.y" [attr.y2]="l.y" />
-                  <text class="cmx-ch-label" [class.is-hit]="l.hit" [attr.x]="g.xFin + 6" [attr.y]="l.yEtiqueta + 3.5">{{ l.desde }} % · S/ {{ l.monto | appNumber:'1.0-0' }}</text>
-                }
-                @for (e of g.ejeY; track e.v) {
-                  <text class="cmx-ch-axis" [attr.x]="g.l - 6" [attr.y]="e.y + 3" text-anchor="end">{{ e.v }} %</text>
+                  @if (!g.compacto) {
+                  <text class="cmx-ch-label" [class.is-hit]="l.hit" [attr.x]="g.l + 8" [attr.y]="l.yEtiqueta - 5">{{ l.hit ? '✓ ' : '' }}{{ l.desde }} % · S/ {{ l.monto | appNumber:'1.0-0' }}</text>
+                  }
                 }
                 @for (e of g.ejeX; track e.d) {
-                  <text class="cmx-ch-axis" [class.is-fuera]="e.fuera" [attr.x]="e.x" [attr.y]="g.h - 9" text-anchor="middle">{{ e.t }}</text>
+                  <text class="cmx-ch-axis" [class.is-fuera]="e.fuera" [class.is-hoy]="e.hoy" [attr.x]="e.x" [attr.y]="g.h - 8" text-anchor="middle">{{ e.t }}</text>
                 }
-                <line class="cmx-ch-grid" [attr.x1]="g.l" [attr.x2]="g.xFin" [attr.y1]="g.base" [attr.y2]="g.base" />
                 @if (g.linea) {
                   <path class="cmx-ch-area" [attr.d]="g.area" />
                   <path class="cmx-ch-line" [attr.d]="g.linea" />
-                  <circle class="cmx-ch-dot" [attr.cx]="g.fin.x" [attr.cy]="g.fin.y" r="4" />
+                  <circle class="cmx-ch-dot" [attr.cx]="g.fin.x" [attr.cy]="g.fin.y" r="4.5" />
+                  <text class="cmx-ch-fin" [attr.x]="g.fin.x - 9" [attr.y]="g.fin.y < g.t + 22 ? g.fin.y + 18 : g.fin.y - 10" text-anchor="end">{{ truncar2(p.porcentaje) | appNumber:'1.2-2' }} %</text>
                 }
                 @if (punto(); as pt) {
                   <line class="cmx-ch-guide" [attr.x1]="pt.x" [attr.x2]="pt.x" [attr.y1]="g.t" [attr.y2]="g.base" />
@@ -218,7 +229,7 @@ class Paginado<T> {
                 @let d = pt.dia;
                 <div class="cmx-ch-tip" role="status" [class.is-left]="pt.x > g.w * .6" [class.is-below]="pt.y < g.h * .35"
                      [style.left.%]="pt.x / g.w * 100" [style.top.%]="pt.y / g.h * 100">
-                  <b>{{ diaMes(d.fecha) }}</b>
+                  <b>{{ diaSemana(d.fecha) }} {{ diaMes(d.fecha) }}</b>
                   @if (d.clientes) {
                     <span>{{ d.clientes.length }} {{ d.clientes.length === 1 ? 'cliente contenido' : 'clientes contenidos' }} · capital S/ {{ d.monto | appNumber:'1.2-2' }}</span>
                     @if (d.etiqueta) { <span class="is-soft">{{ d.etiqueta }}</span> }
@@ -226,44 +237,23 @@ class Paginado<T> {
                     <span>{{ pt.contenidos }} {{ pt.contenidos === 1 ? 'cliente contenido' : 'clientes contenidos' }} · capital S/ {{ d.monto | appNumber:'1.2-2' }}</span>
                     <span class="is-soft">Ese día pagaron S/ {{ pt.pagado | appNumber:'1.2-2' }} ({{ d.pagos.length }} {{ d.pagos.length === 1 ? 'pago' : 'pagos' }})</span>
                   } @else {
-                    <span>{{ pt.pagos }} {{ pt.pagos === 1 ? 'pago' : 'pagos' }} · S/ {{ d.monto | appNumber:'1.2-2' }}</span>
+                    <span>Ese día: {{ pt.pagos }} {{ pt.pagos === 1 ? 'pago' : 'pagos' }} por S/ {{ d.monto | appNumber:'1.2-2' }}</span>
                   }
                   @if (pt.fuera) { <span class="is-soft">{{ pt.fuera }}</span> }
-                  <span>Acumulado S/ {{ d.acumulado | appNumber:'1.2-2' }} · {{ truncar2(d.porcentaje) | appNumber:'1.2-2' }} %</span>
+                  <span>Lleva S/ {{ d.acumulado | appNumber:'1.2-2' }} de S/ {{ p.meta | appNumber:'1.2-2' }} · <b>{{ truncar2(d.porcentaje) | appNumber:'1.2-2' }} %</b></span>
+                  @let nv = nivelAl(p, d.porcentaje ?? 0, d.acumulado);
+                  <span [class.is-ok]="nv.alcanzado">{{ nv.actual }}</span>
+                  @if (nv.siguiente) { <span class="is-soft">{{ nv.siguiente }}</span> }
                 </div>
               }
               </div>
             }
           </div>
-          <div class="cmx-reads">
-            <div>
-              <div class="cmx-reads-l">Lleva</div>
-              <div class="cmx-reads-v">{{ truncar2(p.porcentaje) | appNumber:'1.2-2' }} %</div>
-              <div class="cmx-reads-d">S/ {{ p.logrado | appNumber:'1.2-2' }} de S/ {{ p.meta | appNumber:'1.2-2' }}</div>
-            </div>
-            <div>
-              <div class="cmx-reads-l">Nivel de comisión</div>
-              <div class="cmx-reads-v">{{ p.nivel != null && p.comision ? p.nivel + ' %' : '—' }}</div>
-              <div class="cmx-reads-d">
-                @if (siguiente(); as s) { Faltan S/ {{ s.falta | appNumber:'1.2-2' }} para {{ s.desde }} % } @else { Nivel máximo }
-              </div>
-            </div>
-            <div>
-              <div class="cmx-reads-l">A pagar</div>
-              <div class="cmx-reads-v">S/ {{ p.comision + p.bonos | appNumber:'1.2-2' }}</div>
-              <div class="cmx-reads-d">
-                Comisión S/ {{ p.comision | appNumber:'1.2-2' }}@if (p.bonos) { + bonos S/ {{ p.bonos | appNumber:'1.2-2' }} } ·
-                @if (p.esSupervisor && porCapital()) {
-                  sustento de {{ contenidos().length }} clientes contenidos
-                } @else if (vista().pagos.ultimaFechaBanco; as u) { con los pagos conciliados hasta el {{ diaMes(u) }} } @else { sin pagos conciliados }
-              </div>
-            </div>
-          </div>
           @if (mostrarDesglose() && p.desglose.length) {
             @let bonos = vistaDesglose() === 'BONO';
             <div class="cmx-brk">
               <div class="cmx-block-head" style="border-bottom:1px solid var(--cmx-line)">
-                <span class="cmx-block-title">Cómo se arma lo que cobra</span>
+                <span class="cmx-block-title">Detalle de lo que cobra</span>
                 <span class="cmx-block-desc">{{ bonos ? 'aparte de la comisión' : tituloDesglose(p) }}</span>
                 <span class="cmx-segctl cmx-brk-sel" role="group" aria-label="Qué parte ver">
                   <button type="button" [attr.aria-pressed]="!bonos" (click)="vistaDesglose.set('COMISION')">Comisiones · S/ {{ p.comision | appNumber:'1.2-2' }}</button>
@@ -311,9 +301,9 @@ class Paginado<T> {
             <h3 id="cmx-sus-dias" class="cmx-block-title">Día a día</h3>
             <span class="cmx-block-desc">
               @if (p.esSupervisor && porCapital()) {
-                Por fecha de contención. Los que ya venían contenidos se muestran en el día 1 del mes.
+                Por fecha de contención. Los que ya venían contenidos aparecen el día 1.
               } @else {
-                Por fecha banco (FEC_ULT_PAGO en Financiera OH, fecha de pago en BCP)@if (porCapital()) {. Cada cliente contenido suma su capital asignado el día de su primer pago del mes }
+                Por fecha de pago.@if (porCapital()) { Cada cliente contenido suma su deuda el día de su primer pago. }
               }
             </span>
           </div>
@@ -332,7 +322,7 @@ class Paginado<T> {
             <table class="cmx-table">
               <thead>
                 <tr>
-                  <th scope="col">{{ p.esSupervisor && porCapital() ? 'Fecha de contención' : 'Fecha banco' }}</th>
+                  <th scope="col">{{ p.esSupervisor && porCapital() ? 'Fecha de contención' : 'Fecha de pago' }}</th>
                   <th scope="col" class="n">{{ porCapital() ? 'Capital del día' : 'Monto del día' }}</th>
                   <th scope="col" class="n">Acumulado</th>
                   <th scope="col" class="n">% de la meta</th>
@@ -381,13 +371,13 @@ class Paginado<T> {
                               <table class="cmx-table">
                                 <thead>
                                   <tr>
-                                    <th scope="col">Origen</th>
+                                    <th scope="col">Banco</th>
                                     <th scope="col">Asesor</th>
                                     <th scope="col">Cliente</th>
                                     <th scope="col">DNI y celular</th>
-                                    <th scope="col" class="n">Gestión</th>
+                                    <th scope="col" class="n">N° gestión</th>
                                     <th scope="col" class="n">Monto</th>
-                                    <th scope="col">Al asesor</th>
+                                    <th scope="col">¿Suma al asesor?</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -401,7 +391,7 @@ class Paginado<T> {
                                       <td class="n">{{ pg.montoAplicado | appNumber:'1.2-2' }}</td>
                                       <td [class.na]="pg.motivoExclusion" [attr.title]="detalleCuadre(pg)">
                                         {{ pg.motivoExclusion ? 'No suma: ' + motivo(pg) : 'Suma' }}
-                                        @if (esParcial(pg)) { <span class="cmx-src is-warn" [title]="TITULO_PARCIAL">parcial en espera</span> }
+                                        @if (esParcial(pg)) { <span class="cmx-src is-warn" [title]="TITULO_PARCIAL">pago incompleto</span> }
                                       </td>
                                     </tr>
                                   }
@@ -414,19 +404,19 @@ class Paginado<T> {
                               <thead>
                                 <tr>
                                   <th scope="col">Hora</th>
-                                  <th scope="col">Origen</th>
+                                  <th scope="col">Banco</th>
                                   @if (p.esSupervisor) { <th scope="col">Asesor</th> }
                                   <th scope="col">Cliente</th>
                                   <th scope="col">DNI y celular</th>
-                                  <th scope="col" class="n">Gestión</th>
+                                  <th scope="col" class="n">N° gestión</th>
                                   <th scope="col" class="n">Cuota</th>
                                   @if (porCapital()) {
-                                    <th scope="col">PDP</th>
-                                    <th scope="col" class="n">Monto origen</th>
-                                    <th scope="col" class="n">Monto PDP</th>
-                                    <th scope="col">Contuvo</th>
+                                    <th scope="col">Oferta</th>
+                                    <th scope="col" class="n">Monto de la oferta</th>
+                                    <th scope="col" class="n">Monto prometido</th>
+                                    <th scope="col">Fecha de contención</th>
                                     <th scope="col" class="n">Pagado</th>
-                                    <th scope="col" class="n">SLD capital asig.</th>
+                                    <th scope="col" class="n">Capital que suma</th>
                                   } @else {
                                     <th scope="col" class="n">Monto</th>
                                   }
@@ -442,7 +432,7 @@ class Paginado<T> {
                                     @if (p.esSupervisor) { <td>{{ pg.nombreAsesor }}</td> }
                                     <td>
                                       <ng-container *ngTemplateOutlet="marcado; context: { $implicit: pg.nombreCliente || '—', campo: 'nombre' }" />
-                                      @if (esParcial(pg)) { <span class="cmx-src is-warn" [title]="TITULO_PARCIAL">parcial en espera</span> }
+                                      @if (esParcial(pg)) { <span class="cmx-src is-warn" [title]="TITULO_PARCIAL">pago incompleto</span> }
                                     </td>
                                     <td class="n" style="text-align:left"><ng-container *ngTemplateOutlet="dniCelular; context: { $implicit: pg }" /></td>
                                     <td class="n">{{ pg.idGestion }}</td>
@@ -450,15 +440,15 @@ class Paginado<T> {
                                     @if (porCapital()) {
                                       @let suma = d.sumas.get(pg.conciliacionId) ?? 0;
                                       @let montoLibre = !pg.origenPdp && pg.montoBase == null;
-                                      <td [attr.title]="montoLibre ? 'El asesor registró la PDP como excepción con monto libre (sin campo base)' : null">{{ montoLibre ? 'Excepción monto libre' : pg.origenPdp || '—' }}</td>
+                                      <td [attr.title]="montoLibre ? 'El asesor registró la promesa con un monto libre, sin usar una oferta de la cartera' : null">{{ montoLibre ? 'Monto libre' : nombreOferta(pg.origenPdp) }}</td>
                                       <td class="n">{{ montoLibre ? 'No aplica' : pg.montoBase != null ? (pg.montoBase | appNumber:'1.2-2') : '—' }}</td>
                                       <td class="n" [attr.title]="pg.baja30 != null ? 'Baja 30: S/ ' + (pg.baja30 | appNumber:'1.2-2') + ' (' + pg.baja30Fuente + ')' : null">{{ pg.montoPromesa != null ? (pg.montoPromesa | appNumber:'1.2-2') : '—' }}</td>
                                       <td class="n" style="text-align:left">{{ pg.fechaContencion ? diaMes(pg.fechaContencion) : '—' }}</td>
                                       <td class="n" style="color:var(--cmx-ink-3)">{{ pg.recaudo ?? 0 | appNumber:'1.2-2' }}</td>
                                       <td class="n" [class.na]="suma <= 0">
                                         @if (suma > 0) { {{ suma | appNumber:'1.2-2' }} }
-                                        @else if (yaSumo(pg)) { <span title="Su capital ya sumó con su primer pago del mes">ya sumó</span> }
-                                        @else { <span title="El cliente no tiene SLD_CAPITAL_ASIG en la tabla dinámica">sin capital</span> }
+                                        @else if (yaSumo(pg)) { <span title="Su capital ya se sumó con su primer pago del mes; no se suma dos veces">ya sumó</span> }
+                                        @else { <span title="El banco no envió el capital de este cliente en la cartera">sin capital</span> }
                                       </td>
                                     } @else {
                                       <td class="n">{{ pg.recaudo ?? 0 | appNumber:'1.2-2' }}</td>
@@ -489,7 +479,7 @@ class Paginado<T> {
                       </td>
                     </tr>
                   } @else {
-                    <tr><td colspan="6" class="empty">{{ p.esSupervisor && porCapital() ? 'No hay clientes contenidos en la tabla de este periodo.' : p.esSupervisor ? 'Todavía no hay pagos conciliados en este periodo.' : 'Todavía no hay pagos que sumen en este periodo.' }}</td></tr>
+                    <tr><td colspan="6" class="empty">{{ p.esSupervisor && porCapital() ? 'El banco todavía no marcó clientes contenidos este mes.' : p.esSupervisor ? 'Todavía no hay pagos este mes.' : 'Todavía no hay pagos que sumen en este periodo.' }}</td></tr>
                   }
                 }
               </tbody>
@@ -523,7 +513,7 @@ class Paginado<T> {
                       <td class="n">{{ cliente.capitalAsignado ?? 0 | appNumber:'1.2-2' }}</td>
                     </tr>
                   } @empty {
-                    <tr><td colspan="4" class="empty">{{ criterio() ? 'Ningún cliente contenido coincide con el filtro.' : 'No hay clientes contenidos en la tabla de este periodo.' }}</td></tr>
+                    <tr><td colspan="4" class="empty">{{ criterio() ? 'Ningún cliente contenido coincide con el filtro.' : 'El banco todavía no marcó clientes contenidos este mes.' }}</td></tr>
                   }
                 </tbody>
               </table>
@@ -538,13 +528,13 @@ class Paginado<T> {
               <h3 id="cmx-sus-nosuman" class="cmx-block-title">Pagos que no suman{{ p.esSupervisor && !porCapital() && !cartera() ? ' a los asesores' : '' }} ({{ criterio() ? noSumanVista().length + ' de ' + noSuman().length : noSuman().length }})</h3>
               <span class="cmx-block-desc">
                 @if (p.esSupervisor && porCapital()) {
-                  Conciliados en el mes, pero no suman capital a los asesores. Los motivos de contención siguen contando para su meta de pagos.
+                  Pagos del mes que no suman a los asesores, con su motivo. Igual cuentan para su meta de pagos.
                 } @else if (p.esSupervisor && cartera()) {
-                  Conciliados en el mes, pero el cliente no es de {{ cartera() }} (es de la otra cartera o no tiene un periodo de compra único): no suman a tu logrado como supervisor.
+                  Pagos del mes de clientes que no son de {{ cartera() }}: no suman a lo tuyo como supervisor.
                 } @else if (p.esSupervisor) {
-                  Conciliados en el mes, pero no suman al recaudo de los asesores. Estos pagos sí suman a tu logrado como supervisor.
+                  Pagos del mes que no suman a los asesores. A ti, como supervisor, sí te suman.
                 } @else {
-                  Conciliados en el mes, pero no suman {{ porCapital() ? 'capital' : 'al recaudo' }}@if (porCapital()) {. Los de clientes que no contuvo siguen contando para la meta de pagos }
+                  Pagos del mes que no te suman, con su motivo.@if (porCapital()) { Igual cuentan para tu meta de pagos. }
                 }
               </span>
             </div>
@@ -552,17 +542,17 @@ class Paginado<T> {
               <table class="cmx-table">
                 <thead>
                   <tr>
-                    <th scope="col">Fecha banco</th>
+                    <th scope="col">Fecha de pago</th>
                     @if (p.esSupervisor) { <th scope="col">Asesor</th> }
                     <th scope="col">Cliente</th>
                     <th scope="col">DNI y celular</th>
-                    <th scope="col" class="n">Gestión</th>
-                    <th scope="col">Fecha PDP</th>
+                    <th scope="col" class="n">N° gestión</th>
+                    <th scope="col">Fecha de la promesa</th>
                     <th scope="col" class="n">Monto</th>
                     @if (porCapital()) {
-                      <th scope="col" class="n">Monto PDP</th>
+                      <th scope="col" class="n">Monto prometido</th>
                       <th scope="col" class="n">Baja 30</th>
-                      <th scope="col">Contuvo</th>
+                      <th scope="col">Fecha de contención</th>
                     }
                     <th scope="col">Motivo</th>
                   </tr>
@@ -947,6 +937,17 @@ export class SustentoTabComponent {
 
   /** Geometría del gráfico: eje X en días del mes, eje Y en % de la meta de la persona */
   readonly grafico = computed(() => {
+    /** Marcas del eje Y con paso redondo (50, 100, 500, 1,000…): unas 4, sin amontonarse */
+    const ejeY = (tope: number): number[] => {
+      const bruto = tope / 4;
+      const pot = 10 ** Math.floor(Math.log10(bruto));
+      const paso = [1, 2, 2.5, 5, 10].map(m => m * pot).find(m => m >= bruto) ?? 10 * pot;
+      const marcas: number[] = [];
+      for (let v = 0; v <= tope + 1e-9; v += paso) {
+        marcas.push(Math.round(v));
+      }
+      return marcas;
+    };
     const p = this.persona();
     const v = this.vista();
     if (!p) {
@@ -974,11 +975,8 @@ export class SustentoTabComponent {
     const base = y(0);
 
     const lineas = niveles.map(t => ({ desde: t.porcentajeDesde, monto: t.montoComision, y: y(t.porcentajeDesde), yEtiqueta: y(t.porcentajeDesde), hit: (p.porcentaje ?? 0) >= t.porcentajeDesde }));
-    for (let i = 1; i < lineas.length; i++) {
-      if (lineas[i - 1].yEtiqueta - lineas[i].yEtiqueta < 11) {
-        lineas[i].yEtiqueta = lineas[i - 1].yEtiqueta - 11;
-      }
-    }
+    // Si los niveles quedan pegados entre sí o al 0 (porcentajes muy altos), sus montos van en la leyenda
+    const compacto = lineas.some((l, i) => i > 0 && lineas[i - 1].y - l.y < 14) || (lineas.length > 0 && base - lineas[0].y < 16);
 
     const puntos: [number, number][] = [];
     const porDia: { x: number; y: number; dia: DiaDetalle }[] = [];
@@ -994,6 +992,7 @@ export class SustentoTabComponent {
     const fin = puntos.length ? { x: puntos[puntos.length - 1][0], y: puntos[puntos.length - 1][1] } : { x: 0, y: 0 };
 
     const mesActual = ultimo > 0 && ultimo < diasMes;
+    const dd = (d: number) => String(d).padStart(2, '0') + '/' + String(v.mes).padStart(2, '0');
     const corto = (fecha: string) => MESES[Number(fecha.slice(5, 7)) - 1].slice(0, 3).toUpperCase() + '.';
     const fuera: { x: number; w: number; corte: number; titulo: string }[] = [];
     const ejeFuera: { d: number; x: number; t: string; fuera: boolean }[] = [];
@@ -1011,18 +1010,19 @@ export class SustentoTabComponent {
     return {
       w: W, h: H, l: L, t: T, base, alto: H - T - B, xFin: W - R,
       lineas,
-      yTitulo: Math.max(Math.min(...lineas.map(l => l.yEtiqueta)) - 12, 10),
+      compacto,
       porDia,
-      ejeY: [0, 50, 100].map(val => ({ v: val, y: y(val) })),
+      ejeY: ejeY(maxP / 1.06).map(val => ({ v: val.toLocaleString('en-US'), y: y(val), cero: val === 0 })),
       ejeX: [
         // Si una fecha de fuera queda pegada a una del mes (01/10 junto al 30/09), se muestra solo la de fuera
         ...[1, 8, 15, 22, diasMes]
-          .filter(d => ejeFuera.every(e => Math.abs(e.x - x(d)) >= 34))
-          .map(d => ({ d, x: x(d), t: String(d).padStart(2, '0') + '/' + String(v.mes).padStart(2, '0'), fuera: false })),
-        ...ejeFuera
+          .filter(d => ejeFuera.every(e => Math.abs(e.x - x(d)) >= 34) && (!mesActual || Math.abs(x(ultimo) - x(d)) >= 34))
+          .map(d => ({ d, x: x(d), t: dd(d), fuera: false, hoy: false })),
+        ...ejeFuera.map(e => ({ ...e, hoy: false })),
+        ...(mesActual ? [{ d: ultimo + 0.01, x: x(ultimo), t: dd(ultimo), fuera: false, hoy: true }] : [])
       ],
       fuera,
-      pendiente: mesActual ? { x: x(ultimo + 0.5), w: x(diasMes) - x(ultimo + 0.5) } : null,
+      pendiente: mesActual ? { x: x(ultimo), w: x(diasMes) - x(ultimo), hasta: dd(ultimo) } : null,
       linea: puntos.length ? linea : '',
       area: puntos.length ? linea + ' L' + fin.x.toFixed(1) + ' ' + base.toFixed(1) + ' Z' : '',
       fin
@@ -1093,7 +1093,10 @@ export class SustentoTabComponent {
     return pg.motivoExclusion ? MOTIVO_INFO[pg.motivoExclusion] ?? pg.motivoExclusion : '';
   }
 
-  readonly TITULO_PARCIAL = 'Llegó menos de lo registrado; su grupo sigue abierto. Suma, pero hay que revisarlo';
+  readonly TITULO_PARCIAL = 'El banco reportó menos de lo registrado. Suma, pero hay que revisarlo';
+
+  /** Nombre legible de la oferta de la cartera de la que salió el monto de la promesa */
+  readonly nombreOferta = nombreOferta;
 
   /** Por qué el cliente no cuadra con el consolidado (título de la celda); null si cuadra o no se revisó */
   detalleCuadre(pg: PagoSustento): string | null {
@@ -1144,4 +1147,24 @@ export class SustentoTabComponent {
     return banco === 'FINANCIERA_OH' ? 'FOH' : banco || '—';
   }
 
+
+  /** 12/11 → «jue.» para el detalle del gráfico */
+  diaSemana(iso: string): string {
+    const d = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+    return ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.'][d.getDay()];
+  }
+
+  /** En qué nivel de la escala iba ese día y cuánto le faltaba para el siguiente */
+  nivelAl(p: { tramos: { porcentajeDesde: number; montoComision: number }[]; meta: number | null }, pct: number, acumulado: number):
+    { actual: string; siguiente: string | null; alcanzado: boolean } {
+    const niveles = [...p.tramos].filter(t => t.porcentajeDesde > 0).sort((a, b) => a.porcentajeDesde - b.porcentajeDesde);
+    const hecho = niveles.filter(t => pct >= t.porcentajeDesde).pop();
+    const prox = niveles.find(t => pct < t.porcentajeDesde);
+    const fmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return {
+      actual: hecho ? `Ya pasó el ${hecho.porcentajeDesde} %: cobra S/ ${fmt(hecho.montoComision)}` : 'Todavía no llega a ningún nivel',
+      siguiente: prox && p.meta ? `Le faltan S/ ${fmt(Math.max(p.meta * prox.porcentajeDesde / 100 - acumulado, 0))} para el ${prox.porcentajeDesde} % (S/ ${fmt(prox.montoComision)})` : null,
+      alcanzado: !!hecho
+    };
+  }
 }

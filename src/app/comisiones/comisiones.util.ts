@@ -1,3 +1,4 @@
+import { Signal, computed, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { saveAs } from 'file-saver';
 import {
@@ -89,38 +90,40 @@ export function estadoDeVista(vista: VistaPeriodo): EstadoVista {
   return estadoVista(vista.reporte?.periodo.estado, vista.pagos.cantidad);
 }
 
-export const METRICA_INFO: Record<TipoMetrica, { etiqueta: string; logrado: string; acumulado: string; descripcion: string }> = {
+export const METRICA_INFO: Record<TipoMetrica, { etiqueta: string; logrado: string; acumulado: string; descripcion: string; ejemplos: string[] }> = {
   RECAUDO: {
     etiqueta: 'Recaudo',
     logrado: 'Recaudo',
     acumulado: 'Recaudo acumulado',
-    descripcion: 'Todo lo que pagan los clientes: cada pago conciliado suma su monto. Supervisor: suma todos los pagos conciliados del mes de la subcartera, incluidos los pagos voluntarios, los no asignados y los de gestiones de quien no participa. En Tramo Propio, solo los de los clientes de su cartera según su periodo de compra (el menor es CP Antigua, el otro CP Nueva), los gestione quien sea.'
+    descripcion: 'Cuenta lo que paga el cliente.',
+    ejemplos: ['Debe S/ 8,000 y paga S/ 450 → suma S/ 450']
   },
   CONTENCION: {
     etiqueta: 'Contención',
     logrado: 'Contención',
     acumulado: 'Contención acumulada',
-    descripcion: 'Asesor: cada cliente que contiene suma su saldo capital asignado, una sola vez; la PDP es del día de la contención o antes y cubre la baja 30. Supervisor: suma el saldo capital asignado de todos los clientes CONTENIDO del mes, gestionados o no por su equipo.'
+    descripcion: 'Cuenta toda la deuda, si el cliente paga su baja 30 (lo mínimo para no empeorar de tramo).',
+    ejemplos: ['Debe S/ 8,000 y paga su baja 30 (S/ 450) → suma S/ 8,000', 'Paga menos de S/ 450 → suma S/ 0']
   }
 };
 
 /** Por qué un pago no suma, como se muestra */
 export const MOTIVO_INFO: Record<MotivoExclusion, string> = {
-  PAGO_SISTEMA: 'Pago voluntario (registrado por el supervisor)',
+  PAGO_SISTEMA: 'Pago sin gestión (lo registró el supervisor)',
   GESTION_ANULADA: 'Gestión anulada',
-  NO_CUADRA: 'Cliente no cuadra en el consolidado',
-  SUPERVISOR_NO_ASIGNA: 'El supervisor no lo asignó al asesor',
-  USUARIO_EXCLUIDO: 'Usuario excluido',
-  AGENTE_NO_PARTICIPANTE: 'La gestión es de alguien que no participa',
-  PARTICIPANTE_QUITADO: 'Participante quitado',
-  NO_CONTENIDO: 'Cliente no contenido',
-  YA_CONTENIDO: 'Cliente ya venía contenido',
-  PDP_DESPUES_CONTENCION: 'PDP después de la contención',
-  SIN_BAJA30: 'Cliente sin baja 30',
-  PDP_MENOR_BAJA30: 'PDP menor a la baja 30',
+  NO_CUADRA: 'El pago no cuadra con el reporte mensual del banco',
+  SUPERVISOR_NO_ASIGNA: 'El supervisor no se lo asignó al asesor',
+  USUARIO_EXCLUIDO: 'Persona excluida del cálculo',
+  AGENTE_NO_PARTICIPANTE: 'Lo gestionó alguien que no participa este mes',
+  PARTICIPANTE_QUITADO: 'Persona quitada del periodo',
+  NO_CONTENIDO: 'El banco no lo marcó como contenido',
+  YA_CONTENIDO: 'Ya estaba contenido desde antes',
+  PDP_DESPUES_CONTENCION: 'La promesa se hizo después de que se contuvo',
+  SIN_BAJA30: 'El banco no envió su baja 30',
+  PDP_MENOR_BAJA30: 'La promesa fue menor a su baja 30',
   CLIENTE_OTRA_CARTERA: 'Cliente de la otra cartera',
-  CLIENTE_DOS_CARTERAS: 'Cliente con cuentas en las dos carteras',
-  CLIENTE_SIN_CARTERA: 'Cliente sin periodo de compra'
+  CLIENTE_DOS_CARTERAS: 'Tiene deudas en las dos carteras',
+  CLIENTE_SIN_CARTERA: 'No se sabe a qué cartera pertenece (sin periodo de compra)'
 };
 
 /** Por qué un cliente no cuadra contra el consolidado mensual del banco (ver BcpConsolidadoService) */
@@ -277,9 +280,9 @@ export function siguienteTramo(
 // ==================== METAS DE CANTIDAD Y BONOS ====================
 
 export const TIPOS_META: { tipo: TipoMetaCantidad; nombre: string; descripcion: string; unidad: string }[] = [
-  { tipo: 'GESTIONES', nombre: 'Meta de gestiones', descripcion: 'Gestiones (tipificaciones) que registró en el mes', unidad: 'gest.' },
+  { tipo: 'GESTIONES', nombre: 'Meta de gestiones', descripcion: 'Llamadas o contactos que registró en el mes', unidad: 'gest.' },
   { tipo: 'PDP', nombre: 'Meta de PDP', descripcion: 'Promesas de pago que realizó en el mes', unidad: 'PDP' },
-  { tipo: 'PAGOS', nombre: 'Meta de pagos', descripcion: 'Pagos conciliados (concretados) de sus gestiones en el mes', unidad: 'pagos' },
+  { tipo: 'PAGOS', nombre: 'Meta de pagos', descripcion: 'Pagos de sus clientes que se confirmaron en el mes', unidad: 'pagos' },
   { tipo: 'META', nombre: 'Meta de %MET%', descripcion: 'Llegar al 100 % de su meta individual', unidad: '' }
 ];
 
@@ -290,10 +293,14 @@ export const TIPOS_BONO: Record<TipoBono, string> = {
   SIP: 'Bono SIP'
 };
 
-/** Solo fuera de Tramo Propio: Cartera Propia no tiene Bono SIP ni sobrecumplimiento (REQ-092) */
-export function soloFueraDeTramoPropio(tipo: TipoBono | null | undefined): boolean {
-  return tipo === 'SIP' || tipo === 'SOBRE';
-}
+/** Qué es cada bono, en una línea */
+export const DESCRIPCION_BONO: Record<TipoBono, string> = {
+  LTD: 'Premio según cuántas LTD del mes corresponden (se revisan en Cruce).',
+  PKM: 'Premio según cuántos PKM del mes corresponden (se revisan en Cruce).',
+  SOBRE: 'Premio por pasar la meta interna: paga según lo logrado en soles.',
+  SIP: 'Premio del banco si el equipo llega a la Meta SIP; se reparte entre todos.'
+};
+
 
 /** Cómo se paga el bono: lo configurado o, por defecto, tarjeta de alimentos (REQ-092) */
 export function formaPagoBono(b: Pick<BonoPeriodo, 'formaPago'>): FormaPagoBono {
@@ -318,6 +325,15 @@ export const TABLA_SIP_JUL26 = [{ desde: 80, monto: 700 }, { desde: 85, monto: 1
 
 /** Valores de campo_monto_origen que cuentan como LTD */
 export const ORIGENES_LTD = ['ltd', 'ltd_especial_feria', 'ltd_plus', 'ltd_especial'];
+
+/** Nombre legible de una oferta de la cartera (ltd_especial_feria → LTD especial feria) */
+export function nombreOferta(origen: string | null | undefined): string {
+  const nombres: Record<string, string> = {
+    ltd: 'LTD', ltd_especial: 'LTD especial', ltd_plus: 'LTD plus', ltd_especial_feria: 'LTD especial feria',
+    baja30: 'Baja 30', sld_mora: 'Saldo en mora', pkm: 'PKM'
+  };
+  return origen ? nombres[origen.toLowerCase()] ?? origen : '—';
+}
 
 export type PresetBono = 'LTD_A' | 'LTD_S' | 'PKM_A' | 'SOBRE_A' | 'SOBRE_S' | 'SIP';
 
@@ -575,4 +591,67 @@ export function nombreArchivo(...partes: (string | number)[]): string {
     .map(p => String(p).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_'))
     .join('_')
     .replace(/_+/g, '_') + '.xlsx';
+}
+
+/** Paginado en pantalla de una lista que ya llegó completa */
+export class Paginado<T> {
+  readonly tamanos = [10, 15, 20];
+  readonly tamano = signal(10);
+  private readonly pedida = signal(1);
+  readonly total = computed(() => this.lista().length);
+  readonly paginas = computed(() => Math.max(1, Math.ceil(this.total() / this.tamano())));
+  /** La lista puede achicarse en un recálculo: la página no pasa de la última */
+  readonly pagina = computed(() => Math.min(this.pedida(), this.paginas()));
+  readonly desde = computed(() => this.total() ? (this.pagina() - 1) * this.tamano() + 1 : 0);
+  readonly hasta = computed(() => Math.min(this.pagina() * this.tamano(), this.total()));
+  readonly filas = computed(() => this.lista().slice(this.desde() - 1, this.hasta()));
+
+  constructor(private readonly lista: Signal<T[]>) {
+  }
+
+  cambiarTamano(valor: string): void {
+    this.tamano.set(Number(valor));
+    this.pedida.set(1);
+  }
+
+  mover(paso: number): void {
+    this.pedida.set(Math.min(Math.max(this.pagina() + paso, 1), this.paginas()));
+  }
+
+  reiniciar(): void {
+    this.pedida.set(1);
+  }
+}
+
+/** Contención solo donde la tabla trae la fecha de contención (hoy Tramo 3). Si el back todavía no lo dice, por nombre */
+export function admiteContencion(v: { admiteContencion?: boolean; nombreSubcartera: string | null }): boolean {
+  return v.admiteContencion ?? esTramo3(v.nombreSubcartera);
+}
+
+/** Bono por PKM solo donde la tabla marca a los clientes PKM (Tramo 3). Si el back todavía no lo dice, por nombre */
+export function admitePkm(v: { admitePkm?: boolean; nombreSubcartera: string | null }): boolean {
+  return v.admitePkm ?? esTramo3(v.nombreSubcartera);
+}
+
+function esTramo3(nombre: string | null): boolean {
+  return /^\s*TRAMO\s*0?3\s*$/i.test(nombre ?? '');
+}
+
+/**
+ * Bonos que lleva cada cartera, según la reunión de comisiones (REQ-092):
+ * T3 = LTD, PKM, SIP y sobrecumplimiento · T5 = LTD, SIP y sobrecumplimiento · Castigo = sobrecumplimiento ·
+ * Tramo Propio = ninguno (no se paga en tarjeta de alimentos)
+ */
+export function bonosDeCartera(nombreSubcartera: string | null, grupo: string | null): TipoBono[] {
+  if ((grupo ?? 'GENERAL') !== 'GENERAL') {
+    return [];
+  }
+  const n = (nombreSubcartera ?? '').toUpperCase();
+  if (n.includes('CASTIGO')) {
+    return ['SOBRE'];
+  }
+  if (/TRAMO\s*0?5\b/.test(n)) {
+    return ['LTD', 'SIP', 'SOBRE'];
+  }
+  return ['LTD', 'PKM', 'SIP', 'SOBRE'];
 }

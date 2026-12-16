@@ -79,7 +79,7 @@
 .cmx-wrap { max-width: 1280px; margin: 0 auto; }
 
 /* ============ MARCO DE LA APP ============ */
-.cmx-app { border: 1px solid var(--cmx-line-2); border-radius: 10px; overflow: hidden; background: var(--cmx-surface); box-shadow: var(--cmx-shadow); position: relative; }
+.cmx-app { border: 1px solid var(--cmx-line-2); border-radius: 10px; overflow: clip; background: var(--cmx-surface); box-shadow: var(--cmx-shadow); position: relative; }
 
 .cmx-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 18px; background: var(--cmx-surface); border-bottom: 1px solid var(--cmx-line-2); min-height: 58px; }
 .cmx-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--cmx-brand); flex: none; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .55); }
@@ -750,3 +750,144 @@
 .cmx-note.is-ok { background: var(--cmx-brand-soft); border-color: var(--cmx-line); color: var(--cmx-brand-ink); }
 .cmx.cmx-root .cmx-modal textarea { width: 100%; border: 1px solid var(--cmx-line-2); border-radius: 6px; padding: 7px 10px; font: inherit; font-size: .8rem; resize: vertical; }
 .cmx-bpay + .cmx-bdel { margin-left: 0; }
+.cmx-opt span span.cmx-opt-ej { margin-top: 3px; color: var(--cmx-ink-2); }
+/* Guía de cada sección: lo que hay que saber, arriba y en viñetas */
+.cmx-guia { margin: 0 0 12px; padding: 9px 12px 9px 28px; background: var(--cmx-soft); border: 1px solid var(--cmx-line); border-radius: 8px; font-size: .78rem; color: var(--cmx-ink-2); line-height: 1.6; }
+.cmx-guia li + li { margin-top: 2px; }
+/* Asesores: una fila por persona con columnas */
+.cmx-arow { display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) minmax(140px, .9fr) auto; gap: 6px 12px; align-items: center; padding: 9px 0; border-bottom: 1px dashed var(--cmx-line); font-size: .82rem; }
+.cmx-arow:last-child { border-bottom: 0; }
+.cmx-arow.is-hd { padding: 4px 0 6px; border-bottom: 1px solid var(--cmx-line); font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cmx-ink-3); }
+.cmx-arow-nm { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.cmx-arow.is-out .cmx-arow-nm { color: var(--cmx-ink-3); font-weight: 400; }
+.cmx-arow-st { font-size: .76rem; color: var(--cmx-ink-3); }
+.cmx-arow-meta { display: flex; align-items: center; gap: 6px; }
+.cmx-arow-acts { display: flex; gap: 12px; justify-content: flex-end; }
+.cmx-arow-full { grid-column: 1 / -1; padding-left: 26px; font-size: .74rem; color: var(--cmx-ink-3); }
+.cmx-arow-fechas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Escala: columnas Desde / Hasta / Cobra */
+.cmx-erow { display: grid; grid-template-columns: 96px 64px minmax(110px, 1fr) 28px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--cmx-line); font-size: .8rem; }
+.cmx-erow.is-hd { padding: 0 0 5px; border-bottom: 1px solid var(--cmx-line); font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cmx-ink-3); }
+.cmx-erow-hasta { font-family: var(--cmx-mono); font-size: .76rem; color: var(--cmx-ink-3); }
+/* Metas de cantidad: Por día antes que los días */
+.cmx-mcrow { grid-template-columns: minmax(0, 1.5fr) minmax(110px, .7fr) 56px minmax(100px, .6fr) minmax(110px, .7fr); }
+@media (max-width: 760px) { .cmx-arow { grid-template-columns: 1fr 1fr; } .cmx-arow-acts { justify-content: flex-start; } }
+.cmx-guia { background: var(--cmx-blue-soft); border-color: var(--cmx-blue-line); color: var(--cmx-blue-ink); }
+.cmx-tcols-h { margin: 0 0 8px; }
+/* Botones chicos de cada asesor */
+.cmx-chip { border: 1px solid var(--cmx-line); background: var(--cmx-card, #fff); color: var(--cmx-ink-2); border-radius: 999px; padding: 3px 10px; font-size: .72rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: border-color .2s var(--cmx-ease), color .2s var(--cmx-ease), background-color .2s var(--cmx-ease); }
+.cmx-chip:hover, .cmx-chip.is-on { border-color: var(--cmx-blue-line); color: var(--cmx-blue); background: var(--cmx-blue-soft); }
+/* Panel para cambiar las fechas de un asesor */
+.cmx-fpanel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 4px 0 2px; padding: 10px 12px; background: var(--cmx-soft); border: 1px solid var(--cmx-line); border-radius: 8px; }
+.cmx-fpanel-t { flex-basis: 100%; font-size: .74rem; font-weight: 700; color: var(--cmx-ink-2); }
+.cmx-fpanel-f { display: grid; gap: 3px; font-size: .68rem; font-weight: 600; color: var(--cmx-ink-3); }
+.cmx-fpanel .cmx-btn { min-height: 30px; padding: 5px 12px; }
+/* Escala: raya entre asesor y supervisor */
+.cmx-tcols > div + div { border-left: 1px solid var(--cmx-line); padding-left: 16px; }
+@media (max-width: 760px) { .cmx-tcols { grid-template-columns: 1fr; } .cmx-tcols > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--cmx-line); padding-top: 14px; } }
+.cmx-erow.is-cero { color: var(--cmx-ink-3); background: var(--cmx-soft); border-radius: 6px; padding-left: 8px; padding-right: 8px; }
+.cmx-erow-fijo { font-family: var(--cmx-mono); font-size: .76rem; color: var(--cmx-ink-3); }
+.cmx-erow-ej { margin: 10px 0 0; font-size: .74rem; color: var(--cmx-ink-3); }
+/* Escala: cada nivel se lee como frase «Si llega a 70 % → cobra S/ 200» */
+.cmx-erow { grid-template-columns: auto 18px auto 28px; justify-content: start; column-gap: 10px; padding: 8px 0; }
+.cmx-erow-si { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.cmx-erow-si small { flex-basis: 100%; font-size: .68rem; color: var(--cmx-ink-3); }
+.cmx-erow-l { font-size: .76rem; color: var(--cmx-ink-2); }
+.cmx-erow-flecha { color: var(--cmx-ink-4); text-align: center; }
+.cmx-erow.is-cero { font-size: .76rem; padding: 7px 10px; margin-bottom: 2px; }
+.cmx-erow-vacio { display: grid; justify-items: start; gap: 8px; padding: 12px; border: 1px dashed var(--cmx-line-2); border-radius: 8px; font-size: .78rem; color: var(--cmx-ink-3); }
+/* Escala: columnas fijas para que todas las filas queden alineadas */
+.cmx-erow { grid-template-columns: 92px 110px 16px 124px 28px; justify-content: start; column-gap: 8px; padding: 6px 0; min-height: 42px; }
+.cmx-erow.is-hd { min-height: 0; padding: 0 0 5px; }
+.cmx-erow.is-cero { padding: 6px 0; font-size: .76rem; background: none; color: var(--cmx-ink-3); }
+.cmx-erow-c2 { grid-column: span 2; padding-left: 4px; }
+.cmx-erow-hasta { white-space: nowrap; }
+.cmx-erow .cmx-money { width: 100%; }
+/* Campo vacío de la escala: se marca para que el ejemplo gris no parezca un valor */
+.cmx-erow .cmx-money:has(input:placeholder-shown) { border-color: var(--cmx-amber); background: var(--cmx-amber-soft); }
+.cmx-erow input::placeholder { color: var(--cmx-ink-4); font-style: italic; }
+
+
+/* Bonos: una fila por bono; se abre uno a la vez para editarlo */
+.cmx-bcard + .cmx-bcard { margin-top: 8px; }
+.cmx-bcard:not(.is-open) .cmx-bcard-h { border-bottom: 0; }
+.cmx-bcard.is-open { border-color: var(--cmx-blue); }
+.cmx-bcard-h { flex-wrap: nowrap; }
+.cmx.cmx-root .cmx-bon-chk { width: 16px; height: 16px; accent-color: var(--cmx-blue); flex: none; cursor: pointer; }
+.cmx-btog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; border: 0; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.cmx-btog b { font-size: .85rem; }
+.cmx-bres { font-size: .76rem; color: var(--cmx-ink-3); }
+.cmx-bcard-h .cmx-bpay { margin-left: 0; }
+.cmx-bchev { border: 1px solid var(--cmx-line-2); background: var(--cmx-surface); border-radius: 6px; padding: 4px 10px; font: inherit; font-size: .74rem; font-weight: 600; color: var(--cmx-ink-2); cursor: pointer; white-space: nowrap; }
+.cmx-bchev:hover { border-color: var(--cmx-blue); color: var(--cmx-blue-ink); }
+.cmx-bchev span { display: inline-block; transition: transform .15s; }
+.cmx-bcard.is-open .cmx-bchev span { transform: rotate(180deg); }
+.cmx-bcard.is-off { opacity: 1; }
+.cmx-bcard.is-off .cmx-btog { opacity: .55; }
+@media (max-width: 720px) { .cmx-bcard-h { flex-wrap: wrap; } }
+
+/* Bono SIP con el mismo diseño que los demás bonos */
+.cmx-bcard-b .cmx-sip-now { border: 1px solid var(--cmx-line); border-radius: 8px; overflow: hidden; }
+.cmx-bcard-b .cmx-sip-now > div { padding: 8px 12px; }
+.cmx-bcard-b .cmx-sip-split { margin: 10px 0 0; }
+.cmx-sip-acts2 { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+.cmx-sip-acts2 label.cmx-btn { cursor: pointer; }
+.cmx-brow .cmx-sip-pill { margin-left: 0; }
+
+/* Cruce: pasos del aviso */
+.cmx-cpasos { display: block; }
+.cmx-cpasos ol { margin: 4px 0 0; padding-left: 18px; list-style: decimal; }
+.cmx-cpasos li { margin: 1px 0; }
+
+/* Bonos: sin recuadro de foco al hacer clic en el nombre (solo con teclado) */
+.cmx-btog:focus { outline: none; }
+.cmx-btog:focus-visible { outline: 2px solid var(--cmx-blue); outline-offset: 2px; border-radius: 4px; }
+
+/* Etiqueta de asesor: color propio para distinguirla del supervisor */
+.cmx-tag-a { background: #f3effe; color: #6d28d9; }
+/* SIP: título de la tabla con sus botones de Excel a la derecha */
+.cmx-sip-th { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
+.cmx-sip-th .cmx-sip-acts2 { margin-top: 0; }
+
+/* Sustento: los números van arriba del gráfico */
+.cmx-reads.is-top { grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 0; border-bottom: 1px solid var(--cmx-line); }
+.cmx-reads.is-top .cmx-reads-v { font-size: 1.05rem; }
+@media (max-width: 900px) { .cmx-reads.is-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Detalle del gráfico: nivel alcanzado en verde y un poco más ancho */
+.cmx-ch-tip { max-width: 320px; }
+.cmx-ch-tip .is-ok { color: #6ee7b7; }
+.cmx.cmx-root .cmx-ch-tip b { color: #fff !important; }
+.cmx.cmx-root .cmx-ch-tip .is-soft { color: #cbd5e1; }
+.cmx-bdesc { order: 3; flex-basis: 100%; font-size: .74rem; color: var(--cmx-ink-3); }
+.cmx-bactions.is-pend { position: sticky; bottom: 0; z-index: 3; margin: 12px -16px -16px; padding: 10px 16px; background: #fffbeb; border-top: 1px solid #fcd34d; border-radius: 0 0 10px 10px; box-shadow: 0 -6px 16px -10px rgba(15, 23, 42, .35); }
+.cmx-bpend { margin-right: auto; font-size: .78rem; color: #92400e; }
+.cmx.cmx-root .cmx-bpend b { color: #92400e !important; }
+.cmx-cfg-side { position: sticky; top: 12px; align-self: start; }
+@media (max-width: 900px) { .cmx-cfg-side { position: static; } }
+.cmx-cfg-side .cmx-cfg-actions { flex-direction: column-reverse; align-items: stretch; }
+.cmx-cfg-side .cmx-cfg-actions .cmx-btn { justify-content: center; white-space: nowrap; }
+/* Gráfico del sustento (rediseño) */
+.cmx-chart .cmx-ch-grid { stroke: #eef2f6; stroke-width: 1; }
+.cmx-chart .cmx-ch-grid.is-v { stroke: #f3f5f8; stroke-dasharray: 2 4; }
+.cmx-chart .cmx-ch-grid.is-base { stroke: var(--cmx-line-2); }
+.cmx-chart .cmx-ch-axis { font-family: var(--cmx-sans); font-size: 10.5px; fill: var(--cmx-ink-3); font-variant-numeric: tabular-nums; }
+.cmx-chart .cmx-ch-axis.is-hoy { fill: var(--cmx-ink-2); font-weight: 700; }
+.cmx-chart .cmx-ch-tramo { stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 5 4; }
+.cmx-chart .cmx-ch-tramo.is-hit { stroke: var(--cmx-brand); stroke-opacity: .7; }
+.cmx-chart .cmx-ch-label { font-family: var(--cmx-sans); font-size: 10.5px; font-weight: 600; fill: var(--cmx-ink-3); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.cmx-chart .cmx-ch-label.is-hit { fill: var(--cmx-brand-ink); font-weight: 700; }
+.cmx-chart .cmx-ch-area { fill: url(#cmx-ch-fill); }
+.cmx-chart .cmx-ch-line { stroke-width: 2.5; stroke-linecap: round; }
+.cmx-chart .cmx-ch-dot { fill: var(--cmx-brand); stroke: #fff; stroke-width: 2.5; }
+.cmx-chart .cmx-ch-fin { font-family: var(--cmx-sans); font-size: 12px; font-weight: 700; fill: var(--cmx-brand-ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.cmx-chart .cmx-ch-pend { fill: #f8fafc; }
+.cmx-chart .cmx-ch-corte.is-pend { stroke: var(--cmx-ink-4); stroke-opacity: 1; stroke-dasharray: 3 3; }
+.cmx-legend i.is-tramo { border-top: 1.5px dashed #94a3b8; }
+.cmx-legend i.is-corte { width: 0; height: 12px; border-top: 0; border-left: 1.5px dashed var(--cmx-ink-4); }
+.cmx-chart .cmx-ch-axis { font-size: 9px; }
+.cmx-chart .cmx-ch-label { font-size: 9px; stroke-width: 3px; }
+.cmx-chart .cmx-ch-fin { font-size: 10px; stroke-width: 3px; }
+.cmx-chart .cmx-ch-line { stroke-width: 2; }
+.cmx.cmx-root .cmx-legend b { font-weight: 600; color: var(--cmx-ink-3) !important; margin-left: 6px; }
+.cmx.cmx-root .cmx-legend b.is-hit { color: var(--cmx-brand-ink) !important; }

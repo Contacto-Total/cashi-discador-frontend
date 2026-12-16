@@ -16,7 +16,7 @@ import {
   VistaPeriodo
 } from '../models/comision.model';
 import {
-  GRUPO_INFO, METRICA_INFO, TIPOS_META, codigoPeriodo, diaMes, diasHabilesEntre, mensajeError, metasParaEditar
+  GRUPO_INFO, METRICA_INFO, TIPOS_META, admiteContencion, codigoPeriodo, diaMes, diasHabilesEntre, mensajeError, metasParaEditar
 } from '../comisiones.util';
 import { CmxIconComponent } from './cmx-icon.component';
 
@@ -60,12 +60,12 @@ let secuencia = 0;
       <div>
         @if (copiadoDe()) {
           <div class="cmx-note is-info cmx-enter">
-            Se copió la métrica, la escala, las metas de cantidad y los bonos de {{ copiadoDe() }}; puedes editarlos.
-            Los participantes, el supervisor{{ grupo() ? ' y la meta' : '' }} no se copian: elígelos para {{ codigo() }}.
+            Se copió la configuración de {{ copiadoDe() }}. Puedes cambiar lo que quieras.
+            Falta elegir los asesores y el supervisor{{ grupo() ? ' y escribir la meta' : '' }} de {{ codigo() }}.
           </div>
         } @else if (esNuevo() && !soloLectura()) {
           <div class="cmx-note cmx-enter">
-            <span style="flex:1;min-width:220px">Empiezas en blanco. Si quieres, trae la métrica, la escala, las metas y los bonos de {{ codigoAnterior() }} (sin participantes).</span>
+            <span style="flex:1;min-width:220px">¿Quieres usar la misma configuración de {{ codigoAnterior() }}? Se copia todo menos los asesores y el supervisor.</span>
             <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="copiando()" (click)="copiarAnterior()">
               <cmx-icon name="copy" [size]="15" /> {{ copiando() ? 'Copiando…' : 'Copiar configuración de ' + codigoAnterior() }}
             </button>
@@ -75,7 +75,7 @@ let secuencia = 0;
         <!-- Meta -->
         @if (grupo(); as g) {
         <section class="cmx-card cmx-enter">
-          <div class="cmx-card-h">Meta del mes de {{ grupoInfo[g] }}<em>Se escribe a mano: Tramo Propio tiene dos carteras con metas distintas</em></div>
+          <div class="cmx-card-h">Meta del mes de {{ grupoInfo[g] }}<em>Cada cartera de Tramo Propio tiene su propia meta: escríbela aquí</em></div>
           <div class="cmx-card-b">
             <div class="cmx-field">
               <label for="cmx-meta-grupo">Meta mensual de {{ grupoInfo[g] }} en {{ codigo() }}</label>
@@ -85,24 +85,24 @@ let secuencia = 0;
                        placeholder="Ej. 40200" (input)="cambiarMetaGrupo($any($event.target).value)" />
               </span>
               <span class="cmx-muted-txt">
-                El reporte de producción tiene una sola meta para toda la subcartera
-                ({{ vista().metaInterna != null ? 'S/ ' + (vista().metaInterna! | appNumber:'1.2-2') : 'sin registrar' }}); aquí va solo la de
-                {{ grupoInfo[g] }}. Sin meta no se puede recalcular.
+                Meta de toda la subcartera en el Reporte de Producción:
+                {{ vista().metaInterna != null ? 'S/ ' + (vista().metaInterna! | appNumber:'1.2-2') : 'no registrada' }}.
+                Aquí va solo la de {{ grupoInfo[g] }}. Sin meta no se puede calcular.
               </span>
             </div>
           </div>
         </section>
         } @else {
         <section class="cmx-card cmx-enter">
-          <div class="cmx-card-h">Meta del mes<em>Meta INTERNA del reporte de producción</em></div>
+          <div class="cmx-card-h">Meta del mes<em>{{ metaAjustada() != null ? 'Cambiada solo para comisiones' : 'Viene del Reporte de Producción' }}</em></div>
           <div class="cmx-card-b cmx-metabox">
             <span class="cmx-metabox-v">S/ {{ metaDelMes() ?? 0 | appNumber:'1.2-2' }}</span>
             <span class="cmx-metabox-d">
               @if (metaAjustada() != null) {
-                Ajustada solo para comisiones · reporte de producción: S/ {{ vista().metaInterna ?? 0 | appNumber:'1.2-2' }}
-                @if (!soloLectura()) { · <button type="button" class="cmx-btn cmx-btn-link" (click)="metaAjustada.set(null)">Volver a la del reporte</button> }
+                En el Reporte de Producción es S/ {{ vista().metaInterna ?? 0 | appNumber:'1.2-2' }}
+                @if (!soloLectura()) { · <button type="button" class="cmx-btn cmx-btn-link" (click)="metaAjustada.set(null)">Usar la del Reporte de Producción</button> }
               } @else if (vista().metaInterna == null) {
-                <span class="cmx-warn-txt">No hay meta INTERNA de {{ codigo() }} en el reporte de producción: regístrala para poder calcular.</span>
+                <span class="cmx-warn-txt">Falta la meta de {{ codigo() }}. Regístrala en Reportes › Producción (meta interna) para poder calcular.</span>
               } @else {
                 {{ vista().nombreSubcartera }} · {{ codigo() }}
               }
@@ -113,53 +113,54 @@ let secuencia = 0;
 
         <!-- Métrica -->
         <section class="cmx-card cmx-enter" style="--i:1">
-          <div class="cmx-card-h">Qué se mide<em>Define qué pagos suman a la meta este periodo</em></div>
+          <div class="cmx-card-h">Qué se mide<em>Qué cuenta para llegar a la meta</em></div>
           <div class="cmx-card-b">
             <div class="cmx-grid2">
-              @for (m of metricas; track m) {
+              @for (m of metricas(); track m) {
                 <label class="cmx-opt" [for]="'cmx-met-' + m">
                   <input type="radio" name="cmx-met" [id]="'cmx-met-' + m" [checked]="tipoMetrica() === m" [disabled]="soloLectura()"
                          (change)="tipoMetrica.set(m)" />
-                  <span><b>{{ metricaInfo[m].etiqueta }}</b><span>{{ metricaInfo[m].descripcion }}</span></span>
+                  <span><b>{{ metricaInfo[m].etiqueta }}</b><span>{{ metricaInfo[m].descripcion }}</span>
+                    @for (e of metricaInfo[m].ejemplos; track e) { <span class="cmx-opt-ej">• {{ e }}</span> }</span>
                 </label>
               }
             </div>
+            @if (tipoMetrica() != null) {
             <p class="cmx-formula">
-              @if (tipoMetrica() == null) {
-                Elige cómo se mide este periodo. No hay una opción marcada por defecto.
-              } @else if (tipoMetrica() === 'CONTENCION') {
-                Por cada cliente con al menos una conciliación ACTIVA del mes y contención = <code>CONTENIDO</code> se suma su
-                <code>SLD_CAPITAL_ASIG</code> de la asignación, <b>una sola vez</b> aunque pague varias cuotas. Lo pagado no suma.
-                Cuenta el día de su primer pago del mes (columnas según la configuración de cabeceras de la subcartera).
-              } @else {
-                Se suma el <code>monto_aplicado</code> de cada conciliación ACTIVA con fecha banco en {{ codigo() }}, sin mirar la contención.
-              }
+              @if (tipoMetrica() === 'CONTENCION') { Cada cliente suma <b>una sola vez</b>, aunque pague varias cuotas. }
+              El asesor suma sus clientes; el supervisor, los de todo el equipo.
             </p>
+            }
           </div>
         </section>
 
         <!-- Asesores -->
         <section class="cmx-card cmx-enter" style="--i:2">
           <div class="cmx-card-h">
-            Asesores que participan<em>{{ asesores().size }} de {{ disponibles() }}</em>
+            Asesores que participan<em>{{ asesores().size }} de {{ disponibles() }} marcados</em>
             @if (!soloLectura() && disponibles()) {
               <button type="button" class="cmx-btn cmx-btn-link" style="margin-left:auto" (click)="marcarTodos()">Marcar todos</button>
             }
           </div>
           <div class="cmx-card-b">
-            <p class="cmx-hint" style="margin:0 0 10px">
-              Salen de <b>Personal</b>: quienes tienen asignada {{ vista().nombreSubcartera }} en algún día de {{ codigo() }}, como su subcartera
-              o como otra cartera, y no cesaron antes del mes. Sus fechas en la cartera también salen de Personal; si no son correctas, usa «Cambiar fechas».
-              @if (grupo()) { Quien está en CP Antigua y en CP Nueva suma en cada una solo los clientes de esa cartera. }
-            </p>
+            <ul class="cmx-guia">
+              <li>Marca quién cobra este mes.</li>
+              <li>Si estuvo solo parte del mes, su meta baja sola.</li>
+              <li><b>Cambiar meta</b>: solo casos especiales (nuevo, en capacitación).</li>
+              @if (grupo()) { <li>Quien está en CP Antigua y en CP Nueva suma en cada una solo sus clientes.</li> }
+            </ul>
 
             <div class="cmx-divisor">
-              <label for="cmx-divisor">Dividir la meta entre</label>
+              <label for="cmx-divisor">Dividir la meta del mes entre</label>
               <span class="cmx-money is-short">
                 <input id="cmx-divisor" type="number" min="0.01" step="0.5" [value]="divisor()" [disabled]="soloLectura()"
                        (input)="cambiarDivisor($any($event.target).value)" />
               </span>
-              <span class="cmx-divisor-r">= S/ {{ metaPorAsesor() | appNumber:'1.2-2' }} por asesor</span>
+              @if (todosConMetaPropia()) {
+                <span class="cmx-divisor-r">→ no se usa: todos tienen su propia meta</span>
+              } @else {
+                <span class="cmx-divisor-r">→ S/ {{ metaPorAsesor() | appNumber:'1.2-2' }} para cada uno</span>
+              }
             </div>
 
             @if (cargandoCandidatos()) {
@@ -167,88 +168,83 @@ let secuencia = 0;
             } @else if (!candidatos().length) {
               <p class="cmx-muted-txt">Nadie tiene {{ vista().nombreSubcartera }} asignada en Personal en {{ codigo() }}.</p>
             } @else {
+              <div class="cmx-arow is-hd" aria-hidden="true"><span>Asesor</span><span>Días en la cartera</span><span>Su meta</span><span></span></div>
               @for (u of candidatos(); track u.idUsuario) {
                 @let dentro = asesores().has(u.idUsuario);
                 @let propia = asesores().get(u.idUsuario);
                 @let f = fechas().get(u.idUsuario);
-                <div class="cmx-prow" [class.is-out]="!dentro">
-                  <label class="cmx-prow-nm" [for]="'cmx-ase-' + u.idUsuario">
+                <div class="cmx-arow" [class.is-out]="!dentro">
+                  <label class="cmx-arow-nm" [for]="'cmx-ase-' + u.idUsuario">
                     <input type="checkbox" [id]="'cmx-ase-' + u.idUsuario" [checked]="dentro" [disabled]="soloLectura()"
                            (change)="alternarAsesor(u.idUsuario)" />
                     <span>{{ u.nombre || 'Usuario ' + u.idUsuario }}</span>
-                    @if (u.otraCartera) { <span class="cmx-tag cmx-tag-b" title="Asignada en Personal como otra cartera">Otra cartera</span> }
+                    @if (u.otraCartera) { <span class="cmx-tag cmx-tag-b" title="También trabaja en otra cartera; aquí suma solo lo de esta">Otra cartera</span> }
                   </label>
                   @if (dentro) {
-                    @if (f) {
-                      <span class="cmx-tag cmx-tag-v">{{ textoFechas(f) }}</span>
-                      <span class="cmx-prow-st">{{ diasDe(f) }} de {{ vista().diasHabiles }} días hábiles</span>
-                    }
-                    @if (f && propia == null) {
-                      <span class="cmx-prow-st">S/ {{ metaParcial(f) | appNumber:'1.2-2' }}</span>
-                      @if (!soloLectura()) {
-                        <button type="button" class="cmx-btn cmx-btn-link" (click)="ponerMetaPropia(u.idUsuario)">Meta propia</button>
+                    <span class="cmx-arow-st">
+                      @if (f) { {{ textoFechas(f) }} · {{ diasDe(f) }} de {{ vista().diasHabiles }} días } @else { Todo el mes · {{ vista().diasHabiles }} días }
+                    </span>
+                    <span class="cmx-arow-meta">
+                      @if (propia != null) {
+                        <span class="cmx-money">
+                          <span>S/</span>
+                          <input type="number" min="0" step="100" [value]="propia" [disabled]="soloLectura()"
+                                 [attr.aria-label]="'Meta de ' + u.nombre" (input)="cambiarMetaPropia(u.idUsuario, $any($event.target).value)" />
+                        </span>
+                        @if (!soloLectura()) {
+                          <button type="button" class="cmx-icon-btn" (click)="quitarMetaPropia(u.idUsuario)" title="Volver a la meta normal" aria-label="Volver a la meta normal">
+                            <cmx-icon name="x" [size]="14" />
+                          </button>
+                        }
+                      } @else {
+                        <b class="cmx-num">S/ {{ (f ? metaParcial(f) : metaPorAsesor()) | appNumber:'1.2-2' }}</b>
                       }
-                    } @else if (propia != null) {
-                      <span class="cmx-tag cmx-tag-v">Meta propia</span>
-                      <span class="cmx-money">
-                        <span>S/</span>
-                        <input type="number" min="0" step="100" [value]="propia" [disabled]="soloLectura()"
-                               [attr.aria-label]="'Meta propia de ' + u.nombre" (input)="cambiarMetaPropia(u.idUsuario, $any($event.target).value)" />
-                      </span>
+                    </span>
+                    <span class="cmx-arow-acts">
                       @if (!soloLectura()) {
-                        <button type="button" class="cmx-icon-btn" (click)="quitarMetaPropia(u.idUsuario)" aria-label="Quitar la meta propia">
-                          <cmx-icon name="x" [size]="14" />
-                        </button>
+                        @if (propia == null) {
+                          <button type="button" class="cmx-chip" (click)="ponerMetaPropia(u.idUsuario)">Cambiar meta</button>
+                        }
+                        <button type="button" class="cmx-chip" [class.is-on]="editandoFechas() === u.idUsuario" (click)="alternarEdicionFechas(u.idUsuario)">Cambiar fechas</button>
                       }
-                    } @else {
-                      <span class="cmx-prow-st">S/ {{ metaPorAsesor() | appNumber:'1.2-2' }}</span>
-                      @if (!soloLectura()) {
-                        <button type="button" class="cmx-btn cmx-btn-link" (click)="ponerMetaPropia(u.idUsuario)">Meta propia</button>
-                      }
-                    }
-                    @if (!soloLectura()) {
-                      <button type="button" class="cmx-btn cmx-btn-link" (click)="alternarEdicionFechas(u.idUsuario)">Cambiar fechas</button>
-                    }
+                    </span>
                     @if (u.participaEn) {
-                      <span class="cmx-prow-st" style="flex-basis:100%;padding-left:26px">
-                        También en {{ u.participaEn }}: aquí suma solo los clientes de {{ grupoInfo[grupo()!] }}.
-                      </span>
+                      <span class="cmx-arow-full">También en {{ u.participaEn }}: aquí suma solo los clientes de {{ grupoInfo[grupo()!] }}.</span>
                     }
                     @if (!soloLectura() && difiereDePersonal(u)) {
-                      <span class="cmx-prow-st" style="flex-basis:100%;padding-left:26px">
-                        En Personal: {{ textoFechas({ desde: u.fechaDesde, hasta: u.fechaHasta }) }}.
+                      <span class="cmx-arow-full">
+                        En Personal figura: {{ textoFechas({ desde: u.fechaDesde, hasta: u.fechaHasta }) }}.
                         <button type="button" class="cmx-btn cmx-btn-link" (click)="usarFechasDePersonal(u)">Usar esas fechas</button>
                       </span>
                     }
                     @if (editandoFechas() === u.idUsuario && !soloLectura()) {
-                      <div class="cmx-prow-st" style="flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-left:26px">
-                        <label [for]="'cmx-fd-' + u.idUsuario">Desde</label>
-                        <input [id]="'cmx-fd-' + u.idUsuario" type="date" class="cmx-fdate" [min]="primerDia()" [max]="ultimoDia()"
-                               [value]="f?.desde ?? primerDia()" (change)="cambiarFecha(u.idUsuario, 'desde', $any($event.target).value)" />
-                        <label [for]="'cmx-fh-' + u.idUsuario">hasta</label>
-                        <input [id]="'cmx-fh-' + u.idUsuario" type="date" class="cmx-fdate" [min]="primerDia()" [max]="ultimoDia()"
-                               [value]="f?.hasta ?? ultimoDia()" (change)="cambiarFecha(u.idUsuario, 'hasta', $any($event.target).value)" />
-                        <button type="button" class="cmx-btn cmx-btn-link" (click)="editandoFechas.set(null)">Listo</button>
+                      <div class="cmx-arow-full">
+                        <div class="cmx-fpanel">
+                          <span class="cmx-fpanel-t">¿Qué días estuvo en la cartera?</span>
+                          <label class="cmx-fpanel-f" [for]="'cmx-fd-' + u.idUsuario">Desde
+                            <input [id]="'cmx-fd-' + u.idUsuario" type="date" class="cmx-fdate" [min]="primerDia()" [max]="ultimoDia()"
+                                   [value]="f?.desde ?? primerDia()" (change)="cambiarFecha(u.idUsuario, 'desde', $any($event.target).value)" />
+                          </label>
+                          <label class="cmx-fpanel-f" [for]="'cmx-fh-' + u.idUsuario">Hasta
+                            <input [id]="'cmx-fh-' + u.idUsuario" type="date" class="cmx-fdate" [min]="primerDia()" [max]="ultimoDia()"
+                                   [value]="f?.hasta ?? ultimoDia()" (change)="cambiarFecha(u.idUsuario, 'hasta', $any($event.target).value)" />
+                          </label>
+                          <button type="button" class="cmx-btn cmx-btn-act" (click)="editandoFechas.set(null)"><cmx-icon name="check" [size]="14" /> Listo</button>
+                        </div>
                       </div>
                     }
                   } @else {
-                    <span class="cmx-prow-st">No participa</span>
+                    <span class="cmx-arow-st">No participa</span><span></span><span></span>
                   }
                 </div>
               }
             }
-            <p class="cmx-hint">
-              Cada asesor tiene la meta del mes entre <b>{{ divisor() }}</b>: <b>S/ {{ metaPorAsesor() | appNumber:'1.2-2' }}</b>.
-              Una meta propia cambia solo a ese asesor. Quien no está todo el mes en la cartera recibe esa meta por sus días
-              hábiles en la cartera entre los días hábiles del mes; sus metas de gestiones, PDP y pagos también van por sus días,
-              aunque tenga meta propia.
-            </p>
           </div>
         </section>
 
         <!-- Supervisor -->
         <section class="cmx-card cmx-enter" style="--i:3">
-          <div class="cmx-card-h">Supervisor<em>Comisiona sobre {{ tipoMetrica() === 'CONTENCION' ? 'el capital de todos los clientes contenidos del mes' : tipoMetrica() === 'RECAUDO' && grupo() ? 'todos los pagos conciliados del mes de los clientes de ' + grupoInfo[grupo()!] + ' (según su periodo de compra)' : tipoMetrica() === 'RECAUDO' ? 'todos los pagos conciliados del mes, sumen o no a un asesor' : 'el recaudo o la contención del mes' }} contra la meta del mes</em></div>
+          <div class="cmx-card-h">Supervisor<em>Cobra según lo que logra todo el equipo frente a la meta del mes</em></div>
           <div class="cmx-card-b">
             <div class="cmx-field">
               <label for="cmx-supervisor">Supervisor de {{ codigo() }}</label>
@@ -268,62 +264,95 @@ let secuencia = 0;
 
         <!-- Escala -->
         <section class="cmx-card cmx-enter" style="--i:4">
-          <div class="cmx-card-h">Escala de comisión<em>Cada nivel: % de cumplimiento → monto fijo en soles</em></div>
-          <div class="cmx-card-b cmx-tcols">
+          <div class="cmx-card-h">Escala de comisión<em>Cuánto cobra cada uno según el % de su meta que logra</em></div>
+          <div class="cmx-card-b">
+            <ul class="cmx-guia">
+              <li>Cada fila es un nivel: <b>% de su meta → cuánto cobra</b>.</li>
+              <li>{{ conLogros() ? 'Si pasa varios niveles, abajo eliges si cobra solo el más alto o la suma.' : 'Si pasa varios niveles, cobra solo el más alto.' }}</li>
+            </ul>
+            <div class="cmx-tcols">
             @for (lado of lados; track lado.rol) {
               <div>
                 <h4 class="cmx-tcols-h">{{ lado.titulo }}</h4>
-                @if (lado.rol === 'ASESOR' && conLogros()) {
-                  <div class="cmx-pagomodo" role="radiogroup" aria-labelledby="cmx-acu-t">
-                    <span id="cmx-acu-t" class="cmx-field-l">¿Cómo paga la escala del asesor?</span>
-                    <label class="cmx-opt" for="cmx-acu-no">
-                      <input type="radio" name="cmx-acumula" id="cmx-acu-no" [checked]="!escalaAcumulativa()" [disabled]="soloLectura()"
-                             (change)="escalaAcumulativa.set(false)" />
-                      <span><b>Nivel alcanzado</b><span>Cobra solo el nivel más alto al que llegó. Con 85 % cobra S/ 250.</span></span>
-                    </label>
-                    <label class="cmx-opt" for="cmx-acu-si">
-                      <input type="radio" name="cmx-acumula" id="cmx-acu-si" [checked]="escalaAcumulativa()" [disabled]="soloLectura()"
-                             (change)="escalaAcumulativa.set(true)" />
-                      <span><b>Por logros</b><span>Cada nivel alcanzado se suma. Con 85 % cobra 200 + 250 = S/ 450.</span></span>
-                    </label>
-                  </div>
+                @if (niveles(lado.rol).length) {
+                  <div class="cmx-erow is-hd" aria-hidden="true"><span>Si llega a</span><span>Hasta</span><span></span><span>Cobra</span><span></span></div>
+                  @let primero = niveles(lado.rol)[0].desde;
+                  @if (primero != null && primero > 0) {
+                    <div class="cmx-erow is-cero">
+                      <span class="cmx-erow-c2">Menos de {{ primero }} %</span>
+                      <span class="cmx-erow-flecha">→</span>
+                      <span>No cobra</span>
+                      <span></span>
+                    </div>
+                  }
                 }
                 @for (n of niveles(lado.rol); track n.clave; let i = $index, last = $last) {
-                  <div class="cmx-trow">
-                    desde
-                    <input type="number" min="0" max="999" [value]="n.desde" [disabled]="soloLectura()" [attr.aria-label]="'Nivel ' + (i + 1) + ': porcentaje desde'"
-                           (input)="cambiarNivel(lado.rol, n.clave, 'desde', $any($event.target).value)" />%
-                    <span class="cmx-trow-hasta">{{ last ? 'a más' : 'hasta ' + (niveles(lado.rol)[i + 1].desde ?? '…') + ' %' }}</span>
-                    S/
-                    <input type="number" min="0" step="50" [value]="n.monto" [disabled]="soloLectura()" [attr.aria-label]="'Nivel ' + (i + 1) + ': monto'"
-                           (input)="cambiarNivel(lado.rol, n.clave, 'monto', $any($event.target).value)" />
+                  <div class="cmx-erow">
+                    <span class="cmx-money is-short">
+                      <input type="number" min="0" max="999" [value]="n.desde" [disabled]="soloLectura()" placeholder="ej. 70"
+                             [attr.aria-label]="'Nivel ' + (i + 1) + ': si llega a qué % de la meta'"
+                             (input)="cambiarNivel(lado.rol, n.clave, 'desde', $any($event.target).value)" />
+                      <span class="is-suffix">%</span>
+                    </span>
+                    <span class="cmx-erow-hasta">{{ last ? 'o más' : 'menos de ' + (niveles(lado.rol)[i + 1].desde ?? '…') + ' %' }}</span>
+                    <span class="cmx-erow-flecha">→</span>
+                    <span class="cmx-money">
+                      <span>S/</span>
+                      <input type="number" min="0" step="50" [value]="n.monto" [disabled]="soloLectura()" placeholder="ej. 200"
+                             [attr.aria-label]="'Nivel ' + (i + 1) + ': cuánto cobra'"
+                             (input)="cambiarNivel(lado.rol, n.clave, 'monto', $any($event.target).value)" />
+                    </span>
                     @if (!soloLectura()) {
-                      <button type="button" class="cmx-trow-del" (click)="quitarNivel(lado.rol, n.clave)" aria-label="Quitar nivel"><cmx-icon name="x" [size]="14" /></button>
-                    }
+                      <button type="button" class="cmx-trow-del" (click)="quitarNivel(lado.rol, n.clave)" aria-label="Quitar nivel" title="Quitar nivel"><cmx-icon name="x" [size]="14" /></button>
+                    } @else { <span></span> }
                   </div>
                 } @empty {
-                  <div class="cmx-trow cmx-muted-txt">Sin niveles: nadie comisiona de este lado.</div>
+                  <div class="cmx-erow-vacio">
+                    <span>Sin niveles: {{ lado.rol === 'ASESOR' ? 'ningún asesor' : 'el supervisor no' }} cobra comisión.</span>
+                    @if (!soloLectura()) {
+                      <button type="button" class="cmx-btn cmx-btn-sec" (click)="agregarNivel(lado.rol)"><cmx-icon name="plus" [size]="14" /> Agregar el primer nivel</button>
+                    }
+                  </div>
                 }
-                @if (!soloLectura()) {
+                @if (!soloLectura() && niveles(lado.rol).length) {
                   <button type="button" class="cmx-btn cmx-btn-link" style="margin-top:6px" (click)="agregarNivel(lado.rol)">
                     <cmx-icon name="plus" [size]="14" /> Agregar nivel
                   </button>
                 }
+                @if (lado.rol === 'SUPERVISOR' && ejemploSupervisor()) {
+                  <p class="cmx-erow-ej">Cobra solo el nivel más alto. {{ ejemploSupervisor() }}</p>
+                }
+                @if (lado.rol === 'ASESOR' && conLogros()) {
+                  <div class="cmx-pagomodo" role="radiogroup" aria-labelledby="cmx-acu-t" style="margin-top:12px">
+                    <span id="cmx-acu-t" class="cmx-field-l">Si pasa varios niveles, ¿cuánto cobra?</span>
+                    <label class="cmx-opt" for="cmx-acu-no">
+                      <input type="radio" name="cmx-acumula" id="cmx-acu-no" [checked]="!escalaAcumulativa()" [disabled]="soloLectura()"
+                             (change)="escalaAcumulativa.set(false)" />
+                      <span><b>Nivel alcanzado</b><span>Solo el nivel más alto.</span>@if (ejemploEscala().nivel) { <span class="cmx-opt-ej">•{{ ejemploEscala().nivel }}</span> }</span>
+                    </label>
+                    <label class="cmx-opt" for="cmx-acu-si">
+                      <input type="radio" name="cmx-acumula" id="cmx-acu-si" [checked]="escalaAcumulativa()" [disabled]="soloLectura()"
+                             (change)="escalaAcumulativa.set(true)" />
+                      <span><b>Por logros</b><span>La suma de todos los niveles que pasó.</span>@if (ejemploEscala().logros) { <span class="cmx-opt-ej">•{{ ejemploEscala().logros }}</span> }</span>
+                    </label>
+                  </div>
+                }
               </div>
             }
+            </div>
           </div>
         </section>
 
         <!-- Metas de cantidad (TR3: solo cuando se mide contención) -->
         @if (conLogros()) {
         <section class="cmx-card cmx-enter" style="--i:5">
-          <div class="cmx-card-h">Metas de cantidad del asesor<em>Opcionales. Cada meta cumplida suma su monto a la comisión</em></div>
+          <div class="cmx-card-h">Metas de cantidad del asesor<em>Opcional · pago extra por cantidad</em></div>
           <div class="cmx-card-b">
-            <div class="cmx-dhab">
-              <b class="cmx-num">{{ vista().diasHabiles }}</b> días hábiles en {{ codigo() }}
-              <span>lunes a viernes{{ vista().feriados.length ? ', sin ' + vista().feriados.length + (vista().feriados.length > 1 ? ' feriados' : ' feriado') : ', sin feriados' }}</span>
-            </div>
-            <div class="cmx-mcrow is-hd" aria-hidden="true"><span>Meta</span><span>Días hábiles</span><span>Por día</span><span>Llegar a</span><span>Paga</span></div>
+            <ul class="cmx-guia">
+              <li>Llega a la cantidad → cobra el monto. No llega → S/ 0.</li>
+              <li>Ej.: 150 por día × {{ vista().diasHabiles }} días hábiles = {{ 150 * vista().diasHabiles | appNumber:'1.0-0' }} gestiones.</li>
+            </ul>
+            <div class="cmx-mcrow is-hd" aria-hidden="true"><span>Meta</span><span>Por día</span><span>× Días</span><span>= Debe llegar a</span><span>Paga</span></div>
             @for (m of metas(); track m.tipo; let i = $index) {
               @let t = tipoMeta(m.tipo);
               <div class="cmx-mcrow" [class.is-off]="!m.activa">
@@ -332,14 +361,14 @@ let secuencia = 0;
                   <span><b>{{ nombreMeta(t.nombre) }}</b><span>{{ t.descripcion }}</span></span>
                 </label>
                 @if (m.tipo === 'META') {
-                  <span class="cmx-mc-fixed is-span3">100 % de su meta individual</span>
+                  <span class="cmx-mc-fixed is-span3">Llegar al 100 % de su meta</span>
                 } @else {
-                  <span class="cmx-mc-dnum">{{ vista().diasHabiles }}</span>
                   <span class="cmx-money">
                     <input type="number" min="0" step="1" [value]="m.cantidadDia" [disabled]="soloLectura() || !m.activa" placeholder="Por día"
                            [attr.aria-label]="t.nombre + ' por día'" (input)="cambiarMeta(i, 'cantidadDia', $any($event.target).value)" />
                     <span class="is-suffix">/ día</span>
                   </span>
+                  <span class="cmx-mc-dnum">{{ vista().diasHabiles }}</span>
                   <span class="cmx-mc-llegar">
                     @if (m.cantidadDia != null) { {{ m.cantidadDia * vista().diasHabiles | appNumber:'1.0-0' }} <small>{{ t.unidad }}</small> } @else { — }
                   </span>
@@ -357,25 +386,28 @@ let secuencia = 0;
       </div>
 
       <!-- Resumen y acciones (sin cálculo: los montos salen al recalcular) -->
-      <div>
-        <div class="cmx-prev cmx-enter" style="--i:2;position:sticky;top:12px">
-          <div class="cmx-prev-t">{{ soloLectura() ? 'Configuración congelada' : 'Lo que vas a guardar' }}</div>
-          <div class="cmx-prev-r"><span>Métrica</span><b class="is-txt">{{ tipoMetrica() ? metricaInfo[tipoMetrica()!].etiqueta : '—' }}</b></div>
+      <div class="cmx-cfg-side">
+        <div class="cmx-prev cmx-enter" style="--i:2">
+          <div class="cmx-prev-t">{{ soloLectura() ? 'Configuración del mes (cerrado)' : 'Resumen' }}</div>
+          <div class="cmx-prev-r"><span>Qué se mide</span><b class="is-txt">{{ tipoMetrica() ? metricaInfo[tipoMetrica()!].etiqueta : '—' }}</b></div>
           @if (grupo(); as g) { <div class="cmx-prev-r"><span>Cartera</span><b class="is-txt">{{ grupoInfo[g] }}</b></div> }
           <div class="cmx-prev-r"><span>Asesores</span><b>{{ asesores().size }}@if (conMetaPropiaOIngreso()) { <small class="is-txt"> ({{ conMetaPropiaOIngreso() }} con meta propia o parte del mes)</small> }</b></div>
           <div class="cmx-prev-r"><span>Supervisor</span><b class="is-txt">{{ nombreSupervisor() }}</b></div>
           <div class="cmx-prev-r"><span>Meta del mes</span><b>S/ {{ metaDelMes() ?? 0 | appNumber:'1.2-2' }}</b></div>
-          <div class="cmx-prev-r"><span>Niveles asesor / supervisor</span><b>{{ nivelesAsesor().length }} / {{ nivelesSupervisor().length }}</b></div>
+          <div class="cmx-prev-r"><span>Niveles del asesor</span><b>{{ nivelesAsesor().length }}</b></div>
+          <div class="cmx-prev-r"><span>Niveles del supervisor</span><b>{{ nivelesSupervisor().length }}</b></div>
           @if (conLogros()) {
             <div class="cmx-prev-r"><span>Escala del asesor</span><b class="is-txt">{{ escalaAcumulativa() ? 'Por logros' : 'Nivel alcanzado' }}</b></div>
             <div class="cmx-prev-r"><span>Metas de cantidad</span><b>{{ metasActivas() }}</b></div>
           }
-          @if (!soloLectura()) {
-            <p class="cmx-prev-n">Guardar no calcula nada. Las comisiones salen cuando pulses <b>Recalcular</b>.</p>
-          }
         </div>
 
-        @for (f of faltantes(); track f) { <div class="cmx-warnbox">{{ f }}</div> }
+        @if (faltantes().length) {
+          <div class="cmx-warnbox">
+            <b>Antes de guardar:</b>
+            <ul style="margin:4px 0 0;padding-left:18px">@for (f of faltantes(); track f) { <li>{{ f }}</li> }</ul>
+          </div>
+        }
 
         @if (!soloLectura()) {
           <div class="cmx-cfg-actions">
@@ -401,10 +433,11 @@ export class ConfiguracionTabComponent {
   readonly metricaInfo = METRICA_INFO;
   readonly grupoInfo = GRUPO_INFO;
   readonly diaMes = diaMes;
-  readonly metricas: TipoMetrica[] = ['RECAUDO', 'CONTENCION'];
+  /** Contención solo donde se puede calcular: la tabla del tramo trae la fecha de contención (si no, el recálculo falla) */
+  readonly metricas = computed<TipoMetrica[]>(() => admiteContencion(this.vista()) ? ['RECAUDO', 'CONTENCION'] : ['RECAUDO']);
   readonly lados: { rol: RolComision; titulo: string }[] = [
-    { rol: 'ASESOR', titulo: 'Asesor · sobre su meta individual' },
-    { rol: 'SUPERVISOR', titulo: 'Supervisor · sobre la meta del mes' }
+    { rol: 'ASESOR', titulo: 'Asesor · % de su meta' },
+    { rol: 'SUPERVISOR', titulo: 'Supervisor · % de la meta del equipo' }
   ];
 
   // Borrador
@@ -422,7 +455,34 @@ export class ConfiguracionTabComponent {
   /** Entre cuánto se divide la meta, escrito o guardado; null = todavía no se tocó y sigue a los asesores marcados */
   readonly divisorEscrito = signal<number | null>(null);
   readonly nivelesAsesor = signal<Nivel[]>([]);
+  /** Ejemplo de «Nivel alcanzado» y «Por logros» con los niveles que el usuario escribió */
+  readonly ejemploEscala = computed(() => {
+    const n = this.nivelesAsesor().filter(x => x.desde != null && x.monto != null)
+      .map(x => [Number(x.desde), Number(x.monto)] as const).sort((a, b) => a[0] - b[0]);
+    if (n.length < 2) {
+      return { nivel: '', logros: '' };
+    }
+    const pct = n.length > 2 ? Math.floor((n[1][0] + n[2][0]) / 2) : n[1][0] + 5;
+    const llega = n.filter(x => x[0] <= pct);
+    const total = llega.reduce((s, x) => s + x[1], 0);
+    const soles = (v: number) => v.toLocaleString('es-PE');
+    return {
+      nivel: ` Ej.: con ${pct} % cobra S/ ${soles(llega[llega.length - 1][1])}.`,
+      logros: ` Ej.: con ${pct} % cobra ${llega.map(x => soles(x[1])).join(' + ')} = S/ ${soles(total)}.`
+    };
+  });
   readonly nivelesSupervisor = signal<Nivel[]>([]);
+  /** Ejemplo del supervisor con sus niveles: cobra el nivel más alto al que llega */
+  readonly ejemploSupervisor = computed(() => {
+    const n = this.nivelesSupervisor().filter(x => x.desde != null && x.monto != null)
+      .map(x => [Number(x.desde), Number(x.monto)] as const).sort((a, b) => a[0] - b[0]);
+    if (!n.length) {
+      return '';
+    }
+    const pct = n.length > 1 ? Math.floor((n[n.length - 2][0] + n[n.length - 1][0]) / 2) : n[0][0] + 5;
+    const llega = n.filter(x => x[0] <= pct);
+    return `Ej.: si el equipo llega al ${pct} %, cobra S/ ${llega[llega.length - 1][1].toLocaleString('es-PE')}.`;
+  });
   readonly escalaAcumulativa = signal(false);
   readonly metas = signal<MetaEditable[]>(metasParaEditar([]));
   /** Bonos traídos con "Copiar configuración"; null = no se tocan los del período */
@@ -454,6 +514,8 @@ export class ConfiguracionTabComponent {
   readonly divisor = computed(() => this.divisorEscrito()
     ?? Math.max([...this.asesores().keys()].filter(id => !this.fechas().has(id)).length, 1));
   readonly metaPorAsesor = computed(() => this.divisor() > 0 ? (this.metaDelMes() ?? 0) / this.divisor() : 0);
+  /** Todos los asesores marcados tienen meta propia: la división de la meta del mes no se usa */
+  readonly todosConMetaPropia = computed(() => this.asesores().size > 0 && [...this.asesores().values()].every(m => m != null));
   readonly conMetaPropiaOIngreso = computed(() =>
     [...this.asesores().entries()].filter(([id, m]) => m != null || this.fechas().has(id)).length);
   readonly primerDia = computed(() => `${this.vista().anio}-${String(this.vista().mes).padStart(2, '0')}-01`);
@@ -514,32 +576,37 @@ export class ConfiguracionTabComponent {
   readonly faltantes = computed(() => {
     const f: string[] = [];
     if (this.tipoMetrica() == null) {
-      f.push('Elige qué se mide: recaudo o contención.');
+      f.push('Elige qué se mide.');
     }
     if (!this.asesores().size) {
-      f.push('Todavía no hay asesores participando: márcalos en «Asesores que participan».');
+      f.push('Marca al menos un asesor.');
     }
     if ([...this.asesores().values()].some(m => m != null && !(m > 0))) {
       f.push('Cada meta propia debe ser mayor a 0.');
     }
     const divisor = this.divisor();
     if (!(divisor > 0) || divisor > 9999.99 || Math.abs(divisor * 100 - Math.round(divisor * 100)) > 1e-6) {
-      f.push('Escribe entre cuánto se divide la meta: mayor a 0 y con 2 decimales como máximo.');
+      f.push('Escribe entre cuántos se divide la meta (un número mayor a 0).');
     }
     if (!this.nivelesAsesor().length) {
-      f.push('La escala del asesor está vacía: nadie comisiona. Agrega al menos un nivel.');
+      f.push('Agrega un nivel a la escala del asesor.');
     }
-    if ([...this.nivelesAsesor(), ...this.nivelesSupervisor()].some(n => n.desde == null || n.monto == null || n.desde < 0 || n.monto < 0)) {
-      f.push('Completa el porcentaje y el monto de cada nivel.');
+    for (const [lado, lista] of [['asesor', this.nivelesAsesor()], ['supervisor', this.nivelesSupervisor()]] as const) {
+      lista.forEach((n, i) => {
+        const falta = [n.desde == null || n.desde < 0 ? 'el %' : '', n.monto == null || n.monto < 0 ? 'el monto' : ''].filter(Boolean);
+        if (falta.length) {
+          f.push(`Escala del ${lado}, nivel ${i + 1}: escribe ${falta.join(' y ')}.`);
+        }
+      });
     }
     if (this.repetidos()) {
-      f.push('Hay dos niveles con el mismo porcentaje en un lado de la escala.');
+      f.push('Hay dos niveles con el mismo %: cambia o quita uno.');
     }
     const grupo = this.grupo();
     if (grupo && !((this.metaAjustada() ?? 0) > 0)) {
       f.push(`Escribe la meta del mes de ${GRUPO_INFO[grupo]}.`);
     } else if (this.metaDelMes() == null) {
-      f.push('Falta la meta INTERNA del mes en el reporte de producción.');
+      f.push('Falta la meta del mes: regístrala en Reportes › Producción (meta interna).');
     }
     if (this.conLogros() && this.metas().some(m => m.activa && (!(m.monto! > 0) || (m.tipo !== 'META' && !(m.cantidadDia! > 0))))) {
       f.push('Completa la cantidad por día y el monto de cada meta de cantidad marcada.');
@@ -637,7 +704,7 @@ export class ConfiguracionTabComponent {
       ? null : valor;
     const nuevas = { ...actual, [campo]: limpio };
     if (nuevas.desde && nuevas.hasta && nuevas.hasta < nuevas.desde) {
-      this.toast.warning('La fecha hasta no puede ser antes de la fecha desde.');
+      this.toast.warning('La fecha final no puede ser antes de la inicial.');
       return;
     }
     if (this.diasDe(nuevas) <= 0) {
@@ -723,7 +790,8 @@ export class ConfiguracionTabComponent {
     this.lista(rol).update(l => {
       const tope = l.reduce((m, x) => Math.max(m, x.desde ?? 0), -10);
       const monto = l.reduce((m, x) => Math.max(m, x.monto ?? 0), 0);
-      return [...l, { clave: ++secuencia, desde: tope + 10, monto: monto + 100 }];
+      // El primer nivel va vacío para que se escriba (con 0 % todos cobrarían); los siguientes se sugieren
+      return [...l, l.length ? { clave: ++secuencia, desde: tope + 10, monto: monto + 50 } : { clave: ++secuencia, desde: null, monto: null }];
     });
   }
 
@@ -744,7 +812,7 @@ export class ConfiguracionTabComponent {
           this.toast.warning(`${codigoPeriodo(anio, mes)} no tiene configuración para copiar.`);
           return;
         }
-        this.tipoMetrica.set(p.tipoMetrica);
+        this.tipoMetrica.set(this.metricaValida(p.tipoMetrica));
         this.nivelesAsesor.set(this.aNiveles(p.escalas, 'ASESOR'));
         this.nivelesSupervisor.set(this.aNiveles(p.escalas, 'SUPERVISOR'));
         this.escalaAcumulativa.set(!!p.escalaAcumulativa);
@@ -756,7 +824,7 @@ export class ConfiguracionTabComponent {
           ? { ...b, id: null, reparto: 'GRUPO', porcentajeAsesores: 60, porcentajeSupervisor: 40, porcentajes: [], excluidos: [] }
           : { ...b, id: null }));
         if (sipPorPersona) {
-          this.toast.info('El Bono SIP se copió con reparto por grupo (60 % / 40 %): ajústalo en Bonos si va por persona.');
+          this.toast.info('El Bono SIP se copió con el reparto 60 % asesores / 40 % supervisor. Si va por persona, cámbialo en Bonos.');
         }
         this.copiadoDe.set(codigoPeriodo(anio, mes));
       },
@@ -784,7 +852,7 @@ export class ConfiguracionTabComponent {
         if (aviso) {
           this.toast.warning(aviso);
         } else {
-          this.toast.success(this.esNuevo() ? `${this.codigo()} configurado · pulsa Recalcular para calcular` : 'Guardado · se aplica al recalcular');
+          this.toast.success(this.esNuevo() ? `${this.codigo()} configurado` : 'Guardado');
         }
         this.guardado.emit(reporte);
       },
@@ -797,13 +865,19 @@ export class ConfiguracionTabComponent {
 
   // ==================== INTERNOS ====================
 
+  /** La métrica guardada o copiada, si la subcartera la admite; con una sola posible, esa */
+  private metricaValida(m: TipoMetrica | null): TipoMetrica | null {
+    const posibles = this.metricas();
+    return m != null && posibles.includes(m) ? m : posibles.length === 1 ? posibles[0] : null;
+  }
+
   private cargarBorrador(v: VistaPeriodo): void {
     const p = v.reporte?.periodo ?? null;
     const participantes = v.reporte?.participantes ?? [];
 
     this.copiadoDe.set(null);
     // Mes nuevo: sin métrica elegida; la trae "Copiar configuración" o la elige quien configura
-    this.tipoMetrica.set(p?.tipoMetrica ?? null);
+    this.tipoMetrica.set(this.metricaValida(p?.tipoMetrica ?? null));
     this.asesores.set(new Map(participantes.filter(x => x.rol === 'ASESOR').map(x => [x.idUsuario, x.metaManual])));
     this.fechas.set(new Map(participantes
       .filter(x => x.rol === 'ASESOR' && (x.fechaIngreso || x.fechaHasta))
