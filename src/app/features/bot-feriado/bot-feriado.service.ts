@@ -180,6 +180,26 @@ export interface FeriadoLlamadaFila {
   pidioAsesor: boolean;
 }
 
+export interface FeriadoLlamadaExportada {
+  inicio: string | null;
+  feriado: string | null;
+  cola: string | null;
+  prueba: boolean;
+  proveedor: string | null;
+  cartera: string | null;
+  subcartera: string | null;
+  documento: string | null;
+  cliente: string | null;
+  telefono: string | null;
+  estado: string;
+  contestada: boolean;
+  identidadConfirmada: boolean;
+  consultas: string | null;
+  pidioAsesor: boolean;
+  llamarEl: string | null;
+  duracionSeg: number | null;
+}
+
 export interface FeriadoPaginaLlamadas {
   total: number;
   pagina: number;
@@ -272,6 +292,9 @@ export class BotFeriadoService {
   getLlamadas(f: FeriadoFiltroLlamadas, pagina: number, tamano: number): Observable<FeriadoPaginaLlamadas> {
     const params = { ...this.paramsLlamadas(f), pagina: String(pagina), tamano: String(tamano) };
     return this.http.get<FeriadoPaginaLlamadas>(`${this.api}/llamadas`, { params });
+  }
+  exportarLlamadas(f: FeriadoFiltroLlamadas): Observable<FeriadoLlamadaExportada[]> {
+    return this.http.get<FeriadoLlamadaExportada[]>(`${this.api}/llamadas/exportar`, { params: this.paramsLlamadas(f) });
   }
   private paramsLlamadas(f: FeriadoFiltroLlamadas): Record<string, string> {
     const p: Record<string, string> = { desde: f.desde, hasta: f.hasta };

@@ -670,6 +670,12 @@
           <h3 class="!m-0 !text-[15px] !font-bold">Llamadas
             @if (llamadas) { <span class="ml-1 text-[12px] font-semibold text-[#5f6c80] dark:text-slate-400">{{ miles(llamadas.total) }}</span> }
           </h3>
+          <div class="flex flex-wrap items-center gap-3">
+          <button type="button" (click)="exportarLlamadas()" [disabled]="exportando || !llamadas?.total"
+                  title="Descarga en Excel las llamadas con los filtros puestos (hasta 50.000, las más recientes)" [class]="ui.botonSecundario + ' inline-flex items-center gap-1.5'">
+            <lucide-angular [name]="exportando ? 'loader-2' : 'file-spreadsheet'" [size]="15" class="block" [class.animate-spin]="exportando"></lucide-angular>
+            Exportar a Excel
+          </button>
           @if (llamadas && llamadas.total > llamadas.tamano) {
             <div class="flex items-center gap-2 text-[12.5px]">
               <button type="button" (click)="cargarLlamadas(paginaLlamadas - 1)" [disabled]="paginaLlamadas === 0 || cargandoLlamadas" [class]="ui.botonSecundario">Anterior</button>
@@ -677,6 +683,7 @@
               <button type="button" (click)="cargarLlamadas(paginaLlamadas + 1)" [disabled]="paginaLlamadas + 1 >= totalPaginas || cargandoLlamadas" [class]="ui.botonSecundario">Siguiente</button>
             </div>
           }
+          </div>
         </div>
         <div class="max-h-[70vh] overflow-auto" [class.opacity-60]="cargandoLlamadas">
           <table class="w-full border-collapse">
