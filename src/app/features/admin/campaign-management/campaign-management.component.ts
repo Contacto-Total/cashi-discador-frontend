@@ -8,7 +8,6 @@ import { CampaignAdminService, Campaign, ImportStats } from '../../../core/servi
 import { TenantService } from '../../../maintenance/services/tenant.service';
 import { PortfolioService } from '../../../maintenance/services/portfolio.service';
 import { ControlIntensidadService } from '../../control-intensidad/control-intensidad.service';
-import { CampaignContingenciaService } from '../campaign-contingencia/campaign-contingencia.service';
 import { Tenant } from '../../../maintenance/models/tenant.model';
 import { Portfolio, SubPortfolio } from '../../../maintenance/models/portfolio.model';
 import { AppDatePipe, AppDateTimePipe, AppTimePipe } from '@/shared/pipes/format.pipes';
@@ -76,15 +75,12 @@ export class CampaignManagementComponent implements OnInit, OnDestroy {
     return !!subPortfolioId && this.subcarterasAutomaticas.includes(subPortfolioId);
   }
 
-  // REQ-038: el botón de contingencia solo sale si un ADMIN se la habilitó a este usuario.
-  private readonly contingencia = inject(CampaignContingenciaService);
   private readonly menus = inject(MenuPermissionService);
 
   /** REQ-058: lo que el rol puede hacer en Gestión de Campañas (Configuración Menú › Acciones). */
   puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'ACTIVAR'): boolean {
     return this.menus.puede('CAMP_GESTION', accion);
   }
-  contingenciaHabilitada = false;
 
   constructor(
     private campaignService: CampaignAdminService,
@@ -99,10 +95,6 @@ export class CampaignManagementComponent implements OnInit, OnDestroy {
     this.controlIntensidad.subcarterasAutomaticas().subscribe({
       next: ids => this.subcarterasAutomaticas = ids,
       error: () => this.subcarterasAutomaticas = []
-    });
-    this.contingencia.mio().subscribe({
-      next: r => this.contingenciaHabilitada = r.habilitado,
-      error: () => this.contingenciaHabilitada = false
     });
     this.loadCampaigns();
     this.loadTenants();
@@ -225,9 +217,12 @@ export class CampaignManagementComponent implements OnInit, OnDestroy {
           primeraActivacion: undefined,
           ultimaActivacion: undefined,
           ultimaDesactivacion: undefined,
+          // La copia no hereda la marca EXCEL: solo la recibe si se le sube su propio Excel
+          origen: undefined,
           filters,
           orderFields,
-          promiseFilter
+          promiseFilter,
+          creadaConExcel: campaign.origen === 'EXCEL'
         };
         sessionStorage.setItem(DUPLICATE_CAMPAIGN_STORAGE_KEY, JSON.stringify(duplicate));
         this.router.navigate(['/admin/campaigns/new']);

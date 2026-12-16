@@ -2,12 +2,15 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BaseChartDirective } from 'ng2-charts';
+import { saveAs } from 'file-saver';
 import { BotonDirective } from '../shared/ui/boton.directive';
+import { ToastService } from '../shared/services/toast.service';
 import {
   BarController, BarElement, CategoryScale, Chart, ChartConfiguration, Legend, LineController, LineElement,
   LinearScale, Plugin, PointElement, Tooltip
 } from 'chart.js';
 
+import { libroDetalle } from './detalle-excel';
 import { FluctuacionCarteraService } from './fluctuacion-cartera.service';
 import {
   DashboardFluctuacion, FilaDetalle, GestionResumen, ModoFluctuacion, PeriodoFluctuacion, SubcarteraFluctuacion
@@ -60,6 +63,7 @@ function etiquetas(formato: (v: number, dataset: number, i: number) => string | 
 export class FluctuacionCarteraPage implements OnInit {
 
   private readonly svc = inject(FluctuacionCarteraService);
+  private readonly toast = inject(ToastService);
 
   // Filtros
   readonly opciones = signal<SubcarteraFluctuacion[]>([]);
@@ -82,6 +86,7 @@ export class FluctuacionCarteraPage implements OnInit {
   readonly filtro = signal<FiltroDetalle>('todos');
   readonly busqueda = signal('');
   readonly pagina = signal(0);
+  readonly descargando = signal(false);
 
   ngOnInit(): void {
     this.svc.subcarteras().subscribe({
@@ -359,6 +364,39 @@ export class FluctuacionCarteraPage implements OnInit {
 
   irA(p: number): void {
     this.pagina.set(Math.min(Math.max(0, p), this.totalPaginas() - 1));
+  }
+
+  /** Excel con todas las filas del filtro y la búsqueda, no solo las de la página. */
+  async descargarExcel(): Promise<void> {
+    const d = this.datos();
+    const filas = this.detalleFiltrado();
+    if (!d || !filas.length || this.descargando()) return;
+    this.descargando.set(true);
+    try {
+      const libro = libroDetalle(filas.map(r => ({
+        documento: r.documento ?? '',
+        cj: r.cj,
+        producto: r.producto ?? '',
+        capital: r.capital,
+        asignacion: this.asignacion(r),
+        score: r.score,
+        prioridad: r.prioridad,
+        fechaCastigo: r.fechaCastigo,
+        mejorEstado: r.mejorEstado ?? '',
+        ultimaGestion: r.ultimaGestion
+          ? this.gestion(r.ultimaGestion) + (r.ultimaGestion.deOtroCj ? ' (otro CJ del DNI)' : '')
+          : 'Sin gestión',
+        tipificacionNivel1: r.tipificacionNivel1 ?? '',
+        tipificacionNivel2: r.tipificacionNivel2 ?? ''
+      })));
+      const contenido = await libro.xlsx.writeBuffer();
+      saveAs(new Blob([contenido], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        `Detalle cartera ${d.subcartera.subcartera} ${d.corte.clave}.xlsx`);
+    } catch {
+      this.toast.error('No se pudo generar el Excel.');
+    } finally {
+      this.descargando.set(false);
+    }
   }
 
   asignacion(r: FilaDetalle): string {

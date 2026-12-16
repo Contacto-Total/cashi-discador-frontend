@@ -82,6 +82,8 @@ export interface RepartoAsesorMes {
   peso: number;
   /** Probabilidad de que le toque la próxima promesa. */
   probabilidadPct: number;
+  disponible?: boolean;
+  pctPromedio?: number | null;
 }
 
 export interface RepartoSubcartera {
@@ -90,6 +92,7 @@ export interface RepartoSubcartera {
   inquilino?: string;
   cartera?: string;
   subcartera?: string;
+  sinAsignar?: number;
   asesores: RepartoAsesorMes[];
 }
 
@@ -124,6 +127,10 @@ export class BotAgendaService {
   }
 
   /** Le avisa al asesor que mire su agenda. Solo le llega si tiene Cashi abierto. */
+  reasignar(idGestion: number, idAgente: number): Observable<{ asignada: boolean }> {
+    return this.http.post<{ asignada: boolean }>(`${this.apiUrl}/promesas/${idGestion}/asignar`, { idAgente });
+  }
+
   recordar(idAgente: number, casos: number): Observable<{ enviado: boolean }> {
     return this.http.post<{ enviado: boolean }>(`${this.apiUrl}/recordar`, { idAgente, casos });
   }

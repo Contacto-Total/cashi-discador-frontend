@@ -37,6 +37,19 @@
     </button>
   </div>
 
+  <!-- Activar no es instantáneo: genera el padrón de toda la cartera y reparte la
+       lista del día. Sin este aviso la pantalla solo se pone en gris y parece
+       colgada, que es justo lo que hace que alguien recargue y vuelva a apretar. -->
+  <div class="sp-alerta sp-alerta-trabajando" *ngIf="activando">
+    <span class="sp-girando"></span>
+    <span>
+      <strong>Armando la lista del día.</strong>
+      Se está generando el padrón de la cartera y repartiendo los clientes entre los
+      asesores. Puede tardar varios minutos. No recargues la pantalla ni vuelvas a
+      apretar Activar: el período se activa solo al terminar.
+    </span>
+  </div>
+
   <!-- EL FILTRO, pequeño y en línea (11/12).
        Antes ocupaba una tarjeta entera con tres desplegables y había que elegir
        los tres cada vez. Es el mismo componente de /admin/maintenance/entregables-reporte:
@@ -245,7 +258,7 @@
         @if (puede('ACTIVAR')) {
         <button type="button" class="sp-btn sp-btn-chico sp-btn-primario"
                 [disabled]="saving" (click)="activar(p)">
-          Activar
+          {{ activando === p.id ? 'Activando…' : 'Activar' }}
         </button>
         }
       </div>

@@ -45,6 +45,15 @@ function conCartera(p: HttpParams, f?: FiltroCartera): HttpParams {
   return p;
 }
 
+export interface ResultadoPlantilla {
+  idPlantilla: number;
+  creada: boolean;
+  motivo?: string;
+  idCola?: number;
+  cola?: string;
+  encolados?: number;
+}
+
 export interface BotCola {
   id?: number;
   nombre: string;
@@ -82,6 +91,18 @@ export interface BotCola {
   intentosMaximos?: number | null;
   diasAnticipacion?: number | null;
   maxDiasVencida?: number | null;
+  /**
+   * A cuántos productos llama: vacío = a todos, UNO = solo al cliente con una deuda en
+   * la cartera, VARIOS = solo al que tiene dos o más.
+   *
+   * Es alcance de la cola, no una regla del guion: la primera promesa de Castigo
+   * Interbank empieza solo con el de un producto, porque con dos códigos judiciales
+   * hace falta un acuerdo por cada uno.
+   */
+  filtroProductos?: 'UNO' | 'VARIOS' | null;
+  esPlantilla?: boolean;
+  plantillaActiva?: boolean;
+  idPlantilla?: number | null;
   /**
    * Cuando se armo por PRIMERA vez, y el criterio con el que el backend ordena la
    * lista. Puede venir null: una cola creada y nunca armada no ha empezado a trabajar.
@@ -356,6 +377,13 @@ export class BotVozService {
    *  reordenan: dos criterios de orden es como se acaba viendo una lista distinta
    *  segun por donde entres. Lo unico que hace el navegador es filtrar. */
   getColas(): Observable<BotCola[]> { return this.http.get<BotCola[]>(`${this.apiUrl}/colas`); }
+  getPlantillas(): Observable<BotCola[]> { return this.http.get<BotCola[]>(`${this.apiUrl}/plantillas`); }
+  activarPlantilla(id: number, activa: boolean): Observable<BotCola> {
+    return this.http.put<BotCola>(`${this.apiUrl}/plantillas/${id}/activa`, { activa });
+  }
+  generarDesdePlantilla(id: number): Observable<ResultadoPlantilla> {
+    return this.http.post<ResultadoPlantilla>(`${this.apiUrl}/plantillas/${id}/generar`, {});
+  }
   /** 400 con `{error}` si `objetivos` no trae exactamente uno de los tres valores:
    *  una cola con dos no sabria cuantos intentos aplicarle a cada tarea. */
   crearCola(c: BotCola): Observable<BotCola> { return this.http.post<BotCola>(`${this.apiUrl}/colas`, c); }
@@ -476,6 +504,12 @@ export class BotVozService {
   // todavía no existe. Colgarlos de `/colas/{id}` obligaba a guardar primero y volver
   // después por otro formulario.
 
+  /** Si la carga de esta subcartera trae una fila por deuda (Interbank, por CJ). */
+  getPorProducto(idSubcartera: number): Observable<{ porProducto: boolean }> {
+    return this.http.get<{ porProducto: boolean }>(
+      `${this.apiUrl}/subcarteras/${idSubcartera}/por-producto`);
+  }
+
   /** Por qué campos se puede segmentar esta subcartera. */
   getCampos(idInquilino: number, idCartera: number, idSubcartera: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/subcarteras/${idSubcartera}/campos`,
@@ -528,6 +562,7 @@ export class BotVozService {
     objetivos: string;
     intentosMaximos?: number | null; diasAnticipacion?: number | null;
     maxDiasVencida?: number | null;
+    filtroProductos?: 'UNO' | 'VARIOS' | null;
     filtros: BotColaFiltro[];
   }): Observable<{ entran?: number; candidatos?: number; error?: string }> {
     return this.http.post<any>(`${this.apiUrl}/subcarteras/${idSubcartera}/preview`, req);

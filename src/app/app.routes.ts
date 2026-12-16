@@ -5,7 +5,6 @@ import { adminGuard } from './core/guards/admin.guard';
 import { menuAccesoGuard } from './core/guards/menu-acceso.guard';
 import { accionMenuGuard } from './core/guards/accion-menu.guard';
 import { gestionPendienteGuard } from './core/guards/gestion-pendiente.guard';
-import { contingenciaGuard } from './features/admin/campaign-contingencia/contingencia.guard';
 
 export const routes: Routes = [
   {
@@ -42,11 +41,9 @@ export const routes: Routes = [
     canActivate: [authGuard, menuAccesoGuard]
   },
   {
-    // REQ-038: va dentro de Gestión de campañas y además un ADMIN se la tiene que habilitar al usuario
+    // La pantalla ya no existe; sin esto, un enlace guardado caería en el detalle de campaña
     path: 'admin/campaigns/contingencia',
-    loadComponent: () => import('./features/admin/campaign-contingencia/campaign-contingencia.component').then(m => m.CampaignContingenciaComponent),
-    canActivate: [authGuard, menuAccesoGuard, contingenciaGuard],
-    data: { acceso: '/admin/campaigns' }
+    redirectTo: 'admin/campaigns'
   },
   {
     path: 'admin/campaigns/grupos',

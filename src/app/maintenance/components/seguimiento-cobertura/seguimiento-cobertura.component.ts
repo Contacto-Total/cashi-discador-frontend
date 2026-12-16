@@ -7,6 +7,7 @@ import { MenuPermissionService } from '../../../core/services/menu-permission.se
 import { SeguimientoService } from '../../../core/services/seguimiento.service';
 import {
   CoberturaAsesor,
+  CorteDelAsesor,
   CoberturaSeguimiento,
   DesgloseSublista,
   DiagnosticoReparto,
@@ -111,6 +112,17 @@ export class SeguimientoCoberturaComponent implements OnInit, OnDestroy {
   readonly diagnostico = signal<DiagnosticoReparto | null>(null);
   readonly vistaPrevia = signal<RecalculoReparto | null>(null);
   readonly recalculando = signal(false);
+
+  /**
+   * EL DIA DEL ASESOR ABIERTO: que hizo en cada corte (REQ-023).
+   *
+   * Se pide al abrirlo y no con la cobertura, que se refresca cada 10 segundos:
+   * con doce asesores serian doce consultas mas en cada vuelta para un detalle
+   * que casi nunca se mira.
+   */
+  readonly asesorAbierto = signal<number | null>(null);
+  readonly diaDelAsesor = signal<CorteDelAsesor[]>([]);
+  readonly cargandoDia = signal(false);
 
   /** Hora del último refresco, para que la pantalla diga de cuándo es lo que muestra. */
   readonly refrescadoEn = signal<Date | null>(null);
@@ -335,6 +347,56 @@ export class SeguimientoCoberturaComponent implements OnInit, OnDestroy {
     if (d.avance != null) return d.avance;
     if (!d.total) return 0;
     return Math.round(((d.completadas + d.enEspera) / d.total) * 100);
+  }
+
+  /** Abre o cierra el día de un asesor. Al abrirlo se pide su detalle. */
+  alternarAsesor(idAsesor: number): void {
+    if (this.asesorAbierto() === idAsesor) {
+      this.asesorAbierto.set(null);
+      this.diaDelAsesor.set([]);
+      return;
+    }
+    this.asesorAbierto.set(idAsesor);
+    this.diaDelAsesor.set([]);
+    this.cargandoDia.set(true);
+    this.api.diaDelAsesor(idAsesor).subscribe(dia => {
+      // Si mientras tanto abrió a otro, lo que llega ya no es lo que mira.
+      if (this.asesorAbierto() !== idAsesor) return;
+      this.diaDelAsesor.set(dia);
+      this.cargandoDia.set(false);
+    });
+  }
+
+  /** El tiempo en pausa de un asesor, para la celda de la tabla. */
+  enPausa(a: CoberturaAsesor): string {
+    return this.duracion(a.segundosEnPausa || 0) + ' parado';
+  }
+
+  /** 540 -> "9 min". Por debajo del minuto se dicen los segundos. */
+  duracion(segundos: number): string {
+    if (!segundos) return '0 min';
+    if (segundos < 60) return segundos + ' s';
+    const min = Math.round(segundos / 60);
+    if (min < 60) return min + ' min';
+    const horas = Math.floor(min / 60);
+    const resto = min % 60;
+    return resto ? horas + ' h ' + resto + ' min' : horas + ' h';
+  }
+
+  /** 2026-12-11T09:32:10 -> 09:32. (hora() ya existe y toma un Date.) */
+  horaDelEvento(valor: string): string {
+    const t = valor ? valor.indexOf('T') : -1;
+    return t >= 0 ? valor.substring(t + 1, t + 6) : valor;
+  }
+
+  etiquetaEvento(evento: string): string {
+    switch (evento) {
+      case 'INICIO': return 'inició';
+      case 'PAUSA': return 'pausó';
+      case 'REANUDA': return 'reanudó';
+      case 'SALIDA': return 'salió';
+      default: return evento;
+    }
   }
 
   /** Lo trabajado de una fila, para el "X de Y" al lado de la barra. */

@@ -80,6 +80,28 @@
   color: var(--ok);
 }
 
+/* Mientras se arma la lista del día. Va en la familia informativa y no en la de
+   error: no pasa nada malo, solo tarda. */
+.sp-alerta-trabajando {
+  background: var(--info-bg);
+  border-left-color: var(--info);   /* la familia info no trae -pt */
+  color: var(--info);
+  align-items: flex-start;
+}
+
+.sp-girando {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: sp-girar 0.7s linear infinite;
+}
+
+@keyframes sp-girar { to { transform: rotate(360deg); } }
+
 /* ---------- Tarjetas ---------- */
 .sp-tarjeta {
   background: var(--card);

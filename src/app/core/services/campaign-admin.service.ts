@@ -60,7 +60,7 @@ export interface Campaign {
   // Filtro tipo de teléfono: CELULAR, FIJO, o ambos separados por coma
   filtroTipoTelefono?: string;
   maxTelefonosPorCliente?: number;
-  // Con qué se generó: CONTINGENCIA = Campaña de contingencia; null = Nueva campaña
+  // Con qué se generó: EXCEL = Nueva campaña con Excel; CONTINGENCIA = Campaña de contingencia, que ya no existe; null = Nueva campaña
   origen?: string | null;
 
   // Clientes según sus deudas en la cartera: UNO = una sola, VARIOS = más de una, vacío = todos
@@ -124,6 +124,14 @@ export interface ImportPreview {
   totalConEstadoCalculado: number;
   porTipoContacto: { [key: string]: number };
   porTipoContactoFiltrado: { [key: string]: number };
+}
+
+/** Cruce del Excel de Nueva campaña con la subcartera: los que no están quedan fuera de la campaña. */
+export interface RevisionExcelClientes {
+  columna: 'DNI' | 'CJ';
+  enExcel: number;
+  encontrados: number;
+  noEncontrados: string[];
 }
 
 export interface CampaignStatistics {
@@ -593,6 +601,20 @@ export class CampaignAdminService {
     );
   }
 
+
+  /** Dice cuántos clientes del Excel están en la subcartera, sin guardar nada. */
+  revisarClientesExcel(tenantId: number, portfolioId: number, subPortfolioId: number,
+    excel: { columnaDni: string[]; columnaCj: string[] }): Observable<RevisionExcelClientes> {
+    return this.http.post<RevisionExcelClientes>(`${environment.gatewayUrl}/admin/campaigns/clientes-excel/revisar`,
+      { tenantId, portfolioId, subPortfolioId, columnaDni: excel.columnaDni, columnaCj: excel.columnaCj },
+      { headers: this.getHeaders() });
+  }
+
+  /** Deja la campaña en borrador solo con los clientes del Excel. */
+  guardarClientesExcel(campaignId: number, excel: { columnaDni: string[]; columnaCj: string[] }): Observable<RevisionExcelClientes> {
+    return this.http.put<RevisionExcelClientes>(`${environment.gatewayUrl}/admin/campaigns/${campaignId}/clientes-excel`,
+      { columnaDni: excel.columnaDni, columnaCj: excel.columnaCj }, { headers: this.getHeaders() });
+  }
 
   // metodo para el import
   importarContactosSP(campaignId: number): Observable<any> {
