@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { AppNumberPipe, AppDateTimePipe } from '@/shared/pipes/format.pipes';
 import { ToastService } from '@/shared/services/toast.service';
+import { concat, last } from 'rxjs';
 import { ComisionesService } from '../services/comisiones.service';
 import { CasoCruce, CruceComision, EstadoCasoCruce, NuevoCasoCruce, ReportePeriodo, TipoCasoCruce } from '../models/comision.model';
-import { codigoPeriodo, descargar, mensajeError, nombreArchivo, nombreConGrupo } from '../comisiones.util';
+import { Paginado, codigoPeriodo, descargar, mensajeError, nombreArchivo, nombreConGrupo } from '../comisiones.util';
 import { CmxIconComponent } from './cmx-icon.component';
 
 const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
@@ -28,30 +29,36 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
       <div class="cmx-empty cmx-enter">
         <span class="cmx-empty-mark"><cmx-icon name="layers" [size]="20" /></span>
         <b>{{ codigo() }} no tiene Bono por LTD ni por PKM</b>
-        <p>El cruce lista los LTD y PKM del mes cuando el periodo tiene alguno de esos bonos.</p>
+        <p>Para usar el cruce, agrega el Bono por LTD o por PKM en la pestaña Bonos y pulsa Recalcular.</p>
       </div>
     } @else if (cruce(); as c) {
       <div class="cmx-note cmx-enter" [class.is-info]="c.estado !== 'APROBADO'" [class.is-ok]="c.estado === 'APROBADO'">
         @if (c.estado === 'APROBADO') {
-          <span><b>Cruce aprobado</b> por {{ c.aprobadoPor }} el {{ c.fechaAprobacion | appDateTime }}. Ya no cambia al recalcular; ya puedes descargar el Excel para el banco.</span>
+          <span><b>Cruce aprobado</b> por {{ c.aprobadoPor }} el {{ c.fechaAprobacion | appDateTime }}. Ya no se puede modificar (para corregir algo, reábrelo). Ya puedes descargar el Excel para el banco.</span>
         } @else {
-          <span>Cashi lista los LTD y PKM que encontró en el mes. Marca los que <b>no corresponden</b> o agrega los que faltan: cada cambio
-            recalcula los bonos. Cuando esté revisado, apruébalo para descargar el Excel para el banco.</span>
+          <span class="cmx-cpasos">
+            <b>Revisa las LTD y PKM del mes antes de pagar los bonos</b>
+            <ol>
+              <li>Descarga la lista y pásala a los supervisores.</li>
+              <li>Corrige: marca lo que no corresponde y agrega lo que falta. Los bonos se recalculan solos.</li>
+              <li>Aprueba el cruce y descarga el Excel para el banco.</li>
+            </ol>
+          </span>
         }
       </div>
 
-      <div class="cmx-kpis cmx-enter" style="--i:1">
+      <div class="cmx-kpis cmx-enter" style="--i:1" [style.grid-template-columns]="'repeat(' + (tipos().length + 1) + ', minmax(0, 1fr))'">
         @for (t of tipos(); track t) {
           <div class="cmx-kpi">
             <div class="cmx-kpi-l">{{ t }} que corresponden</div>
             <div class="cmx-kpi-v">{{ resumen()[t].corresponde }}<small> de {{ resumen()[t].total }}</small></div>
-            <div class="cmx-kpi-d">{{ resumen()[t].noCorresponde }} no corresponden · {{ resumen()[t].duplicados }} duplicados</div>
+            <div class="cmx-kpi-d">@if (resumen()[t].porRevisar) { <b class="cmx-warn-txt">{{ resumen()[t].porRevisar }} {{ resumen()[t].porRevisar === 1 ? 'cliente' : 'clientes' }} por revisar</b> · }{{ resumen()[t].noCorresponde }} no corresponden · {{ resumen()[t].duplicados }} duplicados</div>
           </div>
         }
         <div class="cmx-kpi" [class.is-warn]="porRevisar() > 0">
           <div class="cmx-kpi-l">Por revisar</div>
           <div class="cmx-kpi-v">{{ porRevisar() }}</div>
-          <div class="cmx-kpi-d">{{ porRevisar() ? 'Clientes que aparecen más de una vez' : 'Nada pendiente' }}</div>
+          <div class="cmx-kpi-d">{{ porRevisar() ? (porRevisar() === 1 ? 'Cliente que aparece más de una vez: elige cuál corresponde' : 'Clientes que aparecen más de una vez: elige cuál corresponde') : 'Nada pendiente' }}</div>
         </div>
       </div>
 
@@ -64,7 +71,7 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
                 <cmx-icon name="download" [size]="14" /> Descargar para revisión
               </button>
               <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="ocupado() || c.estado !== 'APROBADO'"
-                      [title]="c.estado !== 'APROBADO' ? 'Sale cuando el cruce está aprobado' : ''" (click)="excel(true)">
+                      [title]="c.estado !== 'APROBADO' ? 'Se habilita cuando el cruce está aprobado' : ''" (click)="excel(true)">
                 <cmx-icon name="download" [size]="14" /> Excel para el banco
               </button>
             }
@@ -76,7 +83,7 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
                 <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="ocupado()" (click)="reabrir()"><cmx-icon name="unlock" [size]="14" /> Reabrir cruce</button>
               } @else {
                 <button type="button" class="cmx-btn cmx-btn-act" [disabled]="ocupado() || porRevisar() > 0"
-                        [title]="porRevisar() > 0 ? 'Quedan casos por revisar' : ''" (click)="aprobar()">
+                        [title]="porRevisar() > 0 ? 'Primero revisa los casos pendientes' : ''" (click)="aprobar()">
                   <cmx-icon name="lock" [size]="14" /> Aprobar cruce
                 </button>
               }
@@ -109,16 +116,16 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
                 </tr>
               </thead>
               <tbody>
-                @for (k of filtrados(); track k.id) {
+                @for (k of pagina.filas(); track k.id) {
                   <tr [class.is-muted]="k.estado === 'NO_CORRESPONDE' || k.estado === 'DUPLICADO'">
                     <td><span class="cmx-tag" [class.cmx-tag-b]="k.tipo === 'LTD'" [class.cmx-tag-s]="k.tipo === 'PKM'">{{ k.tipo }}</span></td>
                     <td>{{ k.nombreAsesor }}</td>
                     <td class="is-mono">{{ k.documentoCliente }}</td>
                     <td>{{ k.nombreCliente }}</td>
-                    <td>{{ k.fechaPago ?? '—' }}</td>
+                    <td>{{ fecha(k.fechaPago) }}</td>
                     <td class="n">{{ k.montoPago != null ? 'S/ ' + (k.montoPago | appNumber:'1.2-2') : '—' }}</td>
                     <td>{{ k.concepto }}</td>
-                    <td>{{ k.canalPago ?? '—' }}</td>
+                    <td>{{ canal(k.canalPago) }}</td>
                     <td>
                       <span class="cmx-tag {{ estadoInfo(k.estado).clase }}">{{ estadoInfo(k.estado).etiqueta }}</span>
                       @if (k.estado === 'NO_CORRESPONDE') { <span class="cmx-muted-txt"> · {{ k.seFactura ? 'se factura' : 'no se factura' }}</span> }
@@ -138,6 +145,19 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
               </tbody>
             </table>
           </div>
+          @if (pagina.total()) {
+            <div class="cmx-pager">
+              <label>Mostrar
+                <select [value]="pagina.tamano()" (change)="pagina.cambiarTamano($any($event.target).value)">
+                  @for (t of pagina.tamanos; track t) { <option [value]="t" [selected]="t === pagina.tamano()">{{ t }}</option> }
+                </select>
+                por página</label>
+              <span class="cmx-pager-sp"></span>
+              <span class="cmx-pager-info">{{ pagina.desde() }}–{{ pagina.hasta() }} de {{ pagina.total() }} · página {{ pagina.pagina() }} de {{ pagina.paginas() }}</span>
+              <button type="button" class="cmx-dbtn" [disabled]="pagina.pagina() === 1" (click)="pagina.mover(-1)">‹ Anterior</button>
+              <button type="button" class="cmx-dbtn" [disabled]="pagina.pagina() === pagina.paginas()" (click)="pagina.mover(1)">Siguiente ›</button>
+            </div>
+          }
         </div>
       </section>
     } @else {
@@ -167,6 +187,13 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
                 </label>
               }
             </fieldset>
+            @if (repetidos(k); as r) {
+              <p class="cmx-pn" style="margin:0">
+                Este cliente aparece {{ r + 1 }} veces.
+                @if (estadoNuevo() === 'CORRESPONDE') { Al guardar, {{ r === 1 ? 'el otro caso pasa' : 'los otros pasan' }} a «Duplicado». }
+                @else if (estadoNuevo() === 'DUPLICADO' && r === 1) { Al guardar, el otro caso pasa a «Corresponde». }
+              </p>
+            }
             <div class="cmx-field">
               <label for="cmx-cr-motivo">Motivo{{ estadoNuevo() === 'NO_CORRESPONDE' ? '' : ' (opcional)' }}</label>
               <textarea id="cmx-cr-motivo" rows="3" maxlength="300" [value]="motivo()" (input)="motivo.set($any($event.target).value)"></textarea>
@@ -307,12 +334,15 @@ export class CruceTabComponent {
         total: l.length,
         corresponde: l.filter(c => c.estado === 'CORRESPONDE').length,
         noCorresponde: l.filter(c => c.estado === 'NO_CORRESPONDE').length,
-        duplicados: l.filter(c => c.estado === 'DUPLICADO').length
+        duplicados: l.filter(c => c.estado === 'DUPLICADO').length,
+        porRevisar: new Set(l.filter(c => c.estado === 'POR_REVISAR').map(c => this.documento(c.documentoCliente))).size
       };
     };
     return { LTD: de('LTD'), PKM: de('PKM') };
   });
-  readonly porRevisar = computed(() => (this.cruce()?.casos ?? []).filter(c => c.estado === 'POR_REVISAR').length);
+  /** Clientes (no casos) por revisar: un cliente repetido se resuelve con una sola decisión */
+  readonly porRevisar = computed(() => new Set((this.cruce()?.casos ?? []).filter(c => c.estado === 'POR_REVISAR')
+    .map(c => c.tipo + '|' + this.documento(c.documentoCliente))).size);
 
   readonly filtrados = computed(() => {
     const q = this.busqueda().trim().toLowerCase();
@@ -323,6 +353,8 @@ export class CruceTabComponent {
       && (!estado || c.estado === estado)
       && (!q || [c.nombreAsesor, c.documentoCliente, c.nombreCliente].some(x => x?.toLowerCase().includes(q))));
   });
+  /** La tabla de casos, de a 10 / 15 / 20 */
+  readonly pagina = new Paginado(this.filtrados);
 
   readonly nuevoValido = computed(() => {
     const n = this.nuevo();
@@ -330,6 +362,11 @@ export class CruceTabComponent {
   });
 
   constructor() {
+    // Otra búsqueda o filtro: de vuelta a la primera página
+    effect(() => {
+      this.busqueda(); this.filtroTipo(); this.filtroEstado();
+      untracked(() => this.pagina.reiniciar());
+    });
     // Se vuelve a leer al cambiar de período o con cada recálculo
     effect(() => {
       const p = this.reporte().periodo;
@@ -346,7 +383,7 @@ export class CruceTabComponent {
     switch (e) {
       case 'CORRESPONDE': return 'Cuenta para su bono.';
       case 'NO_CORRESPONDE': return 'No cuenta para su bono. Escribe el motivo.';
-      default: return 'El mismo cliente ya está en otro caso: este no cuenta.';
+      default: return 'Es el mismo cliente de otro caso: no cuenta.';
     }
   }
 
@@ -368,9 +405,36 @@ export class CruceTabComponent {
   }
 
   guardarRevision(k: CasoCruce): void {
-    this.ejecutar(this.service.revisarCasoCruce(this.reporte().periodo.id, k.id, {
-      estado: this.estadoNuevo(), motivo: this.motivo().trim() || null, seFactura: this.seFactura()
-    }), 'Caso actualizado · bonos recalculados', () => this.revisando.set(null));
+    const id = this.reporte().periodo.id;
+    const estado = this.estadoNuevo();
+    const peticiones = [this.service.revisarCasoCruce(id, k.id, { estado, motivo: this.motivo().trim() || null, seFactura: this.seFactura() })];
+    // Un cliente repetido se resuelve con una sola decisión: si este corresponde, los otros pendientes son duplicados;
+    // si este es duplicado y queda uno solo pendiente, ese es el que corresponde
+    const otros = this.repetidosPendientes(k);
+    if (estado === 'CORRESPONDE') {
+      otros.forEach(o => peticiones.push(this.service.revisarCasoCruce(id, o.id,
+        { estado: 'DUPLICADO', motivo: 'Mismo cliente que otro caso que corresponde', seFactura: false })));
+    } else if (estado === 'DUPLICADO' && otros.length === 1) {
+      peticiones.push(this.service.revisarCasoCruce(id, otros[0].id, { estado: 'CORRESPONDE', motivo: null, seFactura: true }));
+    }
+    const extra = peticiones.length > 1 ? ' (y su repetido)' : '';
+    this.ejecutar(concat(...peticiones).pipe(last()), 'Caso actualizado' + extra + ' · bonos recalculados', () => this.revisando.set(null));
+  }
+
+  /** Cuántos otros casos pendientes tiene el mismo cliente (0 = no está repetido) */
+  repetidos(k: CasoCruce): number {
+    return this.repetidosPendientes(k).length;
+  }
+
+  /** Los otros casos del mismo cliente y tipo que nadie revisó todavía */
+  private repetidosPendientes(k: CasoCruce): CasoCruce[] {
+    const doc = this.documento(k.documentoCliente);
+    return (this.cruce()?.casos ?? []).filter(c => c.id !== k.id && c.tipo === k.tipo && c.estado === 'POR_REVISAR'
+      && this.documento(c.documentoCliente) === doc);
+  }
+
+  private documento(d: string | null): string {
+    return (d ?? '').trim().toUpperCase().replace(/^0+/, '');
   }
 
   abrirNuevo(): void {
@@ -439,5 +503,19 @@ export class CruceTabComponent {
         this.toast.error(mensajeError(e, 'No se pudo guardar el cruce.'));
       }
     });
+  }
+
+  /** 2026-11-12 → 12/11/2026 */
+  fecha(iso: string | null): string {
+    return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
+  }
+
+  /** FINANCIERA_OH → Financiera Oh; las siglas (BCP) quedan en mayúsculas */
+  canal(c: string | null): string {
+    if (!c) {
+      return '—';
+    }
+    const siglas = ['BCP', 'BBVA', 'IBK', 'BN', 'CMAC'];
+    return c.split(/[_\s]+/).map(w => siglas.includes(w.toUpperCase()) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');
   }
 }

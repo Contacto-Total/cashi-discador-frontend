@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ToastService } from '@/shared/services/toast.service';
 import { ComisionesService } from '../services/comisiones.service';
-import { BonoPeriodo, NivelBono, ReportePeriodo } from '../models/comision.model';
+import { BonoPeriodo, NivelBono, ReportePeriodo, TipoBono } from '../models/comision.model';
 import {
-  FORMAS_PAGO, METRICA_INFO, MINIMO_SIP, ORIGENES_LTD, PRESETS_BONO, PresetBono, TIPOS_BONO, bonoDePreset, codigoPeriodo, formaPagoBono,
-  mensajeError, modoPagoBono, nombreBono, soloFueraDeTramoPropio
+  DESCRIPCION_BONO, FORMAS_PAGO, METRICA_INFO, MINIMO_SIP, ORIGENES_LTD, PRESETS_BONO, PresetBono, TIPOS_BONO, bonoDePreset, codigoPeriodo, formaPagoBono,
+  bonosDeCartera, mensajeError, modoPagoBono, nombreBono, nombreOferta
 } from '../comisiones.util';
 import { CmxIconComponent } from './cmx-icon.component';
 import { SipBonoComponent } from './sip-bono.component';
@@ -20,27 +20,29 @@ import { SipBonoComponent } from './sip-bono.component';
   imports: [CmxIconComponent, SipBonoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="cmx-note is-info cmx-enter">
-      <span>Aquí solo se configuran los bonos. Lo que cobra cada uno sale en <b>Resultados</b> (columna Bonos) y, al hacer clic en la
-        persona, en su <b>Sustento</b>.</span>
-    </div>
 
     <section class="cmx-card cmx-enter" style="--i:1">
       <div class="cmx-card-h">
-        Bonos de {{ codigo() }}<em>Solo para este periodo; «Copiar configuración» del mes anterior también los trae</em>
+        Bonos de {{ codigo() }}<em>Solo para este mes. Al guardar, se recalcula solo</em>
       </div>
       <div class="cmx-card-b">
         @for (b of borrador(); track $index; let i = $index) {
-          <div class="cmx-bcard" [class.is-off]="!b.activo">
+          @let abierta = abierto() === i;
+          @let conFalta = tieneFalta(b);
+          <div class="cmx-bcard" [class.is-off]="!b.activo" [class.is-open]="abierta">
             <div class="cmx-bcard-h">
-              <label [for]="'cmx-b-on-' + i">
-                <input type="checkbox" [id]="'cmx-b-on-' + i" [checked]="b.activo" [disabled]="soloLectura()" (change)="cambiar(i, { activo: !b.activo })" />
+              <input type="checkbox" class="cmx-bon-chk" [checked]="b.activo" [disabled]="soloLectura()" (change)="cambiar(i, { activo: !b.activo })"
+                     [attr.aria-label]="(b.activo ? 'Apagar ' : 'Activar ') + nombre(b)" [title]="b.activo ? 'Activo: desmarca para que no pague este mes' : 'Apagado: no paga este mes'" />
+              <button type="button" class="cmx-btog" (click)="alternar(i)" [attr.aria-expanded]="abierta">
                 <b>{{ tipos[b.tipo] }}</b>
-              </label>
+                <span class="cmx-bdesc">{{ descripcion[b.tipo] }}</span>
+                <span class="cmx-bres">{{ b.activo ? resumen(b) : 'Apagado · no paga este mes' }}</span>
+                @if (conFalta) { <span class="cmx-tag cmx-tag-v">Falta completar</span> }
+              </button>
               @if (b.tipo === 'SIP') {
                 <span class="cmx-tag cmx-tag-b">Asesores y supervisor</span>
               } @else {
-                <span class="cmx-tag" [class.cmx-tag-s]="b.aplica === 'ASESOR'" [class.cmx-tag-b]="b.aplica === 'SUPERVISOR'">
+                <span class="cmx-tag" [class.cmx-tag-a]="b.aplica === 'ASESOR'" [class.cmx-tag-b]="b.aplica === 'SUPERVISOR'">
                   {{ b.aplica === 'ASESOR' ? 'Asesor' : 'Supervisor' }}
                 </span>
               }
@@ -51,9 +53,13 @@ import { SipBonoComponent } from './sip-bono.component';
               @if (!soloLectura()) {
                 <button type="button" class="cmx-bdel" (click)="quitar(i)" [attr.aria-label]="'Quitar ' + nombre(b)"><cmx-icon name="x" [size]="14" /></button>
               }
+              <button type="button" class="cmx-bchev" (click)="alternar(i)" [attr.aria-label]="(abierta ? 'Cerrar ' : 'Editar ') + nombre(b)">
+                {{ abierta ? 'Cerrar' : (soloLectura() ? 'Ver' : 'Editar') }} <span aria-hidden="true">▾</span>
+              </button>
             </div>
-            @if (soloFuera(b) && tramoPropio()) {
-              <div class="cmx-warnbox" style="margin:12px 16px 0">No aplica en Tramo Propio: Cartera Propia no tiene Bono SIP ni sobrecumplimiento. Al recalcular no paga; quítalo.</div>
+            @if (abierta) {
+            @if (!aplica(b.tipo)) {
+              <div class="cmx-warnbox" style="margin:12px 16px 0">{{ carteraTexto() }} no lleva {{ tipos[b.tipo] }}: no pagará nada. Quítalo.</div>
             }
             @if (b.tipo === 'SIP') {
               <cmx-sip-bono [bono]="b" [periodo]="reporte().periodo" [participantes]="reporte().participantes" [soloLectura]="soloLectura()"
@@ -71,11 +77,11 @@ import { SipBonoComponent } from './sip-bono.component';
                         {{ a.nombre }}
                       </label>
                     } @empty {
-                      <span class="cmx-muted-txt">Todavía no hay asesores en el periodo.</span>
+                      <span class="cmx-muted-txt">Todavía no hay asesores en el periodo: márcalos en la pestaña Comisiones.</span>
                     }
                   </div>
                   <p class="cmx-pn">
-                    Quien se agregue después al periodo entra a este bono; desmárcalo si no le corresponde.
+                    Quien se agregue después también lo recibe. Desmarca a quien no le corresponda.
                     @if (b.porPuesto) { El 1° y el 2° puesto se deciden solo entre quienes lo reciben. }
                   </p>
                 </div>
@@ -83,28 +89,28 @@ import { SipBonoComponent } from './sip-bono.component';
                 <div>
                   <div class="cmx-bsub">Quién lo recibe</div>
                   <p class="cmx-pn" style="margin:0">
-                    El supervisor del periodo: {{ supervisor() || 'sin supervisor elegido' }}. Para que no lo reciba, desactiva el bono.
+                    El supervisor del periodo: {{ supervisor() || 'todavía no hay (elígelo en la pestaña Comisiones)' }}. Para que no lo reciba, desmarca el bono.
                   </p>
                 </div>
               }
 
               @if (b.tipo === 'LTD') {
                 <div>
-                  <div class="cmx-bsub">Cuenta las PDP con <code>campo_monto_origen</code> que tienen todas sus cuotas pagadas (en el mes en que se completan)</div>
-                  <div class="cmx-borig is-mono">
+                  <div class="cmx-bsub">Qué ofertas LTD cuentan · una LTD cuenta en el mes en que el cliente paga su última cuota</div>
+                  <div class="cmx-borig">
                     @for (o of origenesLtd; track o) {
                       <label>
-                        <input type="checkbox" [checked]="b.origenes.includes(o)" [disabled]="soloLectura()" (change)="alternarOrigen(i, o)" />{{ o }}
+                        <input type="checkbox" [checked]="b.origenes.includes(o)" [disabled]="soloLectura()" (change)="alternarOrigen(i, o)" />{{ oferta(o) }}
                       </label>
                     }
                   </div>
-                  @if (b.aplica === 'SUPERVISOR') { <p class="cmx-pn">El supervisor suma las LTD de todos sus asesores.</p> }
+                  @if (b.aplica === 'SUPERVISOR') { <p class="cmx-pn">Se cuentan las LTD de todo el equipo.</p> }
                 </div>
               }
               @if (b.tipo === 'PKM') {
                 <p class="cmx-hint">
-                  <span>Un cliente cuenta como PKM si la <b>suma de sus pagos del mes</b> llega a su deuda vencida (columna <b>PKM</b> de la cartera).
-                  @if (b.aplica === 'SUPERVISOR') { El supervisor suma las PKM de todos sus asesores. }</span>
+                  <span>Un cliente es PKM si, <b>sumando sus pagos del mes</b>, pagó toda su deuda vencida (el monto PKM que manda el banco en la cartera).
+                  @if (b.aplica === 'SUPERVISOR') { Se cuentan los PKM de todo el equipo. }</span>
                 </p>
               }
               @if (b.tipo === 'LTD' || b.tipo === 'PKM') {
@@ -115,31 +121,31 @@ import { SipBonoComponent } from './sip-bono.component';
                     <label class="cmx-opt" [for]="'cmx-bm-c-' + i">
                       <input type="radio" [name]="'cmx-bmodo-' + i" [id]="'cmx-bm-c-' + i" [checked]="porCada" [disabled]="soloLectura()"
                              (change)="cambiar(i, { modoPago: 'POR_CADA' })" />
-                      <span><b>Por cada {{ b.tipo }}</b><span>Todas sus {{ b.tipo }} × el monto del nivel más alto al que llega.</span></span>
+                      <span><b>Por cada {{ b.tipo }}</b><span>Cada {{ b.tipo }} se paga al monto del nivel al que llegó.</span></span>
                     </label>
                     <label class="cmx-opt" [for]="'cmx-bm-f-' + i">
                       <input type="radio" [name]="'cmx-bmodo-' + i" [id]="'cmx-bm-f-' + i" [checked]="!porCada" [disabled]="soloLectura()"
                              (change)="cambiar(i, { modoPago: 'FIJO' })" />
-                      <span><b>Monto fijo</b><span>Cobra el monto del nivel al que llega, una sola vez.</span></span>
+                      <span><b>Monto fijo</b><span>Cobra una sola vez el monto del nivel al que llegó.</span></span>
                     </label>
                   </div>
                 </div>
-                <p class="cmx-hint"><span>{{ ejemplo(b) }} Solo cuentan los casos que <b>corresponden</b> en la pestaña Cruce.</span></p>
+                <p class="cmx-hint"><span>{{ ejemplo(b) }} Solo cuentan los casos marcados «Corresponde» en la pestaña Cruce LTD/PKM.</span></p>
               } @else {
-                <p class="cmx-hint"><span>Se compara el {{ metrica() }} en <b>soles</b>, no en porcentaje. Paga el nivel más alto que pase.</span></p>
+                <p class="cmx-hint"><span>Los niveles van en <b>soles</b>, no en %. Paga solo el nivel más alto al que llega.</span></p>
                 @if (b.aplica === 'ASESOR') {
                   <div>
-                    <div class="cmx-bsub">Se compara con</div>
+                    <div class="cmx-bsub">¿Contra qué se mide?</div>
                     <div class="cmx-grid2">
                       <label class="cmx-opt" [for]="'cmx-bb-p-' + i">
                         <input type="radio" [name]="'cmx-bbase-' + i" [id]="'cmx-bb-p-' + i" [checked]="!b.baseTotal" [disabled]="soloLectura()"
                                (change)="cambiar(i, { baseTotal: false })" />
-                        <span><b>Su propio {{ metrica() }}</b><span>Lo que logró cada asesor.</span></span>
+                        <span><b>Lo que logró cada uno</b><span>Cada asesor con lo suyo.</span></span>
                       </label>
                       <label class="cmx-opt" [for]="'cmx-bb-t-' + i">
                         <input type="radio" [name]="'cmx-bbase-' + i" [id]="'cmx-bb-t-' + i" [checked]="b.baseTotal" [disabled]="soloLectura()"
                                (change)="cambiar(i, { baseTotal: true })" />
-                        <span><b>El total de la subcartera</b><span>Los niveles se comparan con el total del equipo.</span></span>
+                        <span><b>Lo que logró el equipo</b><span>Todos cobran si el equipo llega al nivel.</span></span>
                       </label>
                     </div>
                     <label class="cmx-bsw" [for]="'cmx-bpu-' + i">
@@ -150,7 +156,7 @@ import { SipBonoComponent } from './sip-bono.component';
                       <label class="cmx-bsw cmx-bsw-meta" [for]="'cmx-bms-' + i">
                         <input type="checkbox" [id]="'cmx-bms-' + i" [checked]="b.requiereMetaSubcartera" [disabled]="soloLectura()"
                                (change)="cambiar(i, { requiereMetaSubcartera: !b.requiereMetaSubcartera })" />
-                        <span><b>Solo si la subcartera llega al 100 % de su meta del mes</b><span>Si la subcartera no llega, nadie cobra este bono aunque pase su nivel.</span></span>
+                        <span><b>Solo si el equipo llega al 100 % de la meta del mes</b><span>Si el equipo no llega, nadie cobra este bono.</span></span>
                       </label>
                       <!-- INC-010: % mínimo de la meta individual del asesor -->
                       @let minimo = b.porcentajeMetaIndividual ?? null;
@@ -168,7 +174,7 @@ import { SipBonoComponent } from './sip-bono.component';
                             </span>
                             <label [for]="'cmx-bmi-' + i">de su meta individual</label>
                           </b>
-                          <span>Quien no llega a ese porcentaje no cobra este bono aunque pase su nivel; su puesto no pasa al siguiente.</span>
+                          <span>Quien no llega a ese % no cobra este bono, aunque pase el nivel.</span>
                         </span>
                       </div>
                     }
@@ -179,7 +185,7 @@ import { SipBonoComponent } from './sip-bono.component';
               <!-- Niveles -->
               @let puestos = b.porPuesto && b.aplica === 'ASESOR' && b.tipo === 'SOBRE';
               <div>
-                <div class="cmx-bsub">{{ b.tipo === 'SOBRE' ? 'Desde (en soles) → bono' : 'Desde (cantidad) → bono' }}{{ puestos ? ' del 1° y del 2° puesto' : '' }}</div>
+                <div class="cmx-bsub">{{ b.tipo === 'SOBRE' ? 'Niveles: desde cuántos soles → cuánto paga' : 'Niveles: desde ' + (b.tipo === 'PKM' ? 'cuántos PKM' : 'cuántas LTD') + ' → cuánto paga' }}{{ puestos ? ' del 1° y del 2° puesto' : '' }}</div>
                 @for (n of b.niveles; track $index; let j = $index) {
                   <div class="cmx-brow">
                     desde
@@ -220,9 +226,14 @@ import { SipBonoComponent } from './sip-bono.component';
               </div>
             </div>
             }
+            }
           </div>
         } @empty {
-          <p class="cmx-muted-txt">Este periodo no tiene bonos.</p>
+          @if (permitidos().length) {
+            <p class="cmx-muted-txt">Este mes no tiene bonos. Elige uno abajo y pulsa «Agregar bono».</p>
+          } @else {
+            <p class="cmx-muted-txt">{{ carteraTexto() }} no lleva bonos en tarjeta de alimentos: solo cobra su comisión.</p>
+          }
         }
 
         @if (!soloLectura()) {
@@ -236,14 +247,19 @@ import { SipBonoComponent } from './sip-bono.component';
               <button type="button" class="cmx-btn cmx-btn-sec" (click)="agregar()"><cmx-icon name="plus" [size]="15" /> Agregar bono</button>
             </div>
           }
-          @for (f of faltantes(); track f) { <div class="cmx-warnbox">{{ f }}</div> }
-          <div class="cmx-bactions">
-            @if (sucio()) { <span class="cmx-pn" style="margin:0 auto 0 0">Hay cambios sin guardar.</span> }
+          @if (faltantes().length) {
+            <div class="cmx-warnbox"><b>Antes de guardar:</b><ul>@for (f of faltantes(); track f) { <li>{{ f }}</li> }</ul></div>
+          }
+          <!-- Sin bonos posibles ni guardados no hay nada que guardar: los botones solo confundían -->
+          @if (permitidos().length || borrador().length || sucio()) {
+          <div class="cmx-bactions" [class.is-pend]="sucio()">
+            @if (sucio()) { <span class="cmx-bpend" role="status"><b>Tienes cambios sin guardar.</b> Pulsa «Guardar bonos» para que cuenten.</span> }
             <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="!sucio() || guardando()" (click)="descartar()">Descartar</button>
             <button type="button" class="cmx-btn cmx-btn-act" [disabled]="!sucio() || guardando() || faltantes().length > 0" (click)="guardar()">
               <cmx-icon name="check" [size]="15" /> {{ guardando() ? 'Guardando…' : 'Guardar bonos' }}
             </button>
           </div>
+          }
         }
       </div>
     </section>
@@ -255,10 +271,14 @@ export class BonosTabComponent {
 
   readonly reporte = input.required<ReportePeriodo>();
   readonly soloLectura = input(false);
+  /** Si la subcartera tiene clientes PKM (Tramo 3): sin eso no se ofrece el Bono por PKM */
+  readonly admitePkm = input(true);
 
   readonly guardado = output<ReportePeriodo>();
 
   readonly tipos = TIPOS_BONO;
+  readonly descripcion = DESCRIPCION_BONO;
+  readonly oferta = nombreOferta;
   readonly origenesLtd = ORIGENES_LTD;
   readonly nombre = nombreBono;
   readonly formaPago = formaPagoBono;
@@ -268,6 +288,8 @@ export class BonosTabComponent {
   readonly borrador = signal<BonoPeriodo[]>([]);
   readonly nuevo = signal<PresetBono | null>(null);
   readonly guardando = signal(false);
+  /** Bono que se está editando (uno a la vez); los demás se ven como una fila con su resumen */
+  readonly abierto = signal<number | null>(null);
   /** Período y bonos guardados con los que se armó el borrador */
   private base = '';
 
@@ -287,7 +309,7 @@ export class BonosTabComponent {
   /** Presets que todavía no están en el borrador */
   readonly disponibles = computed(() => PRESETS_BONO.filter(p => {
     const b = bonoDePreset(p.clave);
-    if (this.tramoPropio() && soloFueraDeTramoPropio(b.tipo)) {
+    if (!this.aplica(b.tipo)) {
       return false;
     }
     return !this.borrador().some(x => x.tipo === b.tipo && x.aplica === b.aplica);
@@ -309,7 +331,7 @@ export class BonosTabComponent {
         f.push(`${n}: hay dos niveles con el mismo «desde».`);
       }
       if (b.tipo === 'LTD' && !b.origenes.length) {
-        f.push(`${n}: marca al menos un valor de campo_monto_origen.`);
+        f.push(`${n}: marca al menos una oferta LTD.`);
       }
       if (b.tipo === 'SIP') {
         f.push(...this.faltantesSip(b));
@@ -333,8 +355,16 @@ export class BonosTabComponent {
     });
   }
 
-  soloFuera(b: BonoPeriodo): boolean {
-    return soloFueraDeTramoPropio(b.tipo);
+  /** Bonos de esta cartera (reunión de comisiones) */
+  readonly permitidos = computed(() => bonosDeCartera(this.reporte().periodo.nombreSubcartera, this.reporte().periodo.grupo));
+
+  /** Si el bono se paga en esta cartera (PKM además necesita clientes PKM) */
+  aplica(tipo: TipoBono): boolean {
+    return this.permitidos().includes(tipo) && (tipo !== 'PKM' || this.admitePkm());
+  }
+
+  carteraTexto(): string {
+    return this.tramoPropio() ? 'Tramo Propio' : this.reporte().periodo.nombreSubcartera;
   }
 
   avisar(a: { ok: boolean; texto: string }): void {
@@ -349,7 +379,7 @@ export class BonosTabComponent {
   private faltantesSip(b: BonoPeriodo): string[] {
     const f: string[] = [];
     if (b.niveles.some(x => x.desde != null && (x.desde <= 0 || x.desde > 999.99))) {
-      f.push('Bono SIP: cada rango va desde un % mayor que 0.');
+      f.push('Bono SIP: cada rango debe empezar en un % mayor que 0.');
     }
     if (b.niveles.some(x => x.monto != null && x.monto <= 0)) {
       f.push('Bono SIP: el bono de cada rango tiene que ser mayor que 0.');
@@ -371,7 +401,7 @@ export class BonosTabComponent {
       } else if (Math.round((a! + sup!) * 100) / 100 !== 100) {
         f.push(`Bono SIP: asesores y supervisor suman ${a! + sup!} %; tienen que sumar 100 %.`);
       } else if (!this.supervisor() && sup! > 0) {
-        f.push('Bono SIP: el periodo no tiene supervisor; su % tiene que ser 0.');
+        f.push('Bono SIP: no hay supervisor en el periodo, así que su % debe ser 0.');
       }
       const minimo = b.porcentajeMetaIndividual;
       if (minimo != null && (minimo <= 0 || minimo > 999)) {
@@ -385,6 +415,27 @@ export class BonosTabComponent {
   private porcentajesVigentes(b: BonoPeriodo): { idUsuario: number; porcentaje: number }[] {
     const ids = new Set(this.reporte().participantes.map(p => p.idUsuario));
     return (b.porcentajes ?? []).filter(r => ids.has(r.idUsuario));
+  }
+
+  alternar(i: number): void {
+    this.abierto.update(a => a === i ? null : i);
+  }
+
+  /** Una línea con lo principal del bono, para verlo sin abrirlo */
+  resumen(b: BonoPeriodo): string {
+    const niveles = b.niveles.length ? `${b.niveles.length} ${b.niveles.length === 1 ? 'nivel' : 'niveles'}` : 'sin niveles';
+    if (b.tipo === 'SIP') {
+      const reparto = b.reparto === 'PERSONA' ? 'reparto por persona' : `asesores ${b.porcentajeAsesores ?? 0} % · supervisor ${b.porcentajeSupervisor ?? 0} %`;
+      return `${b.niveles.length} rangos · ${reparto}`;
+    }
+    const quien = b.aplica === 'ASESOR' ? `${this.recibenDe(b)} de ${this.asesores().length} asesores` : this.supervisor() ?? 'sin supervisor';
+    const modo = b.tipo === 'LTD' || b.tipo === 'PKM' ? (modoPagoBono(b) === 'POR_CADA' ? `Por cada ${b.tipo}` : 'Monto fijo') : 'En soles';
+    return `${modo} · ${niveles} · ${quien}`;
+  }
+
+  tieneFalta(b: BonoPeriodo): boolean {
+    const n = nombreBono(b);
+    return this.faltantes().some(f => f.startsWith(n + ':') || (b.tipo === 'SIP' && f.startsWith('Bono SIP:')));
   }
 
   recibenDe(b: BonoPeriodo): number {
@@ -454,6 +505,7 @@ export class BonosTabComponent {
 
   quitar(i: number): void {
     this.borrador.update(l => l.filter((_, j) => j !== i));
+    this.abierto.set(null);
   }
 
   agregar(): void {
@@ -462,7 +514,8 @@ export class BonosTabComponent {
       return;
     }
     this.borrador.update(l => [...l, bonoDePreset(clave)]);
-    this.toast.info('Bono agregado · revisa sus niveles y guarda');
+    this.abierto.set(this.borrador().length - 1);
+    this.toast.info('Bono agregado · revisa los niveles y pulsa «Guardar bonos»');
   }
 
   descartar(): void {
@@ -477,11 +530,13 @@ export class BonosTabComponent {
     this.service.guardarBonos(this.reporte().periodo.id, this.limpiar(this.borrador())).subscribe({
       next: reporte => {
         this.guardando.set(false);
+        // El servidor recrea los bonos con ids nuevos: el borrador pasa a ser lo guardado, o seguiría «sin guardar»
+        this.borrador.set(structuredClone(reporte.periodo.bonos ?? []));
         const aviso = reporte.advertencias?.find(a => a.startsWith('No se pudo calcular'));
         if (aviso) {
           this.toast.warning(aviso);
         } else {
-          this.toast.success(`Bonos de ${this.codigo()} guardados · pulsa Recalcular para ver lo que cobra cada uno`);
+          this.toast.success(`Bonos de ${this.codigo()} guardados`);
         }
         this.guardado.emit(reporte);
       },

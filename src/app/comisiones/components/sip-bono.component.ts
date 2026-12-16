@@ -27,197 +27,185 @@ interface FilaReparto {
   imports: [CmxIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- Resumen del mes -->
-    <div class="cmx-sip-now">
+    <div class="cmx-bcard-b">
+      <!-- Tabla de SIP -->
       <div>
-        <span class="cmx-sip-lbl">Meta SIP del mes</span>
-        <b class="cmx-sip-big">{{ metaSip() != null ? soles(metaSip()!) : '—' }}</b>
-        <span class="cmx-sip-sub">{{ metaSip() != null ? 'Reporte de producción' : 'Sin Meta SIP del mes: el bono no paga' }}</span>
-      </div>
-      <div>
-        <span class="cmx-sip-lbl">Logró la subcartera</span>
-        <b class="cmx-sip-big">{{ total() != null ? soles(total()!) : '—' }}</b>
-        <span class="cmx-sip-sub">{{ total() != null ? 'Todo el equipo · último recálculo' : 'Recalcula para verlo' }}</span>
-      </div>
-      <div>
-        <span class="cmx-sip-lbl">Alcance</span>
-        <b class="cmx-sip-big">{{ alcance() != null ? alcance() + ' %' : '—' }}</b>
-        <span class="cmx-sip-sub">{{ textoRango() }}</span>
-      </div>
-      <div [class.is-ok]="bonoMes() > 0">
-        <span class="cmx-sip-lbl">Bono a repartir</span>
-        <b class="cmx-sip-big">{{ alcance() != null ? soles(bonoMes()) : '—' }}</b>
-        <span class="cmx-sip-sub">{{ formaPago() }}</span>
-      </div>
-    </div>
-    @if (alcance() != null) {
-      <div class="cmx-sip-bar" role="img" [attr.aria-label]="'Alcance ' + alcance() + ' % de la Meta SIP'">
-        <i [style.width.%]="anchoBarra()"></i>
-        @for (n of tabla(); track $index) {
-          <s [style.left.%]="n.desde * 100 / escalaBarra()"><em>{{ n.desde }} %</em></s>
-        }
-      </div>
-    }
-
-    <!-- 1. Tabla de SIP -->
-    <div class="cmx-sip-sec">
-      <div class="cmx-sip-sh">
-        <span class="cmx-sip-n">1</span>
-        <b>Tabla de SIP</b>
-        <span class="cmx-sip-d">Cuánto paga SIP según el alcance de la Meta SIP. Cárgala de nuevo cuando SIP la cambie.</span>
-        @if (!soloLectura()) {
-          <span class="cmx-sip-acts">
-            <button type="button" class="cmx-btn cmx-btn-link" (click)="descargarPlantilla()">Descargar plantilla</button>
-            <label class="cmx-btn cmx-btn-sec">
-              <cmx-icon name="upload" [size]="14" /> Cargar Excel
-              <input type="file" accept=".xlsx,.xls,.csv" hidden (change)="cargar($event)" />
-            </label>
-          </span>
-        }
-      </div>
-      <table class="cmx-table cmx-sip-tab">
-        <thead><tr><th>Alcance de la Meta SIP</th><th class="n">Bono</th><th style="width:40px"></th></tr></thead>
-        <tbody>
-          @for (n of bono().niveles; track $index; let j = $index) {
-            <tr [class.is-hit]="j === rangoMes()">
-              <td>
-                Desde
-                <span class="cmx-money is-short">
-                  <input type="number" min="0" max="999.99" step="1" [value]="n.desde" [disabled]="soloLectura()"
-                         [attr.aria-label]="'Rango ' + (j + 1) + ': desde %'" (input)="cambiarNivel(j, 'desde', $any($event.target).value)" />
-                  <span class="is-suffix">%</span>
-                </span>
-                <span class="cmx-sip-hasta">{{ hasta(j) }}</span>
-                @if (j === rangoMes()) { <span class="cmx-sip-pill">Este mes</span> }
-              </td>
-              <td class="n">
-                <span class="cmx-money">
-                  <span>S/</span>
-                  <input type="number" min="0" step="100" [value]="n.monto" [disabled]="soloLectura()"
-                         [attr.aria-label]="'Rango ' + (j + 1) + ': bono'" (input)="cambiarNivel(j, 'monto', $any($event.target).value)" />
-                </span>
-              </td>
-              <td class="n">
-                @if (!soloLectura()) {
-                  <button type="button" class="cmx-bdel" (click)="quitarNivel(j)" aria-label="Quitar rango"><cmx-icon name="x" [size]="14" /></button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr><td colspan="3" class="empty">Sin rangos: escríbelos o carga el Excel de SIP.</td></tr>
+        <div class="cmx-sip-th">
+          <div class="cmx-bsub" style="margin:0">Tabla de SIP: desde qué % de la Meta SIP → cuánto paga</div>
+          @if (!soloLectura()) {
+            <span class="cmx-sip-acts2">
+              <button type="button" class="cmx-btn cmx-btn-link" (click)="descargarPlantilla()"><cmx-icon name="download" [size]="14" /> Plantilla Excel</button>
+              <label class="cmx-btn cmx-btn-link">
+                <cmx-icon name="upload" [size]="14" /> Cargar Excel de SIP
+                <input type="file" accept=".xlsx,.xls,.csv" hidden (change)="cargar($event)" />
+              </label>
+            </span>
           }
-        </tbody>
-      </table>
-      <p class="cmx-pn">
-        @if (!soloLectura()) {
-          <button type="button" class="cmx-btn cmx-btn-link" (click)="agregarNivel()"><cmx-icon name="plus" [size]="14" /> Agregar rango</button> ·
+        </div>
+        @for (n of bono().niveles; track $index; let j = $index) {
+          <div class="cmx-brow">
+            desde
+            <span class="cmx-money is-short">
+              <input type="number" min="0" max="999.99" step="1" [value]="n.desde" [disabled]="soloLectura()"
+                     [attr.aria-label]="'Nivel ' + (j + 1) + ': desde %'" (input)="cambiarNivel(j, 'desde', $any($event.target).value)" />
+              <span class="is-suffix">%</span>
+            </span>
+            →
+            <span class="cmx-money">
+              <span>S/</span>
+              <input type="number" min="0" step="100" [value]="n.monto" [disabled]="soloLectura()"
+                     [attr.aria-label]="'Nivel ' + (j + 1) + ': bono'" (input)="cambiarNivel(j, 'monto', $any($event.target).value)" />
+            </span>
+            @if (j === rangoMes()) { <span class="cmx-sip-pill">Este mes</span> }
+            @if (!soloLectura()) {
+              <button type="button" class="cmx-bdel" (click)="quitarNivel(j)" aria-label="Quitar nivel"><cmx-icon name="x" [size]="14" /></button>
+            }
+          </div>
+        } @empty {
+          <div class="cmx-brow cmx-muted-txt">Sin niveles todavía: escríbelos o carga el Excel de SIP.</div>
         }
-        El último rango paga de ahí a más. El sobrecumplimiento es otro bono y se paga aparte.
-      </p>
-    </div>
-
-    <!-- 2. Reparto y quién lo recibe -->
-    <div class="cmx-sip-sec">
-      <div class="cmx-sip-sh">
-        <span class="cmx-sip-n">2</span>
-        <b>Reparto y quién lo recibe</b>
-        <span class="cmx-sip-acts">
-          <span class="cmx-sip-seg" role="group" aria-label="Cómo se reparte">
-            <button type="button" [attr.aria-pressed]="!porPersona()" [disabled]="soloLectura()" (click)="cambiarReparto('GRUPO')">Por grupo</button>
-            <button type="button" [attr.aria-pressed]="porPersona()" [disabled]="soloLectura()" (click)="cambiarReparto('PERSONA')">Por persona</button>
-          </span>
-        </span>
+        @if (!soloLectura()) {
+          <button type="button" class="cmx-btn cmx-btn-link" style="margin-top:6px" (click)="agregarNivel()"><cmx-icon name="plus" [size]="14" /> Agregar nivel</button>
+        }
+        <p class="cmx-pn" style="margin:4px 0 0">Paga solo el nivel más alto al que llega el equipo. El sobrecumplimiento es otro bono.</p>
       </div>
-      @if (!porPersona()) {
-        <div class="cmx-sip-split">
-          Asesores
-          <span class="cmx-money is-short">
-            <input type="number" min="0" max="100" step="5" [value]="bono().porcentajeAsesores" [disabled]="soloLectura()"
-                   aria-label="% para los asesores" (input)="cambiarGrupo('porcentajeAsesores', $any($event.target).value)" />
-            <span class="is-suffix">%</span>
-          </span>
-          Supervisor
-          <span class="cmx-money is-short">
-            <input type="number" min="0" max="100" step="5" [value]="bono().porcentajeSupervisor" [disabled]="soloLectura()"
-                   aria-label="% para el supervisor" (input)="cambiarGrupo('porcentajeSupervisor', $any($event.target).value)" />
-            <span class="is-suffix">%</span>
-          </span>
+
+      <!-- Cómo se reparte -->
+      <div>
+        <div class="cmx-bsub">Cómo se reparte</div>
+        <div class="cmx-grid2">
+          <label class="cmx-opt">
+            <input type="radio" [name]="'cmx-sip-rep'" [checked]="!porPersona()" [disabled]="soloLectura()" (change)="cambiarReparto('GRUPO')" />
+            <span><b>Por grupo</b><span>Un % para los asesores y otro para el supervisor</span></span>
+          </label>
+          <label class="cmx-opt">
+            <input type="radio" [name]="'cmx-sip-rep'" [checked]="porPersona()" [disabled]="soloLectura()" (change)="cambiarReparto('PERSONA')" />
+            <span><b>Por persona</b><span>Escribes el % de cada uno (suma 100 %)</span></span>
+          </label>
         </div>
-        <div class="cmx-sip-split">
-          Entre los asesores
-          <span class="cmx-sip-seg" role="group" aria-label="Cómo se reparte entre los asesores">
-            <button type="button" [attr.aria-pressed]="!segunAvance()" [disabled]="soloLectura()" (click)="cambio.emit({ repartoAsesores: 'IGUALES' })">Partes iguales</button>
-            <button type="button" [attr.aria-pressed]="segunAvance()" [disabled]="soloLectura()" (click)="cambio.emit({ repartoAsesores: 'AVANCE' })">Según su avance</button>
-          </span>
-          solo quien llega al
-          <span class="cmx-money is-short">
-            <input type="number" min="1" max="999" step="5" [value]="minimo()" [disabled]="soloLectura()"
-                   aria-label="% mínimo de su meta individual" (input)="cambiarMinimo($any($event.target).value)" />
-            <span class="is-suffix">%</span>
-          </span>
-          de su meta individual
+        @if (!porPersona()) {
+          <div class="cmx-sip-split">
+            Asesores
+            <span class="cmx-money is-short">
+              <input type="number" min="0" max="100" step="5" [value]="bono().porcentajeAsesores" [disabled]="soloLectura()"
+                     aria-label="% para los asesores" (input)="cambiarGrupo('porcentajeAsesores', $any($event.target).value)" />
+              <span class="is-suffix">%</span>
+            </span>
+            · Supervisor
+            <span class="cmx-money is-short">
+              <input type="number" min="0" max="100" step="5" [value]="bono().porcentajeSupervisor" [disabled]="soloLectura()"
+                     aria-label="% para el supervisor" (input)="cambiarGrupo('porcentajeSupervisor', $any($event.target).value)" />
+              <span class="is-suffix">%</span>
+            </span>
+          </div>
+          <div class="cmx-grid2" style="margin-top:8px">
+            <label class="cmx-opt">
+              <input type="radio" [name]="'cmx-sip-ase'" [checked]="!segunAvance()" [disabled]="soloLectura()" (change)="cambio.emit({ repartoAsesores: 'IGUALES' })" />
+              <span><b>Partes iguales</b><span>La parte de los asesores se divide igual</span></span>
+            </label>
+            <label class="cmx-opt">
+              <input type="radio" [name]="'cmx-sip-ase'" [checked]="segunAvance()" [disabled]="soloLectura()" (change)="cambio.emit({ repartoAsesores: 'AVANCE' })" />
+              <span><b>Según su avance</b><span>Recibe más quien avanzó más en su meta</span></span>
+            </label>
+          </div>
+          <div class="cmx-sip-split" style="margin-top:8px">
+            Solo recibe el asesor que llega al
+            <span class="cmx-money is-short">
+              <input type="number" min="1" max="999" step="5" [value]="minimo()" [disabled]="soloLectura()"
+                     aria-label="% mínimo de su meta individual" (input)="cambiarMinimo($any($event.target).value)" />
+              <span class="is-suffix">%</span>
+            </span>
+            de su meta. Si no llega, su parte va a los demás.
+          </div>
+        }
+      </div>
+
+      <!-- Cómo va el mes -->
+      <div>
+        <div class="cmx-bsub">Cómo va el mes</div>
+        <div class="cmx-sip-now">
+          <div>
+            <span class="cmx-sip-lbl">Meta SIP</span>
+            <b class="cmx-sip-big">{{ metaSip() != null ? soles(metaSip()!) : '—' }}</b>
+            <span class="cmx-sip-sub">{{ metaSip() != null ? 'Del Reporte de Producción' : sinGuardar() ? 'Se ve al guardar el bono' : 'Falta: sin ella no paga' }}</span>
+          </div>
+          <div>
+            <span class="cmx-sip-lbl">Logró el equipo</span>
+            <b class="cmx-sip-big">{{ total() != null ? soles(total()!) : '—' }}</b>
+            <span class="cmx-sip-sub">{{ total() != null ? 'Al último recálculo' : 'Recalcula para verlo' }}</span>
+          </div>
+          <div>
+            <span class="cmx-sip-lbl">Alcance</span>
+            <b class="cmx-sip-big">{{ alcance() != null ? alcance() + ' %' : '—' }}</b>
+            <span class="cmx-sip-sub">{{ textoRango() }}</span>
+          </div>
+          <div [class.is-ok]="bonoMes() > 0">
+            <span class="cmx-sip-lbl">Bono a repartir</span>
+            <b class="cmx-sip-big">{{ alcance() != null ? soles(bonoMes()) : '—' }}</b>
+            <span class="cmx-sip-sub">{{ formaPago() }}</span>
+          </div>
         </div>
-        <p class="cmx-pn" style="margin-top:0">
-          {{ segunAvance() ? 'Cada asesor recibe según su % de avance de su meta individual.' : 'La parte de los asesores se divide igual entre los que llegan.' }}
-          Quien no llega al mínimo no recibe y su parte va a los demás.
-        </p>
-      } @else {
-        <div class="cmx-sip-split cmx-muted-txt">Escribe el % de cada persona. Tiene que sumar 100 %; quien tiene 0 % no recibe.</div>
-      }
-      <table class="cmx-table">
-        <thead>
-          <tr>
-            @if (!porPersona()) { <th style="width:34px"></th> }
-            <th>Participante</th><th>Rol</th><th class="n">% del bono</th><th class="n">Recibe</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (f of filas(); track f.idUsuario) {
-            <tr [class.is-muted]="!f.recibe || f.noLlega">
-              @if (!porPersona()) {
-                <td>
-                  @if (!f.esSupervisor) {
-                    <input type="checkbox" [checked]="f.recibe" [disabled]="soloLectura()" [attr.aria-label]="'Recibe ' + f.nombre"
-                           (change)="alternarAsesor(f.idUsuario)" />
+        @if (metaSip() == null && sinGuardar()) {
+          <p class="cmx-pn" style="margin:6px 0 0">Pulsa «Guardar bonos» para traer la Meta SIP y lo que logró el equipo.</p>
+        } @else if (metaSip() == null) {
+          <p class="cmx-pn" style="margin:6px 0 0">La Meta SIP se escribe en Reportes › Producción › Configuración de meta.</p>
+        }
+      </div>
+
+      <!-- Quién lo recibe -->
+      <div>
+        <div class="cmx-bsub">Quién lo recibe</div>
+        <table class="cmx-table">
+          <thead>
+            <tr>
+              @if (!porPersona()) { <th style="width:34px"></th> }
+              <th>Participante</th><th>Rol</th><th class="n">% del bono</th><th class="n">Recibe</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of filas(); track f.idUsuario) {
+              <tr [class.is-muted]="!f.recibe || f.noLlega">
+                @if (!porPersona()) {
+                  <td>
+                    @if (!f.esSupervisor) {
+                      <input type="checkbox" [checked]="f.recibe" [disabled]="soloLectura()" [attr.aria-label]="'Recibe ' + f.nombre"
+                             (change)="alternarAsesor(f.idUsuario)" />
+                    }
+                  </td>
+                }
+                <td>{{ f.nombre }}@if (f.noLlega) { <span class="cmx-muted-txt"> · no llega al {{ minimo() }} %</span> }</td>
+                <td><span class="cmx-tag" [class.cmx-tag-a]="!f.esSupervisor" [class.cmx-tag-b]="f.esSupervisor">{{ f.esSupervisor ? 'Supervisor' : 'Asesor' }}</span></td>
+                <td class="n">
+                  @if (porPersona()) {
+                    <span class="cmx-money is-short">
+                      <input type="number" min="0" max="100" step="5" [value]="f.porcentaje" [disabled]="soloLectura()"
+                             [attr.aria-label]="'% de ' + f.nombre" (input)="cambiarPersona(f.idUsuario, $any($event.target).value)" />
+                      <span class="is-suffix">%</span>
+                    </span>
+                  } @else {
+                    {{ f.recibe && !f.noLlega ? f.porcentaje + ' %' : '—' }}
                   }
                 </td>
-              }
-              <td>{{ f.nombre }}@if (f.noLlega) { <span class="cmx-muted-txt"> · no llega al {{ minimo() }} %</span> }</td>
-              <td><span class="cmx-tag" [class.cmx-tag-s]="!f.esSupervisor" [class.cmx-tag-b]="f.esSupervisor">{{ f.esSupervisor ? 'Supervisor' : 'Asesor' }}</span></td>
-              <td class="n">
-                @if (porPersona()) {
-                  <span class="cmx-money is-short">
-                    <input type="number" min="0" max="100" step="5" [value]="f.porcentaje" [disabled]="soloLectura()"
-                           [attr.aria-label]="'% de ' + f.nombre" (input)="cambiarPersona(f.idUsuario, $any($event.target).value)" />
-                    <span class="is-suffix">%</span>
-                  </span>
-                } @else {
-                  {{ f.recibe && !f.noLlega ? f.porcentaje + ' %' : '—' }}
-                }
-              </td>
-              <td class="n">{{ f.monto != null && f.recibe && !f.noLlega ? soles(f.monto) : '—' }}</td>
+                <td class="n">{{ f.monto != null && f.recibe && !f.noLlega ? soles(f.monto) : '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="empty">Todavía no hay participantes en el periodo.</td></tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="cmx-sip-tot">
+              @if (!porPersona()) { <td></td> }
+              <td>Total</td><td></td>
+              <td class="n" [class.is-bad]="sumaPorcentajes() !== 100">{{ sumaPorcentajes() }} %{{ sumaPorcentajes() === 100 ? ' ✓' : '' }}</td>
+              <td class="n">{{ alcance() != null ? soles(sumaMontos()) : '—' }}</td>
             </tr>
-          } @empty {
-            <tr><td colspan="5" class="empty">Todavía no hay participantes en el periodo.</td></tr>
-          }
-        </tbody>
-        <tfoot>
-          <tr class="cmx-sip-tot">
-            @if (!porPersona()) { <td></td> }
-            <td>Total</td><td></td>
-            <td class="n" [class.is-bad]="sumaPorcentajes() !== 100">{{ sumaPorcentajes() }} %{{ sumaPorcentajes() === 100 ? ' ✓' : '' }}</td>
-            <td class="n">{{ alcance() != null ? soles(sumaMontos()) : '—' }}</td>
-          </tr>
-        </tfoot>
-      </table>
-      <p class="cmx-pn">
-        @if (porPersona()) {
-          Quien se agregue después al periodo entra con 0 %.
-        } @else {
-          Quien se agregue después al periodo entra marcado; desmárcalo si no le corresponde.
-        }
-        @if (total() == null) { Lo que recibe cada uno se ve después de recalcular. }
-      </p>
+          </tfoot>
+        </table>
+        <p class="cmx-pn">
+          {{ porPersona() ? 'Quien se agregue después entra con 0 %.' : 'Quien se agregue después entra marcado; desmárcalo si no le corresponde.' }}
+          @if (total() == null) { Lo que recibe cada uno se ve después de recalcular. }
+        </p>
+      </div>
     </div>
   `
 })
@@ -231,6 +219,8 @@ export class SipBonoComponent {
   /** Mensaje de la carga del Excel (éxito o error) */
   readonly aviso = output<{ ok: boolean; texto: string }>();
 
+  /** Bono SIP recién agregado: la Meta SIP llega recién al guardarlo */
+  readonly sinGuardar = computed(() => this.bono().id == null);
   readonly metaSip = computed(() => this.periodo().metaSip ?? null);
   readonly total = computed(() => this.periodo().totalSubcartera ?? null);
   readonly porPersona = computed(() => this.bono().reparto === 'PERSONA');
@@ -277,7 +267,7 @@ export class SipBonoComponent {
   readonly textoRango = computed(() => {
     const a = this.alcance();
     if (a == null) {
-      return this.metaSip() == null ? 'Sin Meta SIP' : 'Recalcula para verlo';
+      return this.metaSip() == null ? (this.sinGuardar() ? 'Se ve al guardar el bono' : 'Sin Meta SIP') : 'Recalcula para verlo';
     }
     const j = this.rangoMes();
     if (j < 0) {

@@ -47,7 +47,7 @@ import { CmxIconComponent } from './cmx-icon.component';
             <label for="cmx-ag-fecha">Fecha de ingreso</label>
             <input id="cmx-ag-fecha" type="date" class="cmx-fdate" [min]="primerDia()" [max]="ultimoDia()" [value]="fecha()"
                    (change)="fecha.set($any($event.target).value)" />
-            <span class="cmx-muted-txt">Se cuentan los días hábiles desde esa fecha hasta fin de mes; el día de ingreso cuenta.</span>
+            <span class="cmx-muted-txt">Su meta se calcula con los días hábiles desde ese día (incluido) hasta fin de mes.</span>
           </div>
 
           @if (calculo(); as c) {
@@ -60,7 +60,7 @@ import { CmxIconComponent } from './cmx-icon.component';
                 <div class="cr"><span>{{ m.nombre }}</span><b>{{ m.llegar | appNumber:'1.0-0' }}</b></div>
                 <div class="cx">{{ m.dia }} por día × {{ c.dias }} días hábiles</div>
               }
-              <p class="cmx-pn">La meta del mes (S/ {{ p.metaDelMes | appNumber:'1.2-2' }}) y la de los demás no cambian. Entra en el próximo recálculo.</p>
+              <p class="cmx-pn">La meta del mes (S/ {{ p.metaDelMes | appNumber:'1.2-2' }}) y la de los demás no cambian. Se recalcula al agregarlo.</p>
             </div>
           } @else if (idUsuario() != null && error()) {
             <p class="cmx-err-txt">{{ error() }}</p>
@@ -174,7 +174,7 @@ export class AgregarParticipanteModalComponent implements OnInit {
       next: reporte => {
         this.guardando.set(false);
         const nombre = reporte.participantes.find(p => p.idUsuario === id)?.nombre ?? 'Participante';
-        this.toast.success(`${nombre} agregado · entra al recalcular`);
+        this.toast.success(`${nombre} agregado`);
         this.agregado.emit(reporte);
       },
       error: e => {

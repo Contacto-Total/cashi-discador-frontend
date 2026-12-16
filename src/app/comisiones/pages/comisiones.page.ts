@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewEncapsulation, afterRenderEffect, computed, inject, signal, viewChild, ElementRef
+  ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewEncapsulation, afterRenderEffect, computed, effect, untracked, inject, signal, viewChild, ElementRef
 } from '@angular/core';
 import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -8,7 +8,7 @@ import { ToastService } from '@/shared/services/toast.service';
 import { ComisionesService } from '../services/comisiones.service';
 import { Cartera, GrupoComision, Inquilino, ReportePeriodo, Subcartera, VistaPeriodo } from '../models/comision.model';
 import {
-  ESTADO_VISTA_INFO, EstadoVista, GRUPO_INFO, METRICA_INFO, codigoPeriodo, descargar, diaMes, estadoDeVista, mensajeError, nombreArchivo,
+  ESTADO_VISTA_INFO, EstadoVista, GRUPO_INFO, METRICA_INFO, admitePkm, codigoPeriodo, descargar, diaMes, estadoDeVista, mensajeError, nombreArchivo,
   nombreConGrupo, nombreMes
 } from '../comisiones.util';
 import { CmxIconComponent } from '../components/cmx-icon.component';
@@ -167,14 +167,13 @@ interface OpcionSubcartera {
               <div class="cmx-fsum">
                 <span class="cmx-state" [class]="'cmx-state ' + estadoInfo().clase">{{ estadoInfo().etiqueta }}</span>
                 @if (reporte(); as r) {
-                  @if (!r.periodo.fechaCalculo) { <span class="cmx-fsum-m">Falta recalcular</span> } @else {
+                  @if (r.periodo.fechaCalculo) {
                   <span><b class="cmx-num">S/ {{ r.totalComisiones | appNumber:'1.2-2' }}</b> en comisiones@if (r.totalBonos) { · <b class="cmx-num">S/ {{ r.totalBonos | appNumber:'1.2-2' }}</b> en bonos }</span>
                   }
                   <span class="cmx-fsum-m">Midiendo {{ metricaInfo[r.periodo.tipoMetrica].etiqueta.toLowerCase() }}</span>
                 } @else if (estado() === 'SIN_CONFIG') {
-                  <span class="cmx-fsum-m">Falta configurar</span>
                 } @else {
-                  <span class="cmx-fsum-m">Sin conciliaciones en {{ codigo() }}</span>
+                  <span class="cmx-fsum-m">Todavía no hay pagos en {{ codigo() }}</span>
                 }
               </div>
             }
@@ -224,8 +223,8 @@ interface OpcionSubcartera {
               <span class="cmx-banner-ic">!</span>
               <span class="cmx-banner-tx">
                 <b id="cmx-recalculo-t">¿Recalcular {{ codigo() }} sin el consolidado mensual?</b>
-                Todavía no se sube el consolidado mensual del banco de {{ codigo() }}: el recálculo no revisa qué clientes
-                cuadran y los montos quedan provisionales. Cuando llegue, vuelve a recalcular.
+                Todavía no se sube el consolidado mensual (el reporte de fin de mes del banco) de {{ codigo() }}.
+                Puedes recalcular igual, pero los montos quedan provisionales. Cuando llegue, vuelve a recalcular.
               </span>
               <span class="cmx-banner-actions">
                 <button type="button" class="cmx-btn cmx-btn-sec" (click)="confirmandoRecalculo.set(false)">Cancelar</button>
@@ -245,20 +244,10 @@ interface OpcionSubcartera {
           } @else if (vistaActual() === 'config' || (vistaActual() === 'bonos' && reporte())) {
             <div class="cmx-banner is-info cmx-enter">
               <span class="cmx-banner-ic">i</span>
-              <span class="cmx-banner-tx">Esta configuración es <b>solo de {{ codigo() }}</b>. Guardar no recalcula: los resultados cambian
-                cuando pulses Recalcular. Los demás periodos no cambian.</span>
+              <span class="cmx-banner-tx">Lo que cambies aquí vale <b>solo para {{ codigo() }}</b>. Al guardar, se recalcula solo.</span>
             </div>
           } @else if (estado() === 'ABIERTO' && reporte() && !reporte()!.periodo.fechaCalculo) {
-            <div class="cmx-banner is-info cmx-enter">
-              <span class="cmx-banner-ic">i</span>
-              <span class="cmx-banner-tx"><b>{{ codigo() }} está configurado pero todavía no se recalcula.</b>
-                Pulsa Recalcular para tomar los pagos conciliados del mes y calcular las comisiones.</span>
-              <span class="cmx-banner-actions">
-                @if (puede('RECALCULAR')) {
-                <button type="button" class="cmx-btn cmx-btn-act" [disabled]="procesando()" (click)="pedirRecalcular(reporte()!)"><cmx-icon name="refresh" [size]="15" /> Recalcular</button>
-                }
-              </span>
-            </div>
+            <!-- sin aviso: la pestaña Resultados lo explica con su botón Recalcular -->
           } @else if (estado() === 'ABIERTO' && pendientes()) {
             <div class="cmx-banner cmx-enter">
               <span class="cmx-banner-ic">!</span>
@@ -281,8 +270,8 @@ interface OpcionSubcartera {
           @if (estado() === 'ABIERTO' && sinConsolidado() && !confirmandoRecalculo() && !confirmandoCierre()) {
             <div class="cmx-banner cmx-enter">
               <span class="cmx-banner-ic">!</span>
-              <span class="cmx-banner-tx"><b>Aún no llega el consolidado mensual de {{ codigo() }}.</b> Los montos son provisionales:
-                todavía no se revisa qué clientes cuadran con el banco. Cuando se suba en Pagos bancarios → Consolidado mensual, recalcula.</span>
+              <span class="cmx-banner-tx"><b>Montos provisionales:</b> falta el consolidado mensual del banco de {{ codigo() }}.
+                Cuando se suba (Pagos bancarios → Consolidado mensual), pulsa Recalcular.</span>
             </div>
           }
           @for (a of advertencias(); track $index) {
@@ -292,6 +281,7 @@ interface OpcionSubcartera {
           <!-- ============ FRANJA DE ESTADO ============ -->
           @if (vista(); as v) {
             <div class="cmx-strip">
+              @if (estado() !== 'SIN_CONFIG') {
               <ol class="cmx-steps" aria-label="Estado del periodo">
                 <li class="cmx-step" [class.is-now]="estado() === 'ABIERTO'" [class.is-done]="estado() === 'CERRADO'">
                   <span class="cmx-step-dot">{{ estado() === 'CERRADO' ? '✓' : '' }}</span>Abierto
@@ -299,6 +289,7 @@ interface OpcionSubcartera {
                 <li class="cmx-step-ln" aria-hidden="true"></li>
                 <li class="cmx-step" [class.is-now]="estado() === 'CERRADO'"><span class="cmx-step-dot"></span>Cerrado</li>
               </ol>
+              }
               <span>
                 @switch (estado()) {
                   @case ('ABIERTO') {
@@ -307,13 +298,13 @@ interface OpcionSubcartera {
                         Último recálculo <b>{{ pe.fechaCalculo | appDateTime }}</b>@if (pe.recalculadoPorNombre) { · {{ pe.recalculadoPorNombre }} }
                         @if (pe.pagosHasta) { · con pagos hasta el {{ diaMes(pe.pagosHasta) }} }
                         @if (pe.consolidadoAplicado && pe.consolidadoFechaCarga) { · cuadre con el consolidado del {{ diaMes(pe.consolidadoFechaCarga.slice(0, 10)) }} }
-                      } @else { Configurado · falta el primer recálculo }
+                      } @else { Todavía no se calcula }
                     }
                   }
                   @case ('CERRADO') {
                     @if (reporte()?.periodo?.fechaCalculo; as f) { Congelado con el recálculo del <b>{{ f | appDateTime }}</b> } @else { Cerrado }
                   }
-                  @default { Sin configurar: los pagos llegan, pero todavía no se calcula nada }
+                  @default { }
                 }
               </span>
               <span class="cmx-cov">
@@ -322,15 +313,16 @@ interface OpcionSubcartera {
                 </span>
                 <span>{{ textoCobertura() }}</span>
               </span>
-              @if (metaDelMes() != null) {
+              @if (metaDelMes() != null && estado() !== 'SIN_CONFIG') {
                 <span class="cmx-strip-meta">Meta del mes · <b class="cmx-num">S/ {{ metaDelMes() | appNumber:'1.2-2' }}</b></span>
               }
             </div>
           }
 
           <!-- ============ VISTAS ============ -->
+          @if (reporte()) {
           <div class="cmx-views" role="tablist" aria-label="Vistas del periodo" #tabs>
-            @for (t of vistas; track t.id; let i = $index) {
+            @for (t of vistas(); track t.id; let i = $index) {
               @if (i === 2) { <span class="cmx-views-gap"></span> }
               <button type="button" role="tab" [attr.aria-selected]="vistaActual() === t.id" (click)="irVista(t.id)" [attr.data-vista]="t.id">
                 {{ t.etiqueta }}
@@ -340,6 +332,7 @@ interface OpcionSubcartera {
             }
             <span class="cmx-views-ink" aria-hidden="true" #ink></span>
           </div>
+          }
 
           <!-- ============ CONTENIDO ============ -->
           <div class="cmx-main">
@@ -359,12 +352,12 @@ interface OpcionSubcartera {
               @switch (vistaActual()) {
                 @case ('bonos') {
                   @if (reporte(); as r) {
-                    <cmx-bonos-tab [reporte]="r" [soloLectura]="estado() === 'CERRADO' || !puede('BONOS')" (guardado)="alGuardarBonos($event)" />
+                    <cmx-bonos-tab [reporte]="r" [admitePkm]="!!vista() && admitePkm(vista()!)" [soloLectura]="estado() === 'CERRADO' || !puede('BONOS')" (guardado)="alGuardarBonos($event)" />
                   } @else {
                     <div class="cmx-empty cmx-enter">
                       <span class="cmx-empty-mark"><cmx-icon name="gift" [size]="20" /></span>
                       <b>Primero configura {{ codigo() }}</b>
-                      <p>Los bonos se agregan a un periodo ya configurado: elige la métrica, los participantes y la escala, y luego vuelve aquí.</p>
+                      <p>Antes de agregar bonos, configura el mes en la pestaña Comisiones: qué se mide, los asesores y la escala.</p>
                       <button type="button" class="cmx-btn cmx-btn-act" (click)="irVista('config')"><cmx-icon name="sliders" [size]="15" /> Configurar {{ codigo() }}</button>
                     </div>
                   }
@@ -386,22 +379,34 @@ interface OpcionSubcartera {
                                        [puedeAprobar]="puede('APROBAR_CRUCE')" [puedeExportar]="puede('EXPORTAR')" (recalculado)="cargarVista(true)" />
                       }
                       @default {
+                        @if (!r.periodo.fechaCalculo) {
+                          <div class="cmx-empty cmx-enter">
+                            <span class="cmx-empty-mark"><cmx-icon name="refresh" [size]="20" /></span>
+                            <b>Todavía no hay resultados</b>
+                            <p>Pulsa Recalcular para calcular las comisiones y los bonos con los pagos del mes.</p>
+                            @if (puede('RECALCULAR') && estado() === 'ABIERTO') {
+                              <button type="button" class="cmx-btn cmx-btn-act" [disabled]="procesando()" (click)="pedirRecalcular(r)">
+                                <cmx-icon name="refresh" [size]="15" /> {{ recalculando() ? 'Recalculando…' : 'Recalcular' }}
+                              </button>
+                            }
+                          </div>
+                        } @else {
                         <cmx-resultados-tab [reporte]="r" [puedeAgregar]="estado() === 'ABIERTO' && puede('PARTICIPANTES')"
                                             (agregar)="agregando.set(true)" (verSustento)="verSustento($event)" />
+                        }
                       }
                     }
                   } @else {
                     <div class="cmx-emptycfg cmx-enter">
                       <div>
-                        <h2>{{ codigo() }} de {{ nombreSubcartera() }} todavía no está configurado</h2>
+                        <h2>Configura {{ codigo() }} de {{ nombreSubcartera() }}</h2>
                         <p>
                           @if (v.pagos.cantidad) {
-                            Ya hay <b>{{ v.pagos.cantidad | appNumber:'1.0-0' }} pagos conciliados</b> en el mes.
+                            Ya hay <b>{{ v.pagos.cantidad | appNumber:'1.0-0' }} pagos</b> del banco en el mes.
                           } @else {
-                            Todavía no hay pagos conciliados en {{ codigo() }}.
+                            Todavía no hay pagos del banco en {{ codigo() }}.
                           }
-                          El periodo empieza en blanco: eliges la métrica, quiénes participan y la escala de comisión. Después pulsas
-                          Recalcular y recién ahí se toman los pagos conciliados y se calculan las comisiones.
+                          Elige qué se mide, quiénes participan y la escala. Después pulsa <b>Recalcular</b> para calcular las comisiones.
                         </p>
                         <div class="cmx-emptycfg-acts">
                           <button type="button" class="cmx-btn cmx-btn-act" (click)="irVista('config')">
@@ -410,8 +415,8 @@ interface OpcionSubcartera {
                         </div>
                       </div>
                       <div class="cmx-emptycfg-side">
-                        <div><span>{{ grupo() ? 'Meta interna de toda la subcartera' : 'Meta interna' }}</span><b class="cmx-num">{{ v.metaInterna != null ? 'S/ ' + (v.metaInterna | appNumber:'1.2-2') : 'Sin registrar' }}</b></div>
-                        <div><span>{{ grupo() ? 'Conciliado en la subcartera' : 'Conciliado a la fecha' }}</span><b class="cmx-num">S/ {{ v.pagos.total | appNumber:'1.2-2' }}</b></div>
+                        <div><span>{{ grupo() ? 'Meta del mes de toda la subcartera' : 'Meta del mes' }}</span><b class="cmx-num">{{ v.metaInterna != null ? 'S/ ' + (v.metaInterna | appNumber:'1.2-2') : 'Sin registrar' }}</b></div>
+                        <div><span>{{ grupo() ? 'Pagado en la subcartera' : 'Pagado a la fecha' }}</span><b class="cmx-num">S/ {{ v.pagos.total | appNumber:'1.2-2' }}</b></div>
                         <div><span>Pagos hasta</span><b class="cmx-num">{{ v.pagos.ultimaFechaBanco ? diaMes(v.pagos.ultimaFechaBanco) : '—' }}</b></div>
                       </div>
                     </div>
@@ -443,10 +448,19 @@ export class ComisionesPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly vistas = VISTAS;
+  /** El cruce existe solo si el mes tiene Bono por LTD o por PKM; sin PKM se llama «Cruce LTD» */
+  readonly vistas = computed(() => {
+    const bonos = this.reporte()?.periodo?.bonos ?? [];
+    const conCruce = bonos.some(b => b.tipo === 'LTD' || b.tipo === 'PKM');
+    const conPkm = bonos.some(b => b.tipo === 'PKM');
+    return VISTAS
+      .filter(v => v.id !== 'cruce' || conCruce)
+      .map(v => v.id === 'cruce' && !conPkm ? { ...v, etiqueta: 'Cruce LTD' } : v);
+  });
   readonly metricaInfo = METRICA_INFO;
   readonly nombreMes = nombreMes;
   readonly diaMes = diaMes;
+  readonly admitePkm = admitePkm;
 
   private readonly hoy = new Date();
   readonly anio = signal(this.hoy.getFullYear());
@@ -541,7 +555,9 @@ export class ComisionesPage implements OnInit {
     return Array.from({ length: 31 }, (_, i) => {
       const d = i + 1;
       const clase = d > dias ? 'is-x' : ultimo === 0 ? 'is-p' : d < desde ? 'is-pre' : d <= ultimo ? '' : 'is-p';
-      return { clase, titulo: d <= dias ? `${String(d).padStart(2, '0')}/${String(this.mes()).padStart(2, '0')}` : '' };
+      const fecha = `${String(d).padStart(2, '0')}/${String(this.mes()).padStart(2, '0')}`;
+      return { clase, titulo: d > dias ? '' : clase === 'is-p' ? `${fecha}: todavía no llegan sus pagos`
+        : clase === 'is-pre' ? `${fecha}: sin pagos ese día` : `${fecha}: pagos recibidos` };
     });
   });
 
@@ -550,12 +566,12 @@ export class ComisionesPage implements OnInit {
     const ultimo = this.ultimoDia();
     const mm = String(this.mes()).padStart(2, '0');
     if (!ultimo) {
-      return 'Todavía no hay pagos del banco en el mes';
+      return 'Todavía no llegan pagos del banco este mes';
     }
     if (ultimo >= dias) {
-      return `Pagos del banco completos: 01–${dias}/${mm}`;
+      return `Ya llegaron los pagos del banco de todo el mes (01 al ${dias}/${mm})`;
     }
-    return `Pagos del banco hasta el ${String(ultimo).padStart(2, '0')}/${mm} · faltan ${ultimo + 1}–${dias}/${mm}`;
+    return `Llegaron los pagos del banco hasta el ${String(ultimo).padStart(2, '0')}/${mm}. Aún faltan los del ${String(ultimo + 1).padStart(2, '0')} al ${dias}/${mm}`;
   });
 
   /** Días del mes que todavía no tienen pagos del banco (para avisar al cerrar) */
@@ -567,10 +583,17 @@ export class ComisionesPage implements OnInit {
   });
 
   constructor() {
+    // Si el mes deja de tener cruce (sin bonos LTD ni PKM), no se queda en una pestaña que ya no existe
+    effect(() => {
+      if (this.vistaActual() === 'cruce' && this.reporte() && !this.vistas().some(v => v.id === 'cruce')) {
+        untracked(() => this.irVista('resultados'));
+      }
+    });
     // Subrayado de la pestaña activa
     afterRenderEffect(() => {
       this.vistaActual();
       this.vista();
+      this.reporte();
       const barra = this.tabs()?.nativeElement;
       const ink = this.ink()?.nativeElement;
       const activa = barra?.querySelector<HTMLElement>(`[data-vista="${this.vistaActual()}"]`);
@@ -600,7 +623,8 @@ export class ComisionesPage implements OnInit {
         void ink.offsetWidth;
         ink.style.transition = '';
       });
-      this.tinta.observe(activa);
+      // Cualquier pestaña que cambie de ancho (p. ej. su contador) mueve a la activa: se observan todas
+      barra.querySelectorAll<HTMLElement>('[data-vista]').forEach(b => this.tinta!.observe(b));
       this.tinta.observe(barra);
     });
 
@@ -818,15 +842,25 @@ export class ComisionesPage implements OnInit {
   alGuardar(reporte: ReportePeriodo): void {
     this.aplicarReporte(reporte);
     this.irVista('resultados');
+    this.recalcularTrasGuardar(reporte);
   }
 
   alGuardarBonos(reporte: ReportePeriodo): void {
     this.aplicarReporte(reporte);
+    this.recalcularTrasGuardar(reporte);
   }
 
   alAgregar(reporte: ReportePeriodo): void {
     this.agregando.set(false);
     this.aplicarReporte(reporte);
+    this.recalcularTrasGuardar(reporte);
+  }
+
+  /** Todo cambio guardado se ve al instante: se recalcula solo, sin preguntar (el aviso de «sin consolidado» sigue arriba) */
+  private recalcularTrasGuardar(reporte: ReportePeriodo): void {
+    if (this.puede('RECALCULAR') && reporte.periodo?.id != null) {
+      this.recalcular(reporte);
+    }
   }
 
   // ==================== CARGA ====================
