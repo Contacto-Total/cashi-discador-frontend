@@ -463,10 +463,10 @@
             <ol class="!m-0 flex list-decimal flex-col gap-1 pl-5">
               <li>Crea una plantilla por subcartera y tipo con el mismo formulario de una cola: a quién llama, filtros, horario, voz y condiciones.</li>
               <li>El tipo sale del objetivo: <strong>Cobranza</strong> (primera promesa o cuota vencida), <strong>Seguimiento</strong> (recordatorio) o <strong>Levantamiento</strong>.</li>
-              <li>Los turnos van en «Cuándo llama» como franjas (por ejemplo 09:00-10:00 y 13:00-14:00); las vueltas son los intentos y la intensidad, las llamadas a la vez.</li>
-              <li>Actívala. Cada día, de lunes a viernes a las 8:00, se crea su cola con la misma configuración, se arma y se lanza sola en su horario.</li>
-              <li>Fuera de su horario la cola se pausa sola con el motivo «Fuera de horario». Si un día no hay clientes, no se crea cola.</li>
-              <li>«Crear la cola de hoy» la crea en el momento, sin esperar a la mañana siguiente.</li>
+              <li>En «Cuándo llama» añade sus turnos (por ejemplo 09:00-14:00 y 14:00-18:00); las vueltas son los intentos y la intensidad, las llamadas a la vez.</li>
+              <li>Actívala. De lunes a viernes, al empezar cada turno se crea su propia cola con la misma configuración, se arma y se lanza sola. Sin turnos, se crea una sola cola a las 8:00.</li>
+              <li>Al terminar su turno la cola se pausa sola con el motivo «Fuera de horario». Si en un turno no hay clientes, no se crea cola.</li>
+              <li>«Crear la cola de hoy» crea en el momento la del turno en curso (o la del siguiente), sin esperar.</li>
             </ol>
           </div>
 
@@ -542,7 +542,9 @@
                   <dd class="!m-0 truncate font-semibold">{{ objetivoTexto(p) }}</dd>
                   <dt class="text-[#5f6c80] dark:text-slate-400">Intentos</dt>
                   <dd class="!m-0 font-semibold tabular-nums">{{ p.intentosMaximos ?? '—' }}</dd>
-                  <dt class="text-[#5f6c80] dark:text-slate-400">Cola diaria</dt>
+                  <dt class="text-[#5f6c80] dark:text-slate-400">Turnos</dt>
+                  <dd class="!m-0 truncate font-semibold tabular-nums">{{ textoHorario(p) }}</dd>
+                  <dt class="text-[#5f6c80] dark:text-slate-400">{{ tramosDe(p).length > 1 ? 'Colas diarias' : 'Cola diaria' }}</dt>
                   <dd class="!m-0 truncate font-semibold tabular-nums">{{ nombreQueGenera(p) }}</dd>
                 </dl>
               </article>
@@ -1510,7 +1512,7 @@
           </div>
 
           <div class="flex flex-col gap-2">
-            <span [class]="ui.subetiqueta">Horario</span>
+            <span [class]="ui.subetiqueta">{{ nuevaCola.esPlantilla ? 'Turnos' : 'Horario' }}</span>
             @if (!franjasForm.length) {
               <p class="!m-0 rounded-lg border border-dashed border-[#c5ccd6] px-3 py-2.5 text-[13px] text-[#5f6c80] dark:border-slate-700 dark:text-slate-400">
                 Sin horario propio: llama en toda la ventana legal, de {{ topeHoraInicio }} a {{ topeHoraFin }}.
@@ -1519,21 +1521,21 @@
             @for (f of franjasForm; track $index; let i = $index) {
               <div class="flex flex-wrap items-end gap-2">
                 <label class="flex flex-col gap-1">
-                  <span [class]="ui.ayuda">{{ franjasForm.length > 1 ? 'Franja ' + (i + 1) + ' · desde' : 'Empieza a llamar' }}</span>
+                  <span [class]="ui.ayuda">{{ nuevaCola.esPlantilla ? 'Turno ' + (i + 1) + ' · desde' : franjasForm.length > 1 ? 'Franja ' + (i + 1) + ' · desde' : 'Empieza a llamar' }}</span>
                   <span class="block w-[132px]">
                     <input type="time" [min]="topeHoraInicio" [max]="topeHoraFin" [(ngModel)]="f.desde" [class]="ui.campo"
                            [attr.aria-invalid]="problemaFranjas() ? true : null" [attr.aria-describedby]="problemaFranjas() ? 'error-franjas' : null">
                   </span>
                 </label>
                 <label class="flex flex-col gap-1">
-                  <span [class]="ui.ayuda">{{ franjasForm.length > 1 ? 'hasta' : 'Deja de llamar' }}</span>
+                  <span [class]="ui.ayuda">{{ nuevaCola.esPlantilla || franjasForm.length > 1 ? 'hasta' : 'Deja de llamar' }}</span>
                   <span class="block w-[132px]">
                     <input type="time" [min]="topeHoraInicio" [max]="topeHoraFin" [(ngModel)]="f.hasta" [class]="ui.campo"
                            [attr.aria-invalid]="problemaFranjas() ? true : null" [attr.aria-describedby]="problemaFranjas() ? 'error-franjas' : null">
                   </span>
                 </label>
                 <button type="button" (click)="quitarFranja(i)" [class]="ui.botonIcono + ' mb-[3px]'"
-                        [attr.aria-label]="franjasForm.length > 1 ? 'Quitar la franja ' + (i + 1) : 'Quitar el horario'">
+                        [attr.aria-label]="nuevaCola.esPlantilla ? 'Quitar el turno ' + (i + 1) : franjasForm.length > 1 ? 'Quitar la franja ' + (i + 1) : 'Quitar el horario'">
                   <lucide-angular name="x" [size]="14" class="block"></lucide-angular>
                 </button>
               </div>
@@ -1544,10 +1546,10 @@
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" (click)="anadirFranja()" [class]="ui.botonSecundario">
                 <lucide-angular name="plus" [size]="14" class="block"></lucide-angular>
-                {{ franjasForm.length ? 'Añadir otra franja' : 'Poner un horario' }}
+                {{ nuevaCola.esPlantilla ? 'Añadir turno' : franjasForm.length ? 'Añadir otra franja' : 'Poner un horario' }}
               </button>
               <span [class]="ui.ayuda">
-                {{ franjasForm.length > 1 ? 'Solo llama dentro de cada franja. Entre una y otra la cola espera sola y sigue en la siguiente.' : 'Una fila es un horario. Añade más para llamar en varias franjas del día.' }}
+                {{ nuevaCola.esPlantilla ? 'Cada turno crea su propia cola con esta misma configuración: se arma y se lanza sola al empezar el turno y se pausa al terminar.' : franjasForm.length > 1 ? 'Solo llama dentro de cada franja. Entre una y otra la cola espera sola y sigue en la siguiente.' : 'Una fila es un horario. Añade más para llamar en varias franjas del día.' }}
               </span>
             </div>
           </div>
