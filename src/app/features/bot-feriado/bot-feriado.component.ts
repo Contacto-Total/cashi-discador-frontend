@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { forkJoin } from 'rxjs';
+import { Workbook } from 'exceljs';
 import { CLASES } from '../bot-voz/bot-voz.component';
 import { ToastService } from '../../shared/services/toast.service';
 import {
   BotFeriadoService, FeriadoArmado, FeriadoCola, FeriadoColaRequest, FeriadoContacto,
-  FeriadoDia, FeriadoFiltroLlamadas, FeriadoInteraccion, FeriadoPaginaLlamadas, FeriadoReporteFila,
+  FeriadoDia, FeriadoFiltroLlamadas, FeriadoInteraccion, FeriadoLlamadaExportada, FeriadoPaginaLlamadas, FeriadoReporteFila,
   FeriadoResumenLlamadas, FeriadoSolicitud, FeriadoConsultasSubcartera,
 } from './bot-feriado.service';
 
@@ -138,6 +139,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
   paginaLlamadas = 0;
   readonly tamanoPagina = 50;
   cargandoLlamadas = false;
+  exportando = false;
   kpis: Kpi[] = [];
   embudo: Etapa[] = [];
   reparto: Tramo[] = [];
@@ -770,6 +772,82 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
       next: (p) => { this.llamadas = p; this.paginaLlamadas = p.pagina; this.cargandoLlamadas = false; },
       error: (e) => { this.cargandoLlamadas = false; this.error(e, 'No se pudieron cargar las llamadas'); },
     });
+  }
+
+  exportarLlamadas(): void {
+    if (this.exportando || !this.llamadas?.total) return;
+    this.exportando = true;
+    this.svc.exportarLlamadas(this.filtroLlamadas).subscribe({
+      next: async (filas) => {
+        try {
+          await this.descargarExcel(filas || []);
+          if (this.llamadas && this.llamadas.total > filas.length) {
+            this.toast.warning(`Se exportaron las ${this.miles(filas.length)} más recientes de ${this.miles(this.llamadas.total)}`);
+          }
+        } catch (e) {
+          console.error('Exportar llamadas de feriados: fallo al armar el Excel', e);
+          this.toast.error('No se pudieron exportar las llamadas');
+        }
+        this.exportando = false;
+      },
+      error: (e) => { this.exportando = false; this.error(e, 'No se pudieron exportar las llamadas'); },
+    });
+  }
+
+  private async descargarExcel(filas: FeriadoLlamadaExportada[]): Promise<void> {
+    const libro = new Workbook();
+    const hoja = libro.addWorksheet('Llamadas', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const fecha = (v: string | null) => {
+      if (!v) return null;
+      const [a, m, d] = v.substring(0, 10).split('-').map(Number);
+      return new Date(a, m - 1, d);
+    };
+    const filasTabla = filas.map((l) => [
+      l.inicio ? new Date(l.inicio) : null,
+      fecha(l.feriado),
+      l.cola ?? (l.prueba ? 'Llamada de prueba' : ''),
+      l.proveedor ?? '',
+      l.cartera ?? '',
+      l.subcartera ?? '',
+      l.documento ?? '',
+      l.cliente ?? '',
+      l.telefono ?? '',
+      this.etiquetaResultado(l.estado),
+      l.contestada ? 'Sí' : 'No',
+      l.identidadConfirmada ? 'Sí' : 'No',
+      l.consultas ?? '',
+      l.pidioAsesor ? 'Sí' : 'No',
+      fecha(l.llamarEl),
+      l.duracionSeg ?? null,
+    ]);
+    const columnas = ['Fecha y hora', 'Feriado', 'Cola', 'Proveedor', 'Cartera', 'Subcartera', 'Documento', 'Cliente',
+      'Teléfono', 'Resultado', 'Contestó', 'Titular confirmado', 'Consultó', 'Pidió asesor', 'Llamar el', 'Duración (s)'];
+    hoja.addTable({
+      name: 'Llamadas',
+      ref: 'A1',
+      headerRow: true,
+      totalsRow: false,
+      style: { theme: 'TableStyleMedium2', showRowStripes: true },
+      columns: columnas.map((name) => ({ name, filterButton: true })),
+      rows: filasTabla.length ? filasTabla : [columnas.map(() => null)],
+    });
+    [18, 12, 30, 16, 18, 20, 14, 36, 14, 18, 10, 12, 40, 12, 12, 12].forEach((w, i) => (hoja.getColumn(i + 1).width = w));
+    hoja.getColumn(1).numFmt = 'dd/mm/yyyy hh:mm:ss';
+    hoja.getColumn(2).numFmt = 'dd/mm/yyyy';
+    hoja.getColumn(7).numFmt = '@';
+    hoja.getColumn(9).numFmt = '@';
+    hoja.getColumn(15).numFmt = 'dd/mm/yyyy';
+    hoja.getColumn(16).numFmt = '#,##0';
+    hoja.getRow(1).height = 22;
+    hoja.getRow(1).alignment = { vertical: 'middle' };
+    const buffer = await libro.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `llamadas_bot_feriados_${this.desde}_${this.hasta}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   cambiarCola(id: number | null): void {
