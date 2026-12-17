@@ -6,7 +6,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AppNumberPipe, AppDateTimePipe } from '@/shared/pipes/format.pipes';
 import { ToastService } from '@/shared/services/toast.service';
 import { ComisionesService } from '../services/comisiones.service';
-import { Cartera, GrupoComision, Inquilino, ReportePeriodo, Subcartera, VistaPeriodo } from '../models/comision.model';
+import { Cartera, CasoCruce, CruceComision, GrupoComision, Inquilino, ReportePeriodo, Subcartera, VistaPeriodo } from '../models/comision.model';
 import {
   ESTADO_VISTA_INFO, EstadoVista, GRUPO_INFO, METRICA_INFO, admitePkm, codigoPeriodo, descargar, diaMes, estadoDeVista, mensajeError, nombreArchivo,
   nombreConGrupo, nombreMes
@@ -19,6 +19,7 @@ import { ConfiguracionTabComponent } from '../components/configuracion-tab.compo
 import { HistorialTabComponent } from '../components/historial-tab.component';
 import { BonosTabComponent } from '../components/bonos-tab.component';
 import { CruceTabComponent } from '../components/cruce-tab.component';
+import { BonosAdicionalesComponent } from '../components/bonos-adicionales.component';
 import { AgregarParticipanteModalComponent } from '../components/agregar-participante-modal.component';
 
 type Vista = 'resultados' | 'sustento' | 'config' | 'bonos' | 'cruce' | 'historial';
@@ -70,6 +71,7 @@ interface OpcionSubcartera {
     HistorialTabComponent,
     BonosTabComponent,
     CruceTabComponent,
+    BonosAdicionalesComponent,
     AgregarParticipanteModalComponent
   ],
   encapsulation: ViewEncapsulation.None,
@@ -328,6 +330,9 @@ interface OpcionSubcartera {
                 {{ t.etiqueta }}
                 @if (t.id === 'resultados' && reporte()) { <span class="cmx-count">{{ reporte()!.participantes.length }}</span> }
                 @if (t.id === 'bonos' && reporte()?.periodo?.bonos?.length) { <span class="cmx-count">{{ reporte()!.periodo.bonos.length }}</span> }
+                @if (t.id === 'cruce' && avisoCruce(); as a) {
+                  <span class="cmx-tab-aviso" [class.is-bad]="a.porRevisar > 0" [title]="a.texto">{{ a.porRevisar || a.repromesas || '!' }}</span>
+                }
               </button>
             }
             <span class="cmx-views-ink" aria-hidden="true" #ink></span>
@@ -353,6 +358,7 @@ interface OpcionSubcartera {
                 @case ('bonos') {
                   @if (reporte(); as r) {
                     <cmx-bonos-tab [reporte]="r" [admitePkm]="!!vista() && admitePkm(vista()!)" [soloLectura]="estado() === 'CERRADO' || !puede('BONOS')" (guardado)="alGuardarBonos($event)" />
+                    <cmx-bonos-adicionales [reporte]="r" [soloLectura]="estado() === 'CERRADO' || !puede('BONOS')" (recalculado)="cargarVista(true)" />
                   } @else {
                     <div class="cmx-empty cmx-enter">
                       <span class="cmx-empty-mark"><cmx-icon name="gift" [size]="20" /></span>
@@ -501,6 +507,27 @@ export class ComisionesPage implements OnInit {
   private pedido = 0;
 
   readonly reporte = computed<ReportePeriodo | null>(() => this.vista()?.reporte ?? null);
+
+  /** Lo que hay que revisar en el cruce, para marcar la pestaña sin entrar: controversias y repromesas */
+  private readonly cruceResumen = signal<CruceComision | null>(null);
+  readonly avisoCruce = computed(() => {
+    const c = this.cruceResumen();
+    if (!c || c.estado === 'APROBADO' || c.periodoId !== this.reporte()?.periodo?.id) {
+      return null;
+    }
+    const doc = (d: string | null) => (d ?? '').trim().toUpperCase().replace(/^0+/, '');
+    const grupos = new Map<string, CasoCruce[]>();
+    c.casos.forEach(k => grupos.set(k.tipo + '|' + doc(k.documentoCliente), [...(grupos.get(k.tipo + '|' + doc(k.documentoCliente)) ?? []), k]));
+    const porRevisar = new Set(c.casos.filter(k => k.estado === 'POR_REVISAR').map(k => k.tipo + '|' + doc(k.documentoCliente))).size;
+    const repromesas = [...grupos.values()].filter(g => g.length > 1 && g[0].tipo === 'LTD' && new Set(g.map(k => k.idUsuario)).size === 1).length;
+    if (!porRevisar && !repromesas) {
+      return null;
+    }
+    const partes = [];
+    if (porRevisar) { partes.push(porRevisar + (porRevisar === 1 ? ' cliente por revisar' : ' clientes por revisar')); }
+    if (repromesas) { partes.push(repromesas + (repromesas === 1 ? ' repromesa (cuenta 1 LTD)' : ' repromesas (cuentan 1 LTD)')); }
+    return { porRevisar, repromesas, texto: 'Cruce sin aprobar: ' + partes.join(' · ') };
+  });
   readonly estado = computed<EstadoVista>(() => {
     const v = this.vista();
     return v ? estadoDeVista(v) : 'SIN_PAGOS';
@@ -583,6 +610,19 @@ export class ComisionesPage implements OnInit {
   });
 
   constructor() {
+    // Marca de la pestaña del cruce: se vuelve a leer con cada recálculo
+    effect(() => {
+      const p = this.reporte()?.periodo;
+      const conCruce = this.vistas().some(v => v.id === 'cruce');
+      void p?.fechaCalculo;
+      untracked(() => {
+        if (!p || !conCruce) {
+          this.cruceResumen.set(null);
+          return;
+        }
+        this.service.obtenerCruce(p.id).subscribe({ next: c => this.cruceResumen.set(c), error: () => this.cruceResumen.set(null) });
+      });
+    });
     // Si el mes deja de tener cruce (sin bonos LTD ni PKM), no se queda en una pestaña que ya no existe
     effect(() => {
       if (this.vistaActual() === 'cruce' && this.reporte() && !this.vistas().some(v => v.id === 'cruce')) {

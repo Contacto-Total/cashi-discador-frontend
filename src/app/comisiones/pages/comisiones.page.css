@@ -891,3 +891,20 @@
 .cmx-chart .cmx-ch-line { stroke-width: 2; }
 .cmx.cmx-root .cmx-legend b { font-weight: 600; color: var(--cmx-ink-3) !important; margin-left: 6px; }
 .cmx.cmx-root .cmx-legend b.is-hit { color: var(--cmx-brand-ink) !important; }
+
+/* Cruce LTD/PKM (REQ-092): avisos de repromesa y controversia */
+.cmx-cavisos { display: grid; gap: 8px; margin-bottom: 12px; }
+.cmx-caviso { display: flex; align-items: flex-start; gap: 10px; border-radius: 8px; padding: 10px 12px; font-size: .8rem; line-height: 1.5; border: 1px solid; }
+.cmx-caviso > span { flex: 1; }
+.cmx-caviso > span b { display: block; }
+.cmx-caviso > cmx-icon { margin-top: 2px; }
+.cmx-caviso.is-bad { background: var(--cmx-red-soft); border-color: #F5C2BD; color: var(--cmx-red); }
+.cmx-caviso.is-warn { background: var(--cmx-amber-soft); border-color: var(--cmx-amber-line); color: var(--cmx-amber); }
+.cmx-raviso { margin-top: 4px; padding: 4px 8px; border-radius: 6px; border-left: 3px solid; font-size: .74rem; line-height: 1.4; max-width: 320px; }
+.cmx-raviso b { display: block; }
+.cmx-raviso span { color: var(--cmx-ink-2); }
+.cmx-raviso.is-bad { background: var(--cmx-red-soft); border-color: var(--cmx-red); color: var(--cmx-red); }
+.cmx-raviso.is-warn { background: var(--cmx-amber-soft); border-color: var(--cmx-amber); color: var(--cmx-amber); }
+.cmx-table tr.is-controversia > td { background: #FFF8F7; }
+.cmx-tab-aviso { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; font-size: .68rem; font-weight: 700; background: var(--cmx-amber-soft); color: var(--cmx-amber); border: 1px solid var(--cmx-amber-line); }
+.cmx-tab-aviso.is-bad { background: var(--cmx-red); color: #fff; border-color: var(--cmx-red); }

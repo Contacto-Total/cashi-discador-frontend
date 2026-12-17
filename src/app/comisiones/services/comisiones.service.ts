@@ -5,7 +5,9 @@ import { environment } from '../../../environments/environment';
 import {
   AgregarParticipanteRequest,
   AuditoriaComision,
+  BonoAdicional,
   BonoPeriodo,
+  NuevoBonoAdicional,
   CandidatoAsesor,
   CruceComision,
   Cartera,
@@ -162,6 +164,21 @@ export class ComisionesService {
   }
 
   /** Marca un caso y recalcula */
+  /** Bonos adicionales del período (REQ-092) */
+  bonosAdicionales(id: number): Observable<BonoAdicional[]> {
+    return this.http.get<BonoAdicional[]>(`${this.baseUrl}/periodos/${id}/bonos-adicionales`);
+  }
+
+  /** Registra un bono adicional y recalcula */
+  agregarBonoAdicional(id: number, bono: NuevoBonoAdicional): Observable<BonoAdicional[]> {
+    return this.http.post<BonoAdicional[]>(`${this.baseUrl}/periodos/${id}/bonos-adicionales`, bono);
+  }
+
+  /** Quita un bono adicional y recalcula */
+  quitarBonoAdicional(id: number, bonoId: number): Observable<BonoAdicional[]> {
+    return this.http.delete<BonoAdicional[]>(`${this.baseUrl}/periodos/${id}/bonos-adicionales/${bonoId}`);
+  }
+
   revisarCasoCruce(id: number, casoId: number, revision: RevisionCasoCruce): Observable<CruceComision> {
     return this.http.put<CruceComision>(`${this.baseUrl}/periodos/${id}/cruce/casos/${casoId}`, revision);
   }
