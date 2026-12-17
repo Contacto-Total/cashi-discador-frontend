@@ -527,6 +527,7 @@ export class ManagementService {
         },
         cuenta: record.cuenta ?? null,
         producto: record.producto ?? null,
+        codigoTipificacion: record.tipificacion?.codigo ?? null,
         customerId: String(record.idCliente),
         managementId: String(record.id),
         totalAmount: totalAmount,

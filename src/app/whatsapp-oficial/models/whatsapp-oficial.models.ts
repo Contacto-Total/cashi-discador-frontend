@@ -86,3 +86,21 @@ export interface WaoEspectador {
   usuario: string;
   nombre: string;
 }
+
+export type WaoEstadoChat = 'SIN_ASIGNAR' | 'ASIGNADO' | 'FUERA_CARTERA';
+
+export interface WaoChat {
+  contacto: string;
+  waId: string | null;
+  userId: string | null;
+  estado: WaoEstadoChat;
+  usuario: string | null;
+  nombreUsuario: string | null;
+  documento: string | null;
+  fechaAsignacion: string | null;
+}
+
+export interface WaoAsesora {
+  usuario: string;
+  nombre: string;
+}

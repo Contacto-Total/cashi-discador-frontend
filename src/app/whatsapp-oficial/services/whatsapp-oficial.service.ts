@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  WaoBaja, WaoPalabraProhibida, WaoEstado, WaoMensaje, WaoEspectador, WaoPlantillasRespuesta, WaoResumen, WaoUsuario
+  WaoAsesora, WaoBaja, WaoChat, WaoPalabraProhibida, WaoEstado, WaoMensaje, WaoEspectador, WaoPlantillasRespuesta, WaoResumen, WaoUsuario
 } from '../models/whatsapp-oficial.models';
 
 @Injectable({ providedIn: 'root' })
@@ -20,8 +20,29 @@ export class WhatsappOficialService {
     return this.http.get<WaoResumen>(`${this.base}/resumen`);
   }
 
-  conversaciones(limite = 100): Observable<WaoMensaje[]> {
-    return this.http.get<WaoMensaje[]>(`${this.base}/conversaciones`, { params: { limite } });
+  conversaciones(limite = 100, bandeja?: string | null, asesora?: string | null): Observable<WaoMensaje[]> {
+    const params: Record<string, string | number> = { limite };
+    if (bandeja) params['bandeja'] = bandeja;
+    if (asesora) params['asesora'] = asesora;
+    return this.http.get<WaoMensaje[]>(`${this.base}/conversaciones`, { params });
+  }
+
+  chats(): Observable<WaoChat[]> {
+    return this.http.get<WaoChat[]>(`${this.base}/chats`);
+  }
+
+  asesoras(): Observable<WaoAsesora[]> {
+    return this.http.get<WaoAsesora[]>(`${this.base}/chats/asesoras`);
+  }
+
+  asignar(contacto: string, usuario: string): Observable<{ contacto: string; usuario: string }> {
+    return this.http.put<{ contacto: string; usuario: string }>(
+      `${this.base}/chats/${encodeURIComponent(contacto)}/asignar`, { usuario });
+  }
+
+  tomar(contacto: string): Observable<{ contacto: string; usuario: string }> {
+    return this.http.post<{ contacto: string; usuario: string }>(
+      `${this.base}/chats/${encodeURIComponent(contacto)}/tomar`, {});
   }
 
   mensajes(contacto: string, limite = 200): Observable<WaoMensaje[]> {

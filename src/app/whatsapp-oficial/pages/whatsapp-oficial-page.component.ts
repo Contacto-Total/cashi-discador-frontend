@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, signal, untracked, inject } from '@angular/core';
 import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { catchError, finalize, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { WhatsappOficialService } from '../services/whatsapp-oficial.service';
@@ -14,7 +14,7 @@ import { ClientInfoAclService, GlobalSearchResult, DynamicClient } from '../../w
 import { UserInfoService } from '../../whatsapp/services/user-info.service';
 import { MENSAJES_RAPIDOS, MensajeRapido } from '../models/mensajes-rapidos';
 import {
-  WaoBaja, WaoPalabraProhibida, WaoEspectador, WaoEstado, WaoMensaje, WaoPlantilla, WaoRemitente, WaoResumen
+  WaoAsesora, WaoBaja, WaoChat, WaoEstadoChat, WaoPalabraProhibida, WaoEspectador, WaoEstado, WaoMensaje, WaoPlantilla, WaoRemitente, WaoResumen
 } from '../models/whatsapp-oficial.models';
 
 type Pestana = 'herramientas' | 'resumen' | 'bajas';
@@ -76,6 +76,22 @@ function normalizarPalabra(s: string): string {
                 name="nuevo" placeholder="Nuevo chat: número con 51 o ID de Meta" [ngModel]="nuevoContacto()" (ngModelChange)="nuevoContacto.set($event)" />
               <button type="submit" class="shrink-0 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-300" [disabled]="!nuevoContacto().trim()">Abrir</button>
             </form>
+            @if (supervisa()) {
+              <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                @for (b of bandejas; track b.id) {
+                  <button type="button" class="rounded-full px-3 py-1 ring-1 transition"
+                    [class]="bandeja() === b.id && !asesoraFiltro() ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white text-slate-600 ring-slate-300 hover:ring-emerald-500'"
+                    (click)="cambiarBandeja(b.id)">{{ b.etiqueta }}@if (contarBandeja(b.id); as n) { <span class="ml-1 font-bold">{{ n }}</span> }</button>
+                }
+                <select class="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-700 outline-none focus:border-emerald-500"
+                  aria-label="Chats por asesora" [ngModel]="asesoraFiltro()" (ngModelChange)="filtrarAsesora($event)">
+                  <option value="">Todas las asesoras</option>
+                  @for (a of asesoras(); track a.usuario) {
+                    <option [value]="a.usuario">{{ a.nombre }}</option>
+                  }
+                </select>
+              </div>
+            }
           </header>
 
           <section class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -83,7 +99,7 @@ function normalizarPalabra(s: string): string {
               <div class="flex h-full flex-col items-center justify-center px-8 text-center text-slate-500">
                 <div class="grid size-14 place-items-center rounded-full bg-slate-100 text-2xl">#</div>
                 <p class="mt-4 font-semibold text-slate-900">Sin conversaciones</p>
-                <p class="mt-2 text-sm">Cuando un cliente escriba al número oficial, aparecerá aquí.</p>
+                <p class="mt-2 text-sm">{{ supervisa() ? 'Cuando un cliente escriba al número oficial, aparecerá aquí.' : 'Aquí aparecerán los chats que tu supervisor te asigne.' }}</p>
               </div>
             } @else {
               @for (chat of chatsFiltrados(); track clave(chat)) {
@@ -106,6 +122,9 @@ function normalizarPalabra(s: string): string {
                         <span class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white">{{ n }}</span>
                       }
                     </div>
+                    @if (supervisa() && etiquetaAsignacion(infoDe(chat)); as etiqueta) {
+                      <p class="mt-0.5 truncate text-[11px] font-medium" [class]="tonoAsignacion(infoDe(chat))">{{ etiqueta }}</p>
+                    }
                   </div>
                 </button>
               }
@@ -123,6 +142,19 @@ function normalizarPalabra(s: string): string {
               </div>
               @if (enBaja()) {
                 <span class="rounded-md bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700">No quiere mensajes</span>
+              }
+              @if (supervisa()) {
+                <div class="flex items-center gap-1.5">
+                  <select class="max-w-48 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500"
+                    aria-label="Asignar a una asesora" [ngModel]="asignarA()" (ngModelChange)="asignarA.set($event)">
+                    <option value="">{{ etiquetaAsignacion(infoSeleccion()) || 'Elegir asesora' }}</option>
+                    @for (a of asesoras(); track a.usuario) {
+                      <option [value]="a.usuario">{{ a.nombre }}</option>
+                    }
+                  </select>
+                  <button type="button" class="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300"
+                    [disabled]="!asignarA() || asignando()" (click)="asignarChat()">{{ infoSeleccion()?.estado === 'ASIGNADO' ? 'Reasignar' : 'Asignar' }}</button>
+                </div>
               }
               <button type="button" class="relative grid size-10 place-items-center rounded-full text-slate-600 transition hover:bg-slate-200" title="Quién está viendo este chat" aria-label="Quién está viendo este chat" (click)="verEspectadores.set(!verEspectadores())">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -575,6 +607,22 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
       : [])
   ]);
 
+  readonly supervisa = computed(() => ['ADMIN', 'SUPERVISOR', 'ADMINISTRACION'].includes(String(this.auth.getCurrentUser()?.role ?? '')));
+  readonly bandejas: { id: 'TODOS' | WaoEstadoChat; etiqueta: string }[] = [
+    { id: 'TODOS', etiqueta: 'Todos' },
+    { id: 'SIN_ASIGNAR', etiqueta: 'Sin asignar' },
+    { id: 'FUERA_CARTERA', etiqueta: 'Fuera de cartera' }
+  ];
+  readonly bandeja = signal<'TODOS' | WaoEstadoChat>('TODOS');
+  readonly asesoraFiltro = signal('');
+  readonly asignacion = signal<WaoChat[]>([]);
+  readonly asesoras = signal<WaoAsesora[]>([]);
+  readonly asignarA = signal('');
+  readonly asignando = signal(false);
+  readonly infoSeleccion = computed(() => {
+    const sel = this.seleccion();
+    return sel ? this.asignacion().find(c => c.contacto === sel || c.waId === sel || c.userId === sel) ?? null : null;
+  });
   readonly estado = signal<WaoEstado | null>(null);
   readonly resumen = signal<WaoResumen | null>(null);
   readonly chats = signal<WaoMensaje[]>([]);
@@ -753,6 +801,7 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.entrarEnEstadoWhatsapp();
     this.api.estado().subscribe({ next: e => this.estado.set(e), error: () => this.estado.set(null) });
+    if (this.supervisa()) this.api.asesoras().subscribe({ next: l => this.asesoras.set(l), error: () => this.asesoras.set([]) });
     this.refrescar();
     this.cargarBajas();
     this.cargarPalabrasProhibidas();
@@ -903,11 +952,19 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
       return;
     }
     this.errorBusqueda.set('');
-    forkJoin(claves.map(k => this.api.mensajes(k, 200).pipe(catchError(() => of([] as WaoMensaje[])))))
+    forkJoin(claves.map(k => this.prepararAcceso(k).pipe(
+      switchMap(() => this.api.mensajes(k, 200)),
+      catchError(() => of([] as WaoMensaje[])))))
       .subscribe(listas => {
         const i = listas.findIndex(l => l.some(m => m.direccion === 'ENTRANTE'));
-        if (i >= 0) this.seleccionar(claves[i]);
-        else this.error.set('Este cliente aún no ha escrito al número oficial, así que no se puede abrir su chat.');
+        if (i >= 0) {
+          this.refrescar(true);
+          this.seleccionar(claves[i]);
+        } else {
+          this.error.set(this.supervisa()
+            ? 'Este cliente aún no ha escrito al número oficial, así que no se puede abrir su chat.'
+            : 'Este cliente aún no ha escrito al número oficial o su chat no está asignado a ti.');
+        }
       });
   }
 
@@ -1026,7 +1083,7 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
       this.solicitados.add(m.id);
       this.api.media(m.id).subscribe({
         next: blob => this.archivos.update(a => ({ ...a, [m.id]: URL.createObjectURL(blob) })),
-        error: () => this.solicitados.delete(m.id)
+        error: err => { if (!err?.status || (err.status >= 500 && err.status !== 502)) this.solicitados.delete(m.id); }
       });
     }
   }
@@ -1079,12 +1136,62 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
     return p.components?.find(c => c.type === 'BODY')?.text ?? '';
   }
 
+  infoDe(m: WaoMensaje): WaoChat | null {
+    const clave = this.clave(m);
+    return this.asignacion().find(c => c.contacto === clave || (!!m.waId && c.waId === m.waId) || (!!m.userId && c.userId === m.userId)) ?? null;
+  }
+
+  etiquetaAsignacion(c: WaoChat | null): string {
+    if (!c) return '';
+    if (c.estado === 'ASIGNADO') return 'Asesora: ' + (c.nombreUsuario ?? c.usuario ?? '');
+    return c.estado === 'SIN_ASIGNAR' ? 'Sin asignar' : 'Fuera de cartera';
+  }
+
+  tonoAsignacion(c: WaoChat | null): string {
+    if (c?.estado === 'SIN_ASIGNAR') return 'text-amber-600';
+    if (c?.estado === 'FUERA_CARTERA') return 'text-rose-600';
+    return 'text-slate-500';
+  }
+
+  contarBandeja(id: 'TODOS' | WaoEstadoChat): number {
+    return id === 'TODOS' ? 0 : this.asignacion().filter(c => c.estado === id).length;
+  }
+
+  cambiarBandeja(id: 'TODOS' | WaoEstadoChat): void {
+    this.bandeja.set(id);
+    this.asesoraFiltro.set('');
+    this.refrescar();
+  }
+
+  filtrarAsesora(usuario: string): void {
+    this.asesoraFiltro.set(usuario ?? '');
+    this.refrescar();
+  }
+
+  asignarChat(): void {
+    const sel = this.seleccion();
+    const usuario = this.asignarA();
+    if (!sel || !usuario) return;
+    this.asignando.set(true);
+    this.api.asignar(sel, usuario).subscribe({
+      next: () => { this.asignando.set(false); this.asignarA.set(''); this.refrescar(true); },
+      error: err => { this.asignando.set(false); this.error.set(this.mensajeError(err)); }
+    });
+  }
+
+  private prepararAcceso(clave: string) {
+    return this.supervisa() ? of(null) : this.api.tomar(clave).pipe(catchError(() => of(null)));
+  }
+
   refrescar(silencioso = false): void {
     if (!silencioso) this.cargando.set(true);
-    this.api.conversaciones(100).subscribe({
+    const supervisa = this.supervisa();
+    const bandeja = this.bandeja();
+    this.api.conversaciones(100, supervisa && bandeja !== 'TODOS' ? bandeja : null, supervisa ? this.asesoraFiltro() || null : null).subscribe({
       next: lista => { this.chats.set(lista); this.cargando.set(false); },
       error: () => this.cargando.set(false)
     });
+    if (supervisa) this.api.chats().subscribe({ next: l => this.asignacion.set(l), error: () => undefined });
     this.api.resumen().subscribe({ next: r => this.resumen.set(r), error: () => this.resumen.set(null) });
     const sel = this.seleccion();
     if (sel) this.cargarMensajes(sel);
@@ -1092,6 +1199,7 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
 
   seleccionar(clave: string): void {
     this.seleccion.set(clave);
+    this.asignarA.set('');
     this.avisos.chatActivo.set(clave);
     this.avisos.limpiar(clave);
     this.iniciarPresencia(clave);
@@ -1110,16 +1218,19 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
     if (!valor) return;
     const clave = this.normalizarContacto(valor);
     this.error.set('');
-    this.api.mensajes(clave, 200).subscribe({
+    this.prepararAcceso(clave).pipe(switchMap(() => this.api.mensajes(clave, 200))).subscribe({
       next: lista => {
         if (lista.some(m => m.direccion === 'ENTRANTE')) {
           this.nuevoContacto.set('');
+          this.refrescar(true);
           this.seleccionar(clave);
         } else {
           this.error.set('Ese contacto nunca ha escrito al número oficial, así que no se le puede enviar mensajes.');
         }
       },
-      error: err => this.error.set(this.mensajeError(err))
+      error: err => this.error.set(err?.status === 403
+        ? 'Este chat no está asignado a ti. Pide a tu supervisor que te lo asigne.'
+        : this.mensajeError(err))
     });
   }
 
