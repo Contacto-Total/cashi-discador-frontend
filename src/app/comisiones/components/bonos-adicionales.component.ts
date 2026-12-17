@@ -21,7 +21,7 @@ import { CmxIconComponent } from './cmx-icon.component';
       <div class="cmx-card-h cmx-cruce-h">
         <span>Bonos adicionales <span class="cmx-count">{{ bonos().length }}</span></span>
         @if (!soloLectura()) {
-          <button type="button" class="cmx-btn cmx-btn-sec" [disabled]="ocupado()" (click)="abrir()"><cmx-icon name="plus" [size]="14" /> Agregar bono adicional</button>
+          <button type="button" class="cmx-btn cmx-btn-sec" style="margin-left:auto" [disabled]="ocupado()" (click)="abrir()"><cmx-icon name="plus" [size]="14" /> Agregar bono adicional</button>
         }
       </div>
       <div class="cmx-card-b">
