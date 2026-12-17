@@ -717,7 +717,7 @@ interface BorradorDeuda {
                             <div class="text-xs text-white/80">Pendiente de aprobacion por supervisor</div>
                           } @else {
                             <div class="font-bold text-xs">PROMESA DE PAGO ACTIVA</div>
-                            <div class="text-xs text-gray-700 dark:text-white/80">No puede registrar otra promesa</div>
+                            <div class="text-xs text-gray-700 dark:text-white/80">{{ esCuotaBalon(schedule) && !showPromesaActivaBlocking() ? 'Cuota balón: se puede renovar' : 'No puede registrar otra promesa' }}</div>
                           }
                         </div>
                       </div>
@@ -1069,6 +1069,15 @@ interface BorradorDeuda {
                   </div>
                 </div>
               }
+            }
+
+            <!-- RENOVACIÓN DE CUOTA BALÓN - Qué pasa con el acuerdo vigente al guardar el nuevo -->
+            @if (renovacionBalon(); as r) {
+              <div class="bg-white dark:bg-gray-800 rounded-lg border border-amber-300 dark:border-amber-600 border-l-4 border-l-amber-500 p-3 text-xs text-gray-700 dark:text-gray-200">
+                <div class="text-sm font-bold text-gray-900 dark:text-white mb-1">Renovación de Cuota Balón</div>
+                <p class="mb-2">El cliente tiene un acuerdo vigente de <strong>{{ r.totalAmount | appCurrency }}</strong> con <strong>{{ r.cuotasPendientes }} {{ r.cuotasPendientes === 1 ? 'cuota' : 'cuotas' }} sin pagar</strong>. Al guardar, esas cuotas quedarán vencidas y el acuerdo anterior contará como promesa rota.</p>
+                <p class="mb-0">El nuevo acuerdo se calcula sobre el capital actual del cliente.</p>
+              </div>
             }
 
             <!-- BLOQUEO PROMESA DE PAGO ACTIVA - Mensaje cuando cliente tiene promesa activa -->
@@ -3751,6 +3760,24 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
   // Número de cuotas pendientes de la promesa activa
   promesaActivaPendingCount = signal<number>(0);
 
+  // ==================== RENOVACIÓN DE CUOTA BALÓN (REQ-2026-0042) ====================
+  // Acuerdo vigente que se reemplaza; null si la tipificación elegida no es una renovación
+  renovacionBalon = signal<any>(null);
+  /** Con qué se renueva una cuota balón: otra cuota balón o un fraccionamiento con o sin descuento. */
+  private readonly RENUEVAN_BALON = ['IBK_CB', 'IBK_BM', 'IBK_BO'];
+
+  esCuotaBalon(schedule: any): boolean {
+    return schedule?.codigoTipificacion === 'IBK_CB';
+  }
+
+  /** La cuota balón vigente que reemplaza esa tipificación; null si alguna promesa pendiente la bloquea. */
+  private balonARenovar(codigo: string | null | undefined): any {
+    const pendientes = this.promesasActivasDeLaCuenta().filter((s: any) => s.cuotasPendientes > 0);
+    const renovable = pendientes.length > 0 && this.RENUEVAN_BALON.includes((codigo ?? '').toUpperCase())
+      && pendientes.every((s: any) => this.esCuotaBalon(s) && !this.hasScheduleEnEvaluacion(s));
+    return renovable ? pendientes[0] : null;
+  }
+
   // ==================== CARTA DE ACUERDO DESDE BANNER ====================
   // El botón Generar/Regenerar acuerdo solo se muestra si la subcartera tiene plantilla asignada
   cartaPlantillaDisponible = signal<boolean>(false);
@@ -5202,6 +5229,7 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
             grupoPromesaUuid: schedule.scheduleId?.scheduleId,
             cuenta: schedule.cuenta ?? null,
             producto: schedule.producto ?? null,
+            codigoTipificacion: schedule.codigoTipificacion ?? null,
             totalAmount: schedule.totalAmount,
             numberOfInstallments: schedule.numberOfInstallments || installments.length,
             fechaGestion: schedule.startDate,
@@ -6232,8 +6260,12 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
       // Verificar si el cliente tiene promesas activas
       const activeSchedules = this.promesasActivasDeLaCuenta();
       const schedulesWithPending = activeSchedules.filter(schedule => schedule.cuotasPendientes > 0);
+      const renovacion = this.balonARenovar(selected.codigo);
 
-      if (schedulesWithPending.length > 0) {
+      if (renovacion) {
+        this.resetPromesaActivaState();
+        this.renovacionBalon.set(renovacion);
+      } else if (schedulesWithPending.length > 0) {
         // Calcular total de cuotas pendientes
         const totalPending = schedulesWithPending.reduce((sum, schedule) => sum + schedule.cuotasPendientes, 0);
 
@@ -6268,6 +6300,7 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
   private resetPromesaActivaState() {
     this.showPromesaActivaBlocking.set(false);
     this.promesaActivaPendingCount.set(0);
+    this.renovacionBalon.set(null);
   }
 
   /**
@@ -7273,7 +7306,7 @@ export class CollectionManagementPage implements OnInit, OnDestroy, PuedeBloquea
       const activeSchedules = this.promesasActivasDeLaCuenta();
       const hasPendingInstallments = activeSchedules.some(schedule => schedule.cuotasPendientes > 0);
 
-      if (hasPendingInstallments) {
+      if (hasPendingInstallments && !this.balonARenovar(this.selectedClassification()?.codigo)) {
         this.saving.set(false);
         const hasEnEvaluacion = activeSchedules.some(s => s.installments?.some((c: any) => c.status === 'EN_EVALUACION'));
         if (hasEnEvaluacion) {

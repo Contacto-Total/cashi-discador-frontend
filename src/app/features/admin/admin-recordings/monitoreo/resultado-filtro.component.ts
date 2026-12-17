@@ -13,17 +13,18 @@ export const oracion = (t: string | null | undefined): string => {
 export const GRUPO_RESULTADO: Record<Rubrica, string> = { PDP: 'PDP', CD: 'CD', TIT: 'CE', TER: 'TR' };
 /** Orden de los resultados que evalúa el speech; los que no estén aquí van al final. */
 const ORDEN_RESULTADO = ['PROMESA DE PAGO', 'REFINANCIAMIENTO', 'OPORTUNIDAD DE PAGO', 'CONTACTO CON TITULAR O ENCARGADO', 'CON INTENCIÓN',
-  'SIN INTENCION', 'SIN INTENCIÓN', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - CON DESCUENTO', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - SIN DESCUENTO',
+  'SIN INTENCION', 'SIN INTENCIÓN', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - CON DESCUENTO', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - SIN DESCUENTO', 'FRACCIONAMIENTO - CUOTA BALÓN',
   'TERCERO INFORMARÁ A TITULAR', 'TERCERO CONOCE AL TITULAR - BRINDA NUEVOS DATOS'];
 /** Texto corto de un resultado largo de Interbank. */
 const CORTO: Record<string, string> = {
   'TITULAR PAGARÁ CON FRACCIONAMIENTO - CON DESCUENTO': 'Fraccionamiento con descuento',
-  'TITULAR PAGARÁ CON FRACCIONAMIENTO - SIN DESCUENTO': 'Fraccionamiento sin descuento'
+  'TITULAR PAGARÁ CON FRACCIONAMIENTO - SIN DESCUENTO': 'Fraccionamiento sin descuento',
+  'FRACCIONAMIENTO - CUOTA BALÓN': 'Fraccionamiento cuota balón'
 };
 export const textoResultado = (r: string): string => CORTO[r.toUpperCase()] ?? oracion(r);
 /** Los resultados que evalúa el speech de Interbank (clientes/ibk/seleccion.py): se ofrecen siempre, haya o no llamadas. */
 const CATALOGO_IBK: [Rubrica, string[]][] = [
-  ['TIT', ['PROMESA DE PAGO', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - CON DESCUENTO', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - SIN DESCUENTO']],
+  ['TIT', ['PROMESA DE PAGO', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - CON DESCUENTO', 'TITULAR PAGARÁ CON FRACCIONAMIENTO - SIN DESCUENTO', 'FRACCIONAMIENTO - CUOTA BALÓN']],
   ['TER', ['TERCERO INFORMARÁ A TITULAR', 'TERCERO CONOCE AL TITULAR - BRINDA NUEVOS DATOS']]
 ];
 /** Una gestión multiproducto trae varios resultados unidos por « / ». */
