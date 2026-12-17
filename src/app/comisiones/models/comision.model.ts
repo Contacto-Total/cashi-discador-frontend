@@ -274,6 +274,25 @@ export interface CasoCruce {
   fechaRevision: string | null;
 }
 
+/** Bono adicional del período (REQ-092): extra con persona, monto, motivo y forma de pago */
+export interface BonoAdicional {
+  id: number;
+  idUsuario: number;
+  nombreParticipante: string | null;
+  monto: number;
+  motivo: string;
+  formaPago: 'EFECTIVO' | 'TARJETA_ALIMENTOS';
+  creadoPor: string | null;
+  fechaCreacion: string | null;
+}
+
+export interface NuevoBonoAdicional {
+  idUsuario: number;
+  monto: number;
+  motivo: string;
+  formaPago: 'EFECTIVO' | 'TARJETA_ALIMENTOS';
+}
+
 export interface CruceComision {
   periodoId: number;
   estado: 'EN_REVISION' | 'APROBADO';

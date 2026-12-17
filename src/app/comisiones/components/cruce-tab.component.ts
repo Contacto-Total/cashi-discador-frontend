@@ -7,6 +7,8 @@ import { CasoCruce, CruceComision, EstadoCasoCruce, NuevoCasoCruce, ReportePerio
 import { Paginado, codigoPeriodo, descargar, mensajeError, nombreArchivo, nombreConGrupo } from '../comisiones.util';
 import { CmxIconComponent } from './cmx-icon.component';
 
+type TipoAviso = 'REPROMESA' | 'CONTROVERSIA' | 'OTRO';
+
 const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
   POR_REVISAR: { etiqueta: 'Por revisar', clase: 'cmx-tag-v' },
   CORRESPONDE: { etiqueta: 'Corresponde', clase: 'cmx-tag-d' },
@@ -58,7 +60,7 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
         <div class="cmx-kpi" [class.is-warn]="porRevisar() > 0">
           <div class="cmx-kpi-l">Por revisar</div>
           <div class="cmx-kpi-v">{{ porRevisar() }}</div>
-          <div class="cmx-kpi-d">{{ porRevisar() ? (porRevisar() === 1 ? 'Cliente que aparece más de una vez: elige cuál corresponde' : 'Clientes que aparecen más de una vez: elige cuál corresponde') : 'Nada pendiente' }}</div>
+          <div class="cmx-kpi-d">{{ porRevisar() ? (porRevisar() === 1 ? 'Cliente con más de una asesora: elige a quién se le paga' : 'Clientes con más de una asesora: elige a quién se le paga') : 'Nada pendiente' }}</div>
         </div>
       </div>
 
@@ -91,6 +93,26 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
           </span>
         </div>
         <div class="cmx-card-b">
+          @if (avisos().controversias || avisos().repromesas) {
+            <div class="cmx-cavisos">
+              @if (avisos().controversias; as n) {
+                <div class="cmx-caviso is-bad">
+                  <cmx-icon name="alert" [size]="16" />
+                  <span><b>{{ n }} {{ n === 1 ? 'controversia' : 'controversias' }}: falta decidir a quién se le paga</b>
+                    El mismo cliente aparece con más de una asesora. Pulsa «Revisar» y marca cuál corresponde; no se puede aprobar el cruce hasta decidirlo.</span>
+                  <button type="button" class="cmx-btn cmx-btn-sec" (click)="verAviso('CONTROVERSIA')">Ver {{ n === 1 ? 'la controversia' : 'las controversias' }}</button>
+                </div>
+              }
+              @if (avisos().repromesas; as n) {
+                <div class="cmx-caviso is-warn">
+                  <cmx-icon name="info" [size]="16" />
+                  <span><b>{{ n }} {{ n === 1 ? 'repromesa' : 'repromesas' }}: se cuenta 1 LTD por cliente</b>
+                    La misma deuda se pagó en partes con dos o más promesas de la misma asesora. Cashi ya dejó como «Corresponde» la del último pago y las demás como «Duplicado». Revísalo si no son la misma deuda.</span>
+                  <button type="button" class="cmx-btn cmx-btn-sec" (click)="verAviso('REPROMESA')">Ver {{ n === 1 ? 'la repromesa' : 'las repromesas' }}</button>
+                </div>
+              }
+            </div>
+          }
           <div class="cmx-cruce-tools">
             <div class="cmx-search" style="margin:0;flex:1">
               <span class="cmx-search-ic"><cmx-icon name="search" [size]="14" /></span>
@@ -106,6 +128,11 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
               <option value="">Todos los estados</option>
               @for (e of estados; track e[0]) { <option [value]="e[0]" [selected]="filtroEstado() === e[0]">{{ e[1].etiqueta }}</option> }
             </select>
+            <select aria-label="Aviso" (change)="filtroAviso.set($any($event.target).value)">
+              <option value="" [selected]="!filtroAviso()">Todos los avisos</option>
+              <option value="CONTROVERSIA" [selected]="filtroAviso() === 'CONTROVERSIA'">Controversias</option>
+              <option value="REPROMESA" [selected]="filtroAviso() === 'REPROMESA'">Repromesas</option>
+            </select>
           </div>
           <div class="cmx-tablewrap">
             <table class="cmx-table">
@@ -117,7 +144,7 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
               </thead>
               <tbody>
                 @for (k of pagina.filas(); track k.id) {
-                  <tr [class.is-muted]="k.estado === 'NO_CORRESPONDE' || k.estado === 'DUPLICADO'">
+                  <tr [class.is-muted]="k.estado === 'NO_CORRESPONDE' || k.estado === 'DUPLICADO'" [class.is-controversia]="aviso(k)?.tipo === 'CONTROVERSIA' && k.estado === 'POR_REVISAR'">
                     <td><span class="cmx-tag" [class.cmx-tag-b]="k.tipo === 'LTD'" [class.cmx-tag-s]="k.tipo === 'PKM'">{{ k.tipo }}</span></td>
                     <td>{{ k.nombreAsesor }}</td>
                     <td class="is-mono">{{ k.documentoCliente }}</td>
@@ -131,7 +158,11 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
                       @if (k.estado === 'NO_CORRESPONDE') { <span class="cmx-muted-txt"> · {{ k.seFactura ? 'se factura' : 'no se factura' }}</span> }
                       @if (k.motivo) { <div class="cmx-muted-txt">{{ k.motivo }}</div> }
                       @if (k.manual) { <div class="cmx-muted-txt">Agregado a mano</div> }
-                      @if (k.nota) { <div class="cmx-warn-txt">{{ k.nota }}</div> }
+                      @if (aviso(k); as a) {
+                        <div class="cmx-raviso" [class.is-bad]="a.tipo === 'CONTROVERSIA'" [class.is-warn]="a.tipo === 'REPROMESA'">
+                          <b>{{ a.titulo }}</b><span>{{ a.texto }}</span>
+                        </div>
+                      }
                     </td>
                     <td class="n">
                       @if (c.editable && puedeEditar()) {
@@ -189,7 +220,8 @@ const ESTADOS: Record<EstadoCasoCruce, { etiqueta: string; clase: string }> = {
             </fieldset>
             @if (repetidos(k); as r) {
               <p class="cmx-pn" style="margin:0">
-                Este cliente aparece {{ r + 1 }} veces.
+                @if (aviso(k)?.tipo === 'CONTROVERSIA') { <b>Controversia:</b> este cliente aparece con más de una asesora y se le paga a una sola. }
+                @else { Este cliente aparece {{ r + 1 }} veces. }
                 @if (estadoNuevo() === 'CORRESPONDE') { Al guardar, {{ r === 1 ? 'el otro caso pasa' : 'los otros pasan' }} a «Duplicado». }
                 @else if (estadoNuevo() === 'DUPLICADO' && r === 1) { Al guardar, el otro caso pasa a «Corresponde». }
               </p>
@@ -310,6 +342,7 @@ export class CruceTabComponent {
   readonly busqueda = signal('');
   readonly filtroTipo = signal<'TODOS' | TipoCasoCruce>('TODOS');
   readonly filtroEstado = signal<EstadoCasoCruce | ''>('');
+  readonly filtroAviso = signal<TipoAviso | ''>('');
 
   readonly revisando = signal<CasoCruce | null>(null);
   readonly estadoNuevo = signal<EstadoCasoCruce>('CORRESPONDE');
@@ -351,10 +384,30 @@ export class CruceTabComponent {
     return (this.cruce()?.casos ?? []).filter(c =>
       (tipo === 'TODOS' || c.tipo === tipo)
       && (!estado || c.estado === estado)
+      && (!this.filtroAviso() || this.aviso(c)?.tipo === this.filtroAviso())
       && (!q || [c.nombreAsesor, c.documentoCliente, c.nombreCliente].some(x => x?.toLowerCase().includes(q))));
   });
   /** La tabla de casos, de a 10 / 15 / 20 */
   readonly pagina = new Paginado(this.filtrados);
+
+  /** Los casos de cada cliente por tipo: con 2 o más hay repromesa (misma asesora) o controversia (asesoras distintas) */
+  readonly grupos = computed(() => {
+    const m = new Map<string, CasoCruce[]>();
+    for (const c of this.cruce()?.casos ?? []) {
+      const clave = c.tipo + '|' + this.documento(c.documentoCliente);
+      m.set(clave, [...(m.get(clave) ?? []), c]);
+    }
+    return m;
+  });
+
+  /** Clientes con repromesa y con controversia sin decidir (una por cliente, no por caso) */
+  readonly avisos = computed(() => {
+    const casos = this.cruce()?.casos ?? [];
+    const clientes = (t: TipoAviso, soloPendientes: boolean) => new Set(casos
+      .filter(c => this.aviso(c)?.tipo === t && (!soloPendientes || c.estado === 'POR_REVISAR'))
+      .map(c => c.tipo + '|' + this.documento(c.documentoCliente))).size;
+    return { repromesas: clientes('REPROMESA', false), controversias: clientes('CONTROVERSIA', true) };
+  });
 
   readonly nuevoValido = computed(() => {
     const n = this.nuevo();
@@ -364,7 +417,7 @@ export class CruceTabComponent {
   constructor() {
     // Otra búsqueda o filtro: de vuelta a la primera página
     effect(() => {
-      this.busqueda(); this.filtroTipo(); this.filtroEstado();
+      this.busqueda(); this.filtroTipo(); this.filtroEstado(); this.filtroAviso();
       untracked(() => this.pagina.reiniciar());
     });
     // Se vuelve a leer al cambiar de período o con cada recálculo
@@ -373,6 +426,42 @@ export class CruceTabComponent {
       void p.fechaCalculo;
       untracked(() => this.cargar());
     });
+  }
+
+  /**
+   * El aviso de Cashi en palabras claras, a partir de su nota:
+   * «Repromesa · misma deuda: …» (misma asesora, vale 1 LTD) o «Controversia: …» (asesoras distintas, se decide a quién pagar)
+   */
+  aviso(k: CasoCruce): { tipo: TipoAviso; titulo: string; texto: string } | null {
+    const grupo = this.grupos().get(k.tipo + '|' + this.documento(k.documentoCliente)) ?? [];
+    if (grupo.length > 1) {
+      const asesoras = new Set(grupo.map(c => c.idUsuario));
+      if (k.tipo === 'LTD' && asesoras.size === 1) {
+        const total = grupo.reduce((t, c) => t + (c.montoPago ?? 0), 0);
+        return {
+          tipo: 'REPROMESA',
+          titulo: k.estado === 'CORRESPONDE' ? 'Repromesa · esta es la LTD que cuenta' : 'Repromesa · ya se contó en la otra promesa',
+          texto: `Misma deuda pagada en partes: ${grupo.length} promesas, S/ ${total.toFixed(2)} pagados en total. Vale 1 LTD.`
+        };
+      }
+      const nombres = [...new Set(grupo.map(c => c.nombreAsesor ?? 'Sin nombre'))].join(' y ');
+      const pendiente = grupo.some(c => c.estado === 'POR_REVISAR');
+      return {
+        tipo: 'CONTROVERSIA',
+        titulo: pendiente ? 'Controversia · elige a quién se le paga' : 'Controversia · decidida',
+        texto: `El cliente aparece con ${nombres}. Se le paga a una sola.`
+      };
+    }
+    const n = k.nota;
+    if (!n || n.startsWith('Aparece ') || n.startsWith('Repromesa') || n.startsWith('Controversia')) {
+      return null;
+    }
+    return { tipo: 'OTRO', titulo: 'Aviso', texto: n };
+  }
+
+  verAviso(t: TipoAviso): void {
+    this.filtroEstado.set('');
+    this.filtroAviso.set(t);
   }
 
   estadoInfo(e: EstadoCasoCruce) {
@@ -413,7 +502,8 @@ export class CruceTabComponent {
     const otros = this.repetidosPendientes(k);
     if (estado === 'CORRESPONDE') {
       otros.forEach(o => peticiones.push(this.service.revisarCasoCruce(id, o.id,
-        { estado: 'DUPLICADO', motivo: 'Mismo cliente que otro caso que corresponde', seFactura: false })));
+        { estado: 'DUPLICADO', motivo: o.idUsuario === k.idUsuario ? 'Repromesa: la misma deuda pagada en partes cuenta como 1 LTD'
+            : 'Controversia: se le paga a ' + (k.nombreAsesor ?? 'otra asesora'), seFactura: false })));
     } else if (estado === 'DUPLICADO' && otros.length === 1) {
       peticiones.push(this.service.revisarCasoCruce(id, otros[0].id, { estado: 'CORRESPONDE', motivo: null, seFactura: true }));
     }
