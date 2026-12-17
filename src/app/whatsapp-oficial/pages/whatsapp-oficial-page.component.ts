@@ -607,7 +607,7 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
       : [])
   ]);
 
-  readonly supervisa = computed(() => this.auth.hasAnyRole('ADMIN', 'SUPERVISOR', 'ADMINISTRACION'));
+  readonly supervisa = computed(() => ['ADMIN', 'SUPERVISOR', 'ADMINISTRACION'].includes(String(this.auth.getCurrentUser()?.role ?? '')));
   readonly bandejas: { id: 'TODOS' | WaoEstadoChat; etiqueta: string }[] = [
     { id: 'TODOS', etiqueta: 'Todos' },
     { id: 'SIN_ASIGNAR', etiqueta: 'Sin asignar' },
