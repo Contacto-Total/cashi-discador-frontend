@@ -1083,7 +1083,7 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
       this.solicitados.add(m.id);
       this.api.media(m.id).subscribe({
         next: blob => this.archivos.update(a => ({ ...a, [m.id]: URL.createObjectURL(blob) })),
-        error: () => this.solicitados.delete(m.id)
+        error: err => { if (!err?.status || (err.status >= 500 && err.status !== 502)) this.solicitados.delete(m.id); }
       });
     }
   }
