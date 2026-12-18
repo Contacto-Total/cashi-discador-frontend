@@ -2755,6 +2755,19 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** Buscar reinicia la pagina: si no, buscas y te quedas en una pagina que ya no existe. */
   alBuscarEnDetalle(): void { this.paginaDetalle = 1; }
 
+  /**
+   * De quién es la cola: «INTERBANK · CASTIGO».
+   *
+   * La subcartera sola no basta: dos clientes distintos tienen una subcartera llamada
+   * CASTIGO, y en la lista las dos tarjetas decían lo mismo. El nombre del cliente ya
+   * viaja con la cola, así que no hace falta pedir nada.
+   */
+  deQuienEs(c: BotCola): string {
+    const sub = c.nombreSubcartera || this.nombreSubcartera(c.idSubcartera);
+    const quien = c.nombreInquilino || c.nombreCartera;
+    return quien ? `${quien} · ${sub}` : sub;
+  }
+
   nombreSubcartera(id?: number): string {
     // El nombre viaja con la cola, así que no hace falta ninguna lista aparte: en
     // cuanto la tarjeta existe, su nombre existe. Antes salía "#27" hasta que llegara

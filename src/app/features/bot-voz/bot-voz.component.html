@@ -354,7 +354,7 @@
                    [ngClass]="estadoCola(c).clase === 'st-discando' ? 'border-[#9ad5b0] shadow-[0_14px_32px_rgba(15,23,42,0.06)] dark:border-emerald-800' : 'border-[#e6e9ee] dark:border-slate-800'">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="flex min-w-0 flex-col gap-1">
-                <span class="truncate text-[11.5px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">{{ nombreSubcartera(c.idSubcartera) }}</span>
+                <span class="truncate text-[11.5px] font-bold uppercase tracking-[0.05em] text-[#5f6c80] dark:text-slate-400">{{ deQuienEs(c) }}</span>
                 <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                   <button type="button" (click)="verDetalle(c)" [title]="'Ver los clientes de ' + c.nombre"
                           class="max-w-full truncate text-left text-[17px] font-extrabold tracking-[-0.015em] !text-[#0f172a] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] dark:!text-white">{{ c.nombre }}</button>
