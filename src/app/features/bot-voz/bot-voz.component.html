@@ -1619,6 +1619,17 @@
                     {{ e.n | number }} clientes · de {{ e.minimo | number:'1.0-0' }} a {{ e.maximo | number:'1.0-0' }}
                   </span>
                 </label>
+                @if (escalonesElegidos.includes(e.campo)) {
+                  <label class="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pl-10">
+                    <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">Días del mes en que se ofrece</span>
+                    <input type="text" inputmode="numeric" placeholder="Todo el mes" maxlength="5"
+                           [ngModel]="diasEscalon[e.campo] || ''" (ngModelChange)="cambiarDiasEscalon(e.campo, $event)"
+                           [class]="ui.campo + ' !w-28'">
+                    @if (!diasValidos(diasEscalon[e.campo])) {
+                      <span [class]="ui.error + ' !m-0 basis-full'">Escribe un día o un rango, como 1-7.</span>
+                    }
+                  </label>
+                }
               }
               @if (escalonesCastigo.length && !escalonesElegidos.length) {
                 <p [class]="ui.aviso + ' !m-0'">
@@ -1626,9 +1637,15 @@
                   <span>Sin ningún escalón marcado, Clara no ofrece descuentos: negocia la deuda total en cuotas.</span>
                 </p>
               }
-              <span [class]="ui.ayuda">
-                Clara los ofrece en este orden, del más caro al más barato. El plazo de cada uno lo fija la política de castigo según su importe —desde 900, cinco meses; 600, cuatro; 500, tres; 400, dos— y no se configura aquí. El pago mínimo es siempre de una sola vez y el mismo día.
-              </span>
+              @if (esBanco) {
+                <span [class]="ui.ayuda">
+                  Se ofrecen en este orden, del más caro al más barato. Con días, el descuento solo entra esos días del mes; sin días, todo el mes.
+                </span>
+              } @else {
+                <span [class]="ui.ayuda">
+                  Clara los ofrece en este orden, del más caro al más barato. El plazo de cada uno lo fija la política de castigo según su importe —desde 900, cinco meses; 600, cuatro; 500, tres; 400, dos— y no se configura aquí. El pago mínimo es siempre de una sola vez y el mismo día.
+                </span>
+              }
             </div>
           } @else {
             <div class="flex flex-col gap-2">
@@ -1712,6 +1729,18 @@
               <input type="number" min="0" step="0.01" [(ngModel)]="reglaCola.pagoMinimo" placeholder="200" [class]="ui.campo">
               <span [class]="ui.ayuda">Lo menos que se le puede pedir. Si el descuento deja un importe por debajo, se ofrece este.</span>
             </label>
+            @if (esCastigo && esBanco) {
+              <label class="flex flex-col gap-1">
+                <span [class]="ui.subetiqueta">Plazo máximo para pagar</span>
+                <input type="number" min="0" step="1" [(ngModel)]="reglaCola.diasMaxPago" placeholder="2" [class]="ui.campo">
+                <span [class]="ui.ayuda">Días contados desde hoy para el pago único. 2 = hoy, mañana o pasado.</span>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span [class]="ui.subetiqueta">Cuotas máximas</span>
+                <input type="number" min="1" step="1" [(ngModel)]="reglaCola.maxCuotasBot" placeholder="18" [class]="ui.campo">
+                <span [class]="ui.ayuda">El fraccionamiento más largo que puede ofrecer el bot.</span>
+              </label>
+            }
             @if (!esCastigo) {
               <label class="flex flex-col gap-1">
                 <span [class]="ui.subetiqueta">Plazo máximo para pagar</span>

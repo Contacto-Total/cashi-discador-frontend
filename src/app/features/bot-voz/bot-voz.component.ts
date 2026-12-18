@@ -1739,6 +1739,52 @@ export class BotVozComponent implements OnInit, OnDestroy {
    *  campo propio: la curva de porcentajes es de propia y aqui no significa nada. */
   escalonesElegidos: string[] = [];
 
+  /** Días del mes en que se ofrece cada escalón ("1-7", "8-31" o "15"). Vacío = todo el
+   *  mes. Viaja pegado al campo con una arroba —"capital@1-7"—, que es como lo lee el
+   *  backend al armar la escalera. */
+  diasEscalon: Record<string, string> = {};
+
+  /** Un rango de días que el backend sabe leer: un día o desde-hasta, del 1 al 31. */
+  diasValidos(valor: string | null | undefined): boolean {
+    const v = (valor || '').trim();
+    if (!v) return true;
+    const m = /^(\d{1,2})(?:-(\d{1,2}))?$/.exec(v);
+    if (!m) return false;
+    const desde = +m[1], hasta = m[2] ? +m[2] : desde;
+    return desde >= 1 && hasta <= 31 && desde <= hasta;
+  }
+
+  /** True si algún escalón marcado tiene los días mal escritos. */
+  get diasEscalonInvalidos(): boolean {
+    return this.escalonesElegidos.some((c) => !this.diasValidos(this.diasEscalon[c]));
+  }
+
+  /**
+   * La subcartera trae los importes de cancelación del banco (Interbank). Ahí el plazo
+   * para pagar y el tope de cuotas sí son de la cola —no los fija la política de castigo
+   * de Financiera Oh—, así que se ven y se guardan. Se mira también lo guardado, por si
+   * la lista de escalones no llega a cargar.
+   */
+  get esBanco(): boolean {
+    return this.escalonesCastigo.some((e) => e.campo.startsWith('importe_cancelacion_'))
+        || (this.reglaCola.escalonesCastigo || '').includes('importe_cancelacion_');
+  }
+
+  cambiarDiasEscalon(campo: string, valor: string): void {
+    this.diasEscalon[campo] = valor;
+    this.armarEscalones();
+  }
+
+  /** Vuelve a escribir `escalonesCastigo` con los marcados, en orden y con sus días. */
+  private armarEscalones(): void {
+    this.reglaCola.escalonesCastigo = this.escalonesElegidos
+      .map((c) => {
+        const dias = (this.diasEscalon[c] || '').trim();
+        return dias ? `${c}@${dias}` : c;
+      })
+      .join(',');
+  }
+
   /** True si la subcartera elegida es de castigo. Decide la forma del formulario. */
   get esCastigo(): boolean {
     const n = (this.nombreSubcartera(this.nuevaCola.idSubcartera) || '').toUpperCase();
@@ -1755,7 +1801,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.escalonesElegidos.sort(
       (a: string, b: string) => this.escalonesCastigo.findIndex((e) => e.campo === a)
                               - this.escalonesCastigo.findIndex((e) => e.campo === b));
-    this.reglaCola.escalonesCastigo = this.escalonesElegidos.join(',');
+    this.armarEscalones();
     this.normalizarReglaCastigo();
   }
 
@@ -1772,8 +1818,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private normalizarReglaCastigo(): void {
     if (!this.esCastigo) return;
     this.reglaCola.campoBase = undefined as any;
-    this.reglaCola.diasMaxPago = null;
-    this.reglaCola.maxCuotasBot = null;
+    if (!this.esBanco) {
+      this.reglaCola.diasMaxPago = null;
+      this.reglaCola.maxCuotasBot = null;
+    }
     // La curva de porcentajes es de propia y aqui no significa nada. Dejarla con el
     // valor heredado del formulario mandaba a castigo por el camino equivocado.
     this.reglaCola.curvaDescuento = '';
@@ -1788,9 +1836,17 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.svc.getEscalones(inq, cart, sub).subscribe({
       next: (e) => {
         this.escalonesCastigo = e || [];
-        this.escalonesElegidos = (this.reglaCola.escalonesCastigo || '')
-          .split(',').map((x: string) => x.trim())
-          .filter((x: string) => this.escalonesCastigo.some((e) => e.campo === x));
+        // Cada escalón guardado puede llevar sus días ("capital@1-7"): se separan para
+        // marcar la casilla del campo y rellenar sus días. Comparar el texto entero
+        // dejaba sin marcar el que tenía días y, al guardar, lo borraba.
+        this.diasEscalon = {};
+        this.escalonesElegidos = [];
+        for (const token of (this.reglaCola.escalonesCastigo || '').split(',')) {
+          const [campo, dias] = token.trim().split('@');
+          if (!this.escalonesCastigo.some((x) => x.campo === campo)) continue;
+          this.escalonesElegidos.push(campo);
+          if (dias) this.diasEscalon[campo] = dias;
+        }
       },
       error: () => (this.escalonesCastigo = []),
     });
@@ -2346,6 +2402,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (!this.curvaValida()) {
       this.errorCurva = BotVozComponent.ERROR_CURVA;
       this.errorModal = 'Revisa las condiciones de negociación.';
+      return;
+    }
+    if (this.esCastigo && this.diasEscalonInvalidos) {
+      this.errorModal = 'Revisa los días de los descuentos: un día o un rango, como 1-7.';
       return;
     }
     const franjasMal = this.problemaFranjas();
