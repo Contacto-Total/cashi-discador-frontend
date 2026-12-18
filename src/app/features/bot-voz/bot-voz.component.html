@@ -1383,11 +1383,37 @@
                 <div class="flex flex-col gap-2 rounded-lg border border-[#e6e9ee] bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="text-[13px] font-bold">{{ campo.etiqueta }}</span>
-                    @if (!marcadosDe(campo.codigo)) {
+                    @if (!marcadosDe(campo.codigo) && !esRango(campo)) {
                       <span [class]="ui.ayuda">nada marcado: entran todos</span>
+                    }
+                    @if (esRango(campo) && !rangos[campo.codigo]?.desde && !rangos[campo.codigo]?.hasta) {
+                      <span [class]="ui.ayuda">sin rango: entran todos</span>
                     }
                     <button type="button" (click)="quitarFiltro(campo.codigo)" [class]="ui.enlace + ' ml-auto'">Quitar</button>
                   </div>
+                  @if (esRango(campo)) {
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label class="flex flex-col gap-1 text-[12.5px]">
+                        <span class="font-semibold">{{ campo.tipo === 'FECHA' ? 'Desde' : 'Valor mínimo' }}</span>
+                        <input [type]="campo.tipo === 'FECHA' ? 'date' : 'number'"
+                               [value]="rangos[campo.codigo]?.desde || ''"
+                               [placeholder]="campo.minimo ? 'Ej: ' + campo.minimo : ''"
+                               (input)="cambiarRango(campo.codigo, 'desde', $any($event.target).value)"
+                               [class]="ui.campo" class="!w-[160px]">
+                      </label>
+                      <label class="flex flex-col gap-1 text-[12.5px]">
+                        <span class="font-semibold">{{ campo.tipo === 'FECHA' ? 'Hasta' : 'Valor máximo' }}</span>
+                        <input [type]="campo.tipo === 'FECHA' ? 'date' : 'number'"
+                               [value]="rangos[campo.codigo]?.hasta || ''"
+                               [placeholder]="campo.maximo ? 'Ej: ' + campo.maximo : ''"
+                               (input)="cambiarRango(campo.codigo, 'hasta', $any($event.target).value)"
+                               [class]="ui.campo" class="!w-[160px]">
+                      </label>
+                      @if (campo.minimo) {
+                        <span [class]="ui.ayuda">en esta cartera va de {{ campo.minimo }} a {{ campo.maximo }}; se puede dejar uno de los dos en blanco</span>
+                      }
+                    </div>
+                  } @else {
                   <div class="flex flex-wrap gap-1.5">
                     @for (v of campo.valores; track v.valor) {
                       <label class="inline-flex h-[30px] cursor-pointer items-center rounded-full border px-3 text-[12.5px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2563eb]"
@@ -1401,6 +1427,7 @@
                       </label>
                     }
                   </div>
+                  }
                 </div>
               }
 
@@ -1412,7 +1439,7 @@
                       @for (g of gruposDeCampos(); track g.nombre) {
                         <optgroup [label]="g.nombre">
                           @for (c of g.campos; track c.codigo) {
-                            <option [ngValue]="c.codigo">{{ c.etiqueta }}</option>
+                            <option [ngValue]="c.codigo">{{ c.etiqueta }}@if (esRango(c)) { ({{ c.tipo }})}</option>
                           }
                         </optgroup>
                       }

@@ -2905,6 +2905,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.camposDe = undefined;
     this.campos = [];
     this.agregados = [];
+    this.rangos = {};
     this.campoAAgregar = '';
     this.marcados = {};
     this.enCurso.clear();
@@ -2949,6 +2950,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.camposDe = idSubcartera;
     this.campos = [];
     this.agregados = [];
+    this.rangos = {};
     this.campoAAgregar = '';
     this.enCurso.clear();
     this.cargandoCampos = true;
@@ -3008,8 +3010,37 @@ export class BotVozComponent implements OnInit, OnDestroy {
   agregarFiltro(): void {
     const campo = this.campos.find((c) => c.codigo === this.campoAAgregar);
     if (!campo) return;
-    this.cargarValores(campo);
+    if (this.esRango(campo)) {
+      // Un número o una fecha no se marca de una lista: se escribe el desde-hasta.
+      // Pedirle los valores a la cartera traería miles y no diría nada.
+      if (!this.agregados.some((a) => a.codigo === campo.codigo)) {
+        this.agregados.push({ ...campo, valores: [] });
+        this.rangos[campo.codigo] = { desde: '', hasta: '' };
+      }
+    } else {
+      this.cargarValores(campo);
+    }
     this.campoAAgregar = '';
+  }
+
+  /** Desde-hasta de cada filtro numérico o de fecha, por código de campo. */
+  rangos: Record<string, { desde: string; hasta: string }> = {};
+
+  /** True si ese campo se filtra por rango y no marcando valores. */
+  esRango(campo: any): boolean {
+    return campo?.tipo === 'NUMERO' || campo?.tipo === 'FECHA';
+  }
+
+  /** El tipo que entiende el backend para ese campo. */
+  private tipoDe(codigo: string): string {
+    return this.campos.find((c) => c.codigo === codigo)?.tipo || 'TEXTO';
+  }
+
+  cambiarRango(codigo: string, extremo: 'desde' | 'hasta', valor: string): void {
+    const r = this.rangos[codigo] || { desde: '', hasta: '' };
+    r[extremo] = valor;
+    this.rangos[codigo] = r;
+    this.recalcular();
   }
 
   /**
@@ -3048,6 +3079,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   quitarFiltro(codigo: string): void {
     this.agregados = this.agregados.filter((a) => a.codigo !== codigo);
     delete this.marcados[codigo];
+    delete this.rangos[codigo];
     this.recalcular();
   }
 
@@ -3132,11 +3164,27 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private filtrosDeLoMarcado(): BotColaFiltro[] {
     // Un campo sin nada marcado no genera filtro: no filtrar es distinto de filtrar
     // por nada.
-    return Object.entries(this.marcados)
+    const porValores: BotColaFiltro[] = Object.entries(this.marcados)
       .filter(([, vals]) => vals.size > 0)
       .map(([fieldCode, vals]) => ({
         fieldCode, dataType: 'TEXTO', selectedValues: JSON.stringify([...vals]),
       }));
+    // Un rango con un solo extremo vale: "de 100 a más" es un filtro tan bueno como
+    // "entre 100 y 500", y el backend ya lo resuelve con un >= o un <=.
+    const porRango: BotColaFiltro[] = Object.entries(this.rangos)
+      .filter(([codigo, r]) => this.agregados.some((a) => a.codigo === codigo)
+                            && ((r.desde || '').trim() || (r.hasta || '').trim()))
+      .map(([fieldCode, r]) => {
+        const tipo = this.tipoDe(fieldCode);
+        const desde = (r.desde || '').trim();
+        const hasta = (r.hasta || '').trim();
+        return tipo === 'FECHA'
+          ? { fieldCode, dataType: 'FECHA',
+              minDate: desde || undefined, maxDate: hasta || undefined }
+          : { fieldCode, dataType: 'NUMERO',
+              minValue: desde ? +desde : undefined, maxValue: hasta ? +hasta : undefined };
+      });
+    return [...porValores, ...porRango];
   }
 
   /**
