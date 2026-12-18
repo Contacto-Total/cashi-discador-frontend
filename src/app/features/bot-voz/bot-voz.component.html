@@ -1790,7 +1790,10 @@
           </div>
         </section>
 
-        @if (reglasEfectivas) {
+        <!-- El enganche es la politica de castigo de Financiera Oh. En el banco no hay
+             cuota inicial —el importe se reparte en partes iguales—, asi que la tarjeta
+             entera se cae: ensenaba condiciones que esa cola no aplica. -->
+        @if (reglasEfectivas && !esBanco) {
           <div class="flex flex-col gap-1.5 rounded-xl border border-dashed border-[#c5ccd6] px-[18px] py-3.5 dark:border-slate-700">
             <span [class]="ui.etiqueta">Con qué condiciones puede cerrar</span>
             <p class="!m-0 text-[13px] leading-relaxed text-[#334155] dark:text-slate-300">
