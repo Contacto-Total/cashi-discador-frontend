@@ -921,6 +921,7 @@ export class ExcepcionesComponent implements OnInit {
       { etiqueta: 'CAPITAL', valor: this.importeCastigo(d['sld_capital_asig']), resaltar: true },
       { etiqueta: 'FECHA DE CASTIGO', valor: fechaCastigo },
       { etiqueta: 'Tipo de Cartera', valor: String(d['tipo_cartera'] ?? '').trim() },
+      { etiqueta: 'Grupo Score', valor: this.textoCastigo(d['grupo_score']) },
       { etiqueta: 'LTD', valor: this.importeCastigo(d['ltd']) },
       { etiqueta: 'LTD ESPECIAL FERIA', valor: this.importeCastigo(d['ltd_especial_feria']) },
       { etiqueta: 'LTD PLUS', valor: this.importeCastigo(d['ltd_plus']) },
