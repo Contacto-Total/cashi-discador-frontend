@@ -908,3 +908,39 @@
 .cmx-table tr.is-controversia > td { background: #FFF8F7; }
 .cmx-tab-aviso { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; font-size: .68rem; font-weight: 700; background: var(--cmx-amber-soft); color: var(--cmx-amber); border: 1px solid var(--cmx-amber-line); }
 .cmx-tab-aviso.is-bad { background: var(--cmx-red); color: #fff; border-color: var(--cmx-red); }
+
+/* ---------- Que nada se corte en pantallas angostas o con zoom ----------
+   Las columnas se acomodan según el ancho real de cada tarjeta (container queries), no según la ventana. */
+.cmx-main { container-type: inline-size; container-name: cmx-main; }
+.cmx-main .cmx-card, .cmx-main .cmx-card-b { min-width: 0; }
+.cmx-main .cmx-card-b { container-type: inline-size; container-name: cmx-card; }
+@container cmx-main (max-width: 1000px) {
+  .cmx-cfg, .cmx-emptycfg { grid-template-columns: minmax(0, 1fr); }
+}
+/* Escala de comisión: las columnas Asesor / Supervisor se apilan cuando no caben lado a lado */
+.cmx-erow { grid-template-columns: minmax(72px, 92px) minmax(64px, 110px) 16px minmax(96px, 124px) 28px; }
+.cmx-erow.is-hd > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container cmx-card (max-width: 860px) {
+  .cmx-tcols { grid-template-columns: minmax(0, 1fr); }
+  .cmx-tcols > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--cmx-line); padding-top: 14px; }
+}
+@container cmx-card (max-width: 380px) {
+  .cmx-erow-hasta { white-space: normal; }
+}
+/* Filas de configuración y de metas de cantidad */
+@container cmx-card (max-width: 640px) {
+  .cmx-mcrow { grid-template-columns: 1fr 1fr; }
+  .cmx-mcrow.is-hd { display: none; }
+  .cmx-mcrow label, .cmx-mc-fixed.is-span3 { grid-column: 1 / -1; }
+}
+@container cmx-card (max-width: 720px) {
+  .cmx-arow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cmx-arow-acts { justify-content: flex-start; }
+}
+@container cmx-card (max-width: 460px) {
+  .cmx-arow { grid-template-columns: minmax(0, 1fr); }
+}
+@container cmx-card (max-width: 560px) {
+  .cmx-grid2, .cmx-grid3 { grid-template-columns: minmax(0, 1fr); }
+}
+.cmx-brow .cmx-money { min-width: 0; }
