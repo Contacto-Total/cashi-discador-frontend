@@ -32,6 +32,12 @@
       </div>
     </app-page-header>
 
+    <div class="mb-4 flex-none">
+      <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="volver.emit()">
+        <lucide-angular name="arrow-left" [size]="14"></lucide-angular>Colas
+      </button>
+    </div>
+
     <p class="m-0 flex-none pt-1 pb-2 text-[1rem] font-bold">Montos que ofrece</p>
 
     <!-- Cabecera de la tabla. Los dos campos van juntos, a la derecha del nombre. -->

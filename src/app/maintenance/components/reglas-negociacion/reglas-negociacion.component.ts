@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
@@ -51,6 +51,8 @@ export class ReglasNegociacionComponent implements OnInit {
   private readonly menusAcc = inject(MenuPermissionService);
   private readonly toast = inject(ToastService);
 
+  /** Dentro de Bot de voz, vuelve a las colas. */
+  readonly volver = output<void>();
   readonly LISTA = 'h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-[.875rem] text-foreground';
 
   readonly ambito = signal<Ambito[]>([]);

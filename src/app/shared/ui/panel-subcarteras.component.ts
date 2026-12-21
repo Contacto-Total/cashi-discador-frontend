@@ -40,8 +40,8 @@ export interface EtiquetaSubcartera {
       @if (conGeneral()) {
         <div class="flex flex-none flex-col gap-0.5 rounded-xl border border-border p-[.25rem]">
           <button type="button" class="font-cashi grid w-full flex-none cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-lg border-0! px-2.5! py-2! text-left text-foreground! transition-colors duration-150" [ngClass]="!seleccion() ? 'bg-sidebar-accent' : 'bg-transparent hover:bg-muted'" [attr.aria-current]="!seleccion()" (click)="elegir.emit(0)">
-            <span class="overflow-hidden text-[.875rem] font-semibold text-ellipsis whitespace-nowrap">General</span>
-            <span class="col-[1/-1] overflow-hidden text-[.75rem] text-ellipsis whitespace-nowrap text-muted-foreground">Todas las subcarteras</span>
+            <span class="overflow-hidden text-[.875rem] font-semibold text-ellipsis whitespace-nowrap">{{ textoGeneral() }}</span>
+            <span class="col-[1/-1] overflow-hidden text-[.75rem] text-ellipsis whitespace-nowrap text-muted-foreground">{{ ayudaGeneral() ?? 'Todas las subcarteras' }}</span>
           </button>
         </div>
       }
@@ -75,6 +75,10 @@ export class PanelSubcarterasComponent {
   /** Subcartera elegida; 0 es «General». */
   readonly seleccion = input<number | null>(0);
   readonly conGeneral = input(false);
+  /** Texto del primer botón. «General» es la configuración común; donde el botón solo filtra, «Todas». */
+  readonly textoGeneral = input('General');
+  /** Línea bajo ese texto; vacía, «Todas las subcarteras». */
+  readonly ayudaGeneral = input<string | null>(null);
   readonly etiquetas = input<Record<number, EtiquetaSubcartera>>({});
   readonly elegir = output<number>();
 

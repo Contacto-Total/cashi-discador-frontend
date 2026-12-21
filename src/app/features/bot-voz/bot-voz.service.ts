@@ -331,6 +331,9 @@ export interface BotTurno {
   texto: string;
   latenciaMs?: number;
   ts?: string;
+  /** Inicio y fin del turno en la grabación, en segundos; vacíos en turnos anteriores a que se midieran. */
+  iniSeg?: number | null;
+  finSeg?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
