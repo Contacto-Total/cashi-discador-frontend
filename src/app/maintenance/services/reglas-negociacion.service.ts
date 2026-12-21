@@ -11,14 +11,33 @@ export interface MontoCatalogo {
   enFlujo: boolean;
 }
 
-/** Lo que la subcartera autoriza a ofrecer, tal como se guarda. */
-export interface MontosSubcartera {
+/** Las reglas de negociación de una subcartera: qué ofrece y cómo se fracciona. */
+export interface ReglasSubcartera {
   /** `capital@1-7:18,importe_cancelacion_minimo:4`: campo, días del mes y tope de cuotas. */
   escalonesCastigo: string | null;
   pagoMinimo: number | null;
   pagoMinimoDolares: number | null;
   montos: MontoCatalogo[];
   enFlujo: string[];
+  /** Cuántas veces la primera cuota supera a cada una de las siguientes. */
+  vecesPrimeraCuota: number | null;
+  diasPrimeraCuota: number | null;
+  /** `SOL` trunca al sol y deja los céntimos en la primera cuota. */
+  reparto: string | null;
+  /** `ANTERIOR_HABIL` adelanta la fecha que cae en día no hábil. */
+  calendario: string | null;
+  diasPorDefecto: number;
+}
+
+/** Lo que se guarda de una vez. */
+export interface CambiosReglas {
+  escalonesCastigo: string;
+  pagoMinimo: number | null;
+  pagoMinimoDolares: number | null;
+  vecesPrimeraCuota: number | null;
+  diasPrimeraCuota: number | null;
+  reparto: string | null;
+  calendario: string | null;
 }
 
 /** Subcartera del panel lateral. */
@@ -32,16 +51,16 @@ export interface SubcarteraMontos {
 }
 
 @Injectable({ providedIn: 'root' })
-export class MontosDescuentoService {
+export class ReglasNegociacionService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/bot`;
 
-  getMontos(idSubcartera: number, idInquilino: number, idCartera: number): Observable<MontosSubcartera> {
-    return this.http.get<MontosSubcartera>(`${this.apiUrl}/subcarteras/${idSubcartera}/montos`,
+  getReglas(idSubcartera: number, idInquilino: number, idCartera: number): Observable<ReglasSubcartera> {
+    return this.http.get<ReglasSubcartera>(`${this.apiUrl}/subcarteras/${idSubcartera}/reglas-negociacion`,
       { params: { idInquilino, idCartera } });
   }
 
-  guardar(idSubcartera: number, cuerpo: { escalonesCastigo: string; pagoMinimo: number | null; pagoMinimoDolares: number | null }): Observable<unknown> {
-    return this.http.put(`${this.apiUrl}/subcarteras/${idSubcartera}/montos`, cuerpo);
+  guardar(idSubcartera: number, cuerpo: CambiosReglas): Observable<unknown> {
+    return this.http.put(`${this.apiUrl}/subcarteras/${idSubcartera}/reglas-negociacion`, cuerpo);
   }
 }

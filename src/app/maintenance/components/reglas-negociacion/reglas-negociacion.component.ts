@@ -12,7 +12,7 @@ import { EtiquetaSubcartera, PanelSubcarterasComponent, SubcarteraPanel } from '
 import { TarjetaDirective } from '../../../shared/ui/tarjeta.directive';
 import { TenantService } from '../../services/tenant.service';
 import { PortfolioService } from '../../services/portfolio.service';
-import { MontoCatalogo, MontosDescuentoService } from '../../services/montos-descuento.service';
+import { MontoCatalogo, ReglasNegociacionService } from '../../services/reglas-negociacion.service';
 
 /** Una subcartera a la que se le pueden configurar montos. */
 interface Ambito {
@@ -36,15 +36,15 @@ const PELDANOS = [2, 6, 12, 18];
 const CORTOS = [2, 3, 4];
 
 @Component({
-  selector: 'app-montos-descuento',
+  selector: 'app-reglas-negociacion',
   standalone: true,
   imports: [NgClass, LucideAngularModule, BotonDirective, TarjetaDirective, PageHeaderComponent, PanelSubcarterasComponent, NombrePropioPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'cashi-pantalla @container/montos flex min-h-0 flex-1 flex-col gap-3' },
-  templateUrl: './montos-descuento.component.html'
+  host: { class: 'cashi-pantalla @container/reglas flex min-h-0 flex-1 flex-col gap-3' },
+  templateUrl: './reglas-negociacion.component.html'
 })
-export class MontosDescuentoComponent implements OnInit {
-  private readonly api = inject(MontosDescuentoService);
+export class ReglasNegociacionComponent implements OnInit {
+  private readonly api = inject(ReglasNegociacionService);
   private readonly clientesApi = inject(TenantService);
   private readonly carterasApi = inject(PortfolioService);
   private readonly subsApi = inject(PortfolioService);
@@ -58,6 +58,12 @@ export class MontosDescuentoComponent implements OnInit {
   readonly filas = signal<Fila[]>([]);
   readonly minSoles = signal<string>('');
   readonly minDolares = signal<string>('');
+  /** Cuántas veces la primera cuota supera a las siguientes; vacío = sin cuota de entrada. */
+  readonly veces = signal<string>('');
+  readonly dias = signal<string>('');
+  readonly redondeo = signal<string>('');
+  readonly calendario = signal<string>('');
+  readonly diasPorDefecto = signal<number>(2);
   readonly cargando = signal(false);
   readonly guardando = signal(false);
   readonly error = signal<string | null>(null);
@@ -95,7 +101,7 @@ export class MontosDescuentoComponent implements OnInit {
   });
 
   puede(accion: 'VER' | 'EDITAR'): boolean {
-    return this.menusAcc.puede('MANT_MONTOS_DESCUENTO', accion);
+    return this.menusAcc.puede('BOT_VOZ', accion);
   }
 
   ngOnInit(): void {
@@ -141,7 +147,7 @@ export class MontosDescuentoComponent implements OnInit {
     if (!a) return;
     this.cargando.set(true);
     this.error.set(null);
-    this.api.getMontos(a.subId, a.idInquilino, a.idCartera).subscribe({
+    this.api.getReglas(a.subId, a.idInquilino, a.idCartera).subscribe({
       next: datos => {
         const guardado = this.parsear(datos.escalonesCastigo || '');
         this.filas.set((datos.montos || []).map(m => ({
@@ -152,13 +158,18 @@ export class MontosDescuentoComponent implements OnInit {
         })));
         this.minSoles.set(datos.pagoMinimo == null ? '' : String(datos.pagoMinimo));
         this.minDolares.set(datos.pagoMinimoDolares == null ? '' : String(datos.pagoMinimoDolares));
+        this.veces.set(datos.vecesPrimeraCuota == null ? '' : String(datos.vecesPrimeraCuota));
+        this.dias.set(datos.diasPrimeraCuota == null ? '' : String(datos.diasPrimeraCuota));
+        this.redondeo.set(datos.reparto ?? '');
+        this.calendario.set(datos.calendario ?? '');
+        this.diasPorDefecto.set(datos.diasPorDefecto ?? 2);
         this.original.set(this.serializar());
         this.cargando.set(false);
       },
       error: () => {
         this.cargando.set(false);
         this.filas.set([]);
-        this.error.set('No se pudieron cargar los montos de esta subcartera.');
+        this.error.set('No se pudieron cargar las reglas de esta subcartera.');
       }
     });
   }
@@ -188,7 +199,8 @@ export class MontosDescuentoComponent implements OnInit {
       const cuotas = f.cuotas.trim();
       return `${f.campo}${dias ? '@' + dias : ''}${cuotas ? ':' + cuotas : ''}`;
     }).join(',');
-    return `${escalones}|${this.minSoles().trim()}|${this.minDolares().trim()}`;
+    return [escalones, this.minSoles().trim(), this.minDolares().trim(),
+            this.veces().trim(), this.dias().trim(), this.redondeo(), this.calendario()].join('|');
   }
 
   diasBien(valor: string): boolean {
@@ -212,6 +224,30 @@ export class MontosDescuentoComponent implements OnInit {
 
   orden(f: Fila): number {
     return this.ofrecidos().indexOf(f) + 1;
+  }
+
+  /** La cifra de un campo de texto, o null si está vacío o a medio escribir. */
+  private cifra(valor: string): number | null {
+    const n = parseFloat(String(valor ?? '').replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+
+  /** La cartera cobra cuota de entrada: la primera vale más que las siguientes. */
+  readonly conEntrada = computed(() => (this.cifra(this.veces()) ?? 0) > 0);
+  /** El banco no fracciona con entrada: reparte en partes iguales. */
+  readonly conCalendario = computed(() => this.conDolares());
+
+  /** Con una deuda de ejemplo, qué entrada saldría y cuánto cada cuota siguiente. */
+  readonly ejemplo = computed(() => {
+    const k = this.cifra(this.veces()) ?? 0;
+    if (k <= 0) return null;
+    const total = 10000, n = 12;
+    const primera = k * total / (n - 1 + k);
+    return { primera, resto: (total - primera) / (n - 1), n };
+  });
+
+  moneda(valor: number): string {
+    return 'S/ ' + valor.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   /** En qué cuotas repartiría ese tope, con la cuota mínima puesta. */
@@ -268,17 +304,21 @@ export class MontosDescuentoComponent implements OnInit {
     const escalones = this.serializar().split('|')[0];
     this.api.guardar(a.subId, {
       escalonesCastigo: escalones,
-      pagoMinimo: this.minSoles().trim() ? +this.minSoles() : null,
-      pagoMinimoDolares: this.minDolares().trim() ? +this.minDolares() : null
+      pagoMinimo: this.cifra(this.minSoles()),
+      pagoMinimoDolares: this.cifra(this.minDolares()),
+      vecesPrimeraCuota: this.cifra(this.veces()),
+      diasPrimeraCuota: this.cifra(this.dias()),
+      reparto: this.redondeo() || null,
+      calendario: this.calendario() || null
     }).subscribe({
       next: () => {
         this.guardando.set(false);
         this.original.set(this.serializar());
-        this.toast.success('Montos guardados');
+        this.toast.success('Reglas guardadas');
       },
       error: () => {
         this.guardando.set(false);
-        this.toast.error('No se pudieron guardar los montos');
+        this.toast.error('No se pudieron guardar las reglas');
       }
     });
   }

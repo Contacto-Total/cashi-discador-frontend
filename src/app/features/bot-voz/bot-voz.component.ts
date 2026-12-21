@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { LucideAngularModule } from 'lucide-angular';
+import { ReglasNegociacionComponent } from '../../maintenance/components/reglas-negociacion/reglas-negociacion.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, from, of } from 'rxjs';
 import { catchError, concatMap, toArray } from 'rxjs/operators';
@@ -166,7 +167,7 @@ export const CLASES = {
 @Component({
   selector: 'app-bot-voz',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, A11yModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, A11yModule, ReglasNegociacionComponent],
   templateUrl: './bot-voz.component.html',
   styleUrls: ['./bot-voz.component.css'],
 })

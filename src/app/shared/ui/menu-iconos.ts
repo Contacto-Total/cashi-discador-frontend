@@ -91,7 +91,6 @@ const PORTADA: Record<string, string> = {
   MANT_CARTERAS: 'briefcase',
   MANT_SUBCARTERAS: 'folder-tree',
   MANT_UMBRALES_ESTADO: 'timer',
-  MANT_MONTOS_DESCUENTO: 'badge-percent',
   MANT_CABECERAS: 'columns-3',
   MANT_ROLES: 'shield-check',
   MANT_USUARIOS: 'users',
