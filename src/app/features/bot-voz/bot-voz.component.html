@@ -1647,15 +1647,26 @@
                   </span>
                 </label>
                 @if (escalonesElegidos.includes(e.campo)) {
-                  <label class="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pl-10">
-                    <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">Días del mes en que se ofrece</span>
-                    <input type="text" inputmode="numeric" placeholder="Todo el mes" maxlength="5"
-                           [ngModel]="diasEscalon[e.campo] || ''" (ngModelChange)="cambiarDiasEscalon(e.campo, $event)"
-                           [class]="ui.campo + ' !w-28'">
+                  <div class="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 pl-10">
+                    <label class="flex items-center gap-2">
+                      <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">Días del mes en que se ofrece</span>
+                      <input type="text" inputmode="numeric" placeholder="Todo el mes" maxlength="5"
+                             [ngModel]="diasEscalon[e.campo] || ''" (ngModelChange)="cambiarDiasEscalon(e.campo, $event)"
+                             [class]="ui.campo + ' !w-28'">
+                    </label>
+                    <label class="flex items-center gap-2">
+                      <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">Cuotas máximas</span>
+                      <input type="text" inputmode="numeric" placeholder="Las de la cola" maxlength="2"
+                             [ngModel]="cuotasEscalon[e.campo] || ''" (ngModelChange)="cambiarCuotasEscalon(e.campo, $event)"
+                             [class]="ui.campo + ' !w-28'">
+                    </label>
                     @if (!diasValidos(diasEscalon[e.campo])) {
                       <span [class]="ui.error + ' !m-0 basis-full'">Escribe un día o un rango, como 1-7.</span>
                     }
-                  </label>
+                    @if (!cuotasValidas(cuotasEscalon[e.campo])) {
+                      <span [class]="ui.error + ' !m-0 basis-full'">Escribe un número de cuotas del 1 al 48.</span>
+                    }
+                  </div>
                 }
               }
               @if (escalonesCastigo.length && !escalonesElegidos.length) {
@@ -1666,7 +1677,7 @@
               }
               @if (esBanco) {
                 <span [class]="ui.ayuda">
-                  Se ofrecen en este orden, del más caro al más barato. Con días, el descuento solo entra esos días del mes; sin días, todo el mes.
+                  Se ofrecen en este orden, del más caro al más barato. Con días, el descuento solo entra esos días del mes; sin días, todo el mes. Las cuotas de cada descuento mandan sobre las de la cola: en blanco, se usan las de abajo.
                 </span>
               } @else {
                 <span [class]="ui.ayuda">

@@ -1744,6 +1744,28 @@ export class BotVozComponent implements OnInit, OnDestroy {
    *  backend al armar la escalera. */
   diasEscalon: Record<string, string> = {};
 
+  /** Cuotas máximas de cada escalón ("18", "4"). Vacío = manda el tope de la cola.
+   *  Viaja pegado al campo con dos puntos —"importe_cancelacion_minimo:4"—, detrás de
+   *  los días si los hay. */
+  cuotasEscalon: Record<string, string> = {};
+
+  /** Un tope de cuotas que el backend sabe leer: un entero de 1 a 48. */
+  cuotasValidas(valor: string | null | undefined): boolean {
+    const v = (valor || '').trim();
+    if (!v) return true;
+    return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 48;
+  }
+
+  /** True si algún escalón marcado tiene las cuotas mal escritas. */
+  get cuotasEscalonInvalidas(): boolean {
+    return this.escalonesElegidos.some((c) => !this.cuotasValidas(this.cuotasEscalon[c]));
+  }
+
+  cambiarCuotasEscalon(campo: string, valor: string): void {
+    this.cuotasEscalon[campo] = valor;
+    this.armarEscalones();
+  }
+
   /** Un rango de días que el backend sabe leer: un día o desde-hasta, del 1 al 31. */
   diasValidos(valor: string | null | undefined): boolean {
     const v = (valor || '').trim();
@@ -1780,7 +1802,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.reglaCola.escalonesCastigo = this.escalonesElegidos
       .map((c) => {
         const dias = (this.diasEscalon[c] || '').trim();
-        return dias ? `${c}@${dias}` : c;
+        const cuotas = (this.cuotasEscalon[c] || '').trim();
+        return `${c}${dias ? '@' + dias : ''}${cuotas ? ':' + cuotas : ''}`;
       })
       .join(',');
   }
@@ -1840,12 +1863,23 @@ export class BotVozComponent implements OnInit, OnDestroy {
         // marcar la casilla del campo y rellenar sus días. Comparar el texto entero
         // dejaba sin marcar el que tenía días y, al guardar, lo borraba.
         this.diasEscalon = {};
+        this.cuotasEscalon = {};
         this.escalonesElegidos = [];
         for (const token of (this.reglaCola.escalonesCastigo || '').split(',')) {
-          const [campo, dias] = token.trim().split('@');
+          // "capital@1-7:18": primero se separan las cuotas, que van al final, y lo
+          // que queda delante es el campo con sus días.
+          let resto = token.trim();
+          let cuotas = '';
+          const dosPuntos = resto.lastIndexOf(':');
+          if (dosPuntos > 0) {
+            cuotas = resto.slice(dosPuntos + 1).trim();
+            resto = resto.slice(0, dosPuntos).trim();
+          }
+          const [campo, dias] = resto.split('@');
           if (!this.escalonesCastigo.some((x) => x.campo === campo)) continue;
           this.escalonesElegidos.push(campo);
           if (dias) this.diasEscalon[campo] = dias;
+          if (cuotas) this.cuotasEscalon[campo] = cuotas;
         }
       },
       error: () => (this.escalonesCastigo = []),
@@ -2406,6 +2440,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
     }
     if (this.esCastigo && this.diasEscalonInvalidos) {
       this.errorModal = 'Revisa los días de los descuentos: un día o un rango, como 1-7.';
+      return;
+    }
+    if (this.esCastigo && this.cuotasEscalonInvalidas) {
+      this.errorModal = 'Revisa las cuotas de los descuentos: un número del 1 al 48.';
       return;
     }
     const franjasMal = this.problemaFranjas();
