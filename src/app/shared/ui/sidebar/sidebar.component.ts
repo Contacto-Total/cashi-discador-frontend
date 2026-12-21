@@ -51,8 +51,6 @@ export class SidebarComponent implements OnInit, OnChanges, OnDestroy {
   @Input() cuenta: CuentaSidebar | null = null;
   /** Ve notificaciones, tema, modo mantenimiento y las opciones de la cuenta. */
   @Input() esAdmin = false;
-  /** Buscador de pantallas: ADMIN y supervisores. */
-  @Input() conBuscador = false;
   @Input() plegado = false;
   @Input() movilAbierto = false;
   @Input() notificaciones = 0;
@@ -110,7 +108,7 @@ export class SidebarComponent implements OnInit, OnChanges, OnDestroy {
   /** Rótulo de sección. Plegado se vuelve una raya del ancho de una fila. */
   readonly SECCION = "relative m-0 mt-[1.125rem] mb-[.375rem] flex h-4 items-center px-3.5 text-[.75rem] font-semibold whitespace-nowrap text-muted-foreground first:mt-[.125rem] "
     + "after:absolute after:inset-x-0 after:top-1/2 after:border-t after:border-transparent after:transition-[border-color] after:duration-[180ms] after:content-[''] group-data-[plegado]/sb:after:border-sidebar-border";
-  /** Con buscador, la raya de la primera sección la pone el buscador, fija bajo la lupa. */
+  /** La raya de la primera sección la pone el buscador, fija bajo la lupa. */
   readonly SECCION_BAJO_LUPA = 'group-data-[plegado]/sb:first:mt-0 group-data-[plegado]/sb:first:h-2 group-data-[plegado]/sb:first:overflow-hidden group-data-[plegado]/sb:first:after:hidden';
   readonly BOTON_ICONO = 'relative grid size-7 flex-none cursor-pointer place-items-center rounded-lg border-0 bg-transparent transition-colors duration-150';
   readonly BOTON_ICONO_NEUTRO = 'text-muted-foreground hover:bg-muted hover:text-foreground';
@@ -248,7 +246,7 @@ export class SidebarComponent implements OnInit, OnChanges, OnDestroy {
   /** Ctrl K (o ⌘ K) lleva al buscador desde cualquier pantalla. */
   @HostListener('document:keydown', ['$event'])
   alAtajo(ev: KeyboardEvent): void {
-    if (!this.conBuscador || !(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== 'k') {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.key.toLowerCase() !== 'k') {
       return;
     }
     ev.preventDefault();
