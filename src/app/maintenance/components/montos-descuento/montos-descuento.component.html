@@ -1,0 +1,152 @@
+<!-- La tabla ocupa el alto disponible y se desplaza por dentro; al lado, las subcarteras, que
+     entran solo si queda ancho, igual que en Tipificaciones y en la Ficha del cliente. -->
+<div class="font-cashi grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_min(28cqw,26rem)] grid-rows-[minmax(0,1fr)] items-start gap-3 text-[.875rem] leading-[1.5] text-foreground antialiased @max-[70.5rem]/montos:grid-cols-[minmax(0,1fr)]">
+  <section appTarjeta class="@container/tabla flex min-h-0 flex-col self-stretch overflow-hidden px-8 pt-[clamp(1rem,2.6vh,2rem)] pb-5">
+    <app-page-header class="flex-none" titulo="Montos de descuento" [subtitulo]="(actual()?.cliente | nombrePropio) + ' · ' + (actual()?.subcartera | nombrePropio)" [sinRaya]="true"
+                     fila="items-start gap-y-6 [&>div:first-child]:flex-none @max-[42.5rem]/tabla:flex-wrap">
+      <div class="grid min-w-0 flex-[0_1_29.5rem] grid-cols-[repeat(3,minmax(0,1fr))] gap-2 @max-[42.5rem]/tabla:basis-full">
+        <div class="flex min-w-0 flex-col gap-[.3125rem]">
+          <label for="mt-cli" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Cliente</label>
+          <select id="mt-cli" [class]="LISTA" (change)="elegirCliente($any($event.target).value)">
+            @for (c of clientes(); track c) {
+              <option [value]="c" [selected]="c === actual()?.cliente">{{ c | nombrePropio }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex min-w-0 flex-col gap-[.3125rem]">
+          <label for="mt-car" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Cartera</label>
+          <select id="mt-car" [class]="LISTA" (change)="elegirCartera($any($event.target).value)">
+            @for (c of carteras(); track c) {
+              <option [value]="c" [selected]="c === actual()?.cartera">{{ c | nombrePropio }}</option>
+            }
+          </select>
+        </div>
+        <div class="flex min-w-0 flex-col gap-[.3125rem]">
+          <label for="mt-sub" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Subcartera</label>
+          <select id="mt-sub" [class]="LISTA" (change)="elegirSub($any($event.target).value)">
+            @for (s of deLaCartera(); track s.subId) {
+              <option [value]="s.subId" [selected]="s.subId === sub()">{{ s.subcartera | nombrePropio }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </app-page-header>
+
+    <!-- Cabecera de la tabla. Los dos campos van juntos, a la derecha del nombre. -->
+    <div class="grid flex-none grid-cols-[2.25rem_minmax(0,1fr)_7rem_12rem_5rem] items-center gap-x-3 border-b border-border pt-[.25rem] pb-2 text-[.75rem] font-medium text-muted-foreground @max-[46rem]/tabla:grid-cols-[2.25rem_minmax(0,1fr)_7rem_12rem_5rem]">
+      <span>#</span>
+      <span>Monto del catálogo</span>
+      <span>Días del mes</span>
+      <span>Cuotas</span>
+      <span></span>
+    </div>
+
+    <div class="-mx-8 min-h-0 flex-1 overflow-y-auto px-8">
+      @if (cargando()) {
+        <p class="m-0 pt-4 text-[.875rem] text-muted-foreground">Cargando…</p>
+      } @else if (error()) {
+        <p role="alert" class="m-0 pt-4 text-[.875rem] font-medium text-(--ro)">{{ error() }}</p>
+      } @else if (!filas().length) {
+        <p class="m-0 pt-4 text-[.875rem] text-muted-foreground">Esta subcartera no trabaja con montos de descuento: el bot negocia la deuda entera.</p>
+      } @else {
+        @for (f of filas(); track f.campo) {
+          <div class="grid grid-cols-[2.25rem_minmax(0,1fr)_7rem_12rem_5rem] items-center gap-x-3 border-b border-border/60 py-[.5625rem]">
+            <span>
+              @if (f.ofrece) {
+                <span class="grid size-6 place-items-center rounded-full bg-(--ok-bg) text-[.75rem] font-bold text-(--ok)">{{ orden(f) }}</span>
+              }
+            </span>
+            <span class="flex min-w-0 flex-col gap-[.25rem]">
+              <span class="flex min-w-0 items-center gap-2">
+                <b class="truncate text-[.875rem] font-semibold" [ngClass]="f.ofrece ? '' : 'font-medium text-muted-foreground'" [title]="f.descripcion">{{ f.etiqueta }}</b>
+                @if (!f.enFlujo) {
+                  <span class="flex-none rounded-full bg-muted px-[.5625rem] py-[.1875rem] text-[.75rem] font-semibold whitespace-nowrap text-foreground/70 shadow-[inset_0_0_0_1px_var(--border)]">No disponible</span>
+                }
+              </span>
+              @if (!f.enFlujo) {
+                <small class="text-[.75rem] leading-[1.45] text-muted-foreground">Monto por implementar en el flujo del bot</small>
+              }
+            </span>
+            <span>
+              @if (f.ofrece && porDias(f)) {
+                <input type="text" inputmode="numeric" maxlength="5" placeholder="Todo el mes" [value]="f.dias"
+                       (input)="cambiarDias(f, $any($event.target).value)"
+                       [class]="'h-8 w-[6rem] rounded-md border bg-background px-2 text-[.8125rem] text-foreground ' + (diasBien(f.dias) ? 'border-input' : 'border-(--ro)')"
+                       [attr.aria-label]="'Días del mes de ' + f.etiqueta">
+              } @else if (f.ofrece) {
+                <span class="text-[.8125rem] text-muted-foreground">Todo el mes</span>
+              }
+            </span>
+            <span class="flex items-center gap-[.4375rem]">
+              @if (f.ofrece) {
+                <input type="text" inputmode="numeric" maxlength="2" placeholder="Sin tope" [value]="f.cuotas"
+                       (input)="cambiarCuotas(f, $any($event.target).value)"
+                       [class]="'h-8 w-[4.75rem] rounded-md border bg-background px-2 text-[.8125rem] text-foreground ' + (cuotasBien(f.cuotas) ? 'border-input' : 'border-(--ro)')"
+                       [attr.aria-label]="'Cuotas de ' + f.etiqueta">
+                <span class="text-[.75rem] whitespace-nowrap text-muted-foreground tabular-nums">{{ reparto(f) }}</span>
+              }
+            </span>
+            <span class="text-right">
+              @if (puede('EDITAR')) {
+                @if (f.ofrece) {
+                  <button type="button" appBoton="secundario" appBotonAlto="icono" (click)="ofrecer(f, false)"
+                          [attr.aria-label]="'Dejar de ofrecer ' + f.etiqueta" title="Dejar de ofrecer">
+                    <lucide-angular name="x" [size]="16"></lucide-angular>
+                  </button>
+                } @else {
+                  <button type="button" appBoton="secundario" appBotonAlto="chico" [disabled]="!f.enFlujo" (click)="ofrecer(f, true)"
+                          [title]="f.enFlujo ? 'Ofrecer' : 'Monto por implementar en el flujo del bot'">Ofrecer</button>
+                }
+              }
+            </span>
+          </div>
+        }
+
+        <p class="m-0 pt-[.875rem] text-[.75rem] leading-[1.5] text-muted-foreground">
+          Se ofrecen de mayor a menor importe. Sin días, todo el mes; sin tope, hasta la cuota mínima.
+        </p>
+
+        <!-- La cuota mínima manda sobre todos: decide hasta dónde llega cada tope. -->
+        <div class="mt-4 grid grid-cols-[minmax(0,1fr)_7rem_12rem_5rem] items-end gap-x-3 gap-y-3 border-t border-border pt-4">
+          <span class="flex flex-col gap-[1px]">
+            <b class="text-[.875rem] font-semibold">Cuota mínima</b>
+            <small class="text-[.75rem] text-muted-foreground">Ningún monto se reparte en cuotas por debajo de esta cifra.</small>
+          </span>
+          <label class="col-[2] flex flex-col gap-[.3125rem]">
+            <span class="text-[.75rem] font-medium text-foreground/80">Soles</span>
+            <span class="relative flex items-center">
+              <i class="pointer-events-none absolute left-2 text-[.75rem] not-italic text-muted-foreground">S/</i>
+              <input type="text" inputmode="numeric" [value]="minSoles()" (input)="minSoles.set($any($event.target).value)"
+                     class="h-8 w-[7rem] rounded-md border border-input bg-background pr-2 pl-8 text-[.8125rem] text-foreground" aria-label="Cuota mínima en soles">
+            </span>
+          </label>
+          @if (conDolares()) {
+            <label class="col-[3] flex flex-col gap-[.3125rem]">
+              <span class="text-[.75rem] font-medium text-foreground/80">Dólares</span>
+              <span class="relative flex items-center">
+                <i class="pointer-events-none absolute left-2 text-[.75rem] not-italic text-muted-foreground">US$</i>
+                <input type="text" inputmode="numeric" [value]="minDolares()" (input)="minDolares.set($any($event.target).value)"
+                       class="h-8 w-[7rem] rounded-md border border-input bg-background pr-2 pl-10 text-[.8125rem] text-foreground" aria-label="Cuota mínima en dólares">
+              </span>
+            </label>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- Subcarteras, por cliente. Elegir una equivale a elegirla en el filtro. -->
+  <app-panel-subcarteras class="@max-[70.5rem]/montos:hidden" [subcarteras]="panelSubs()" [seleccion]="sub()"
+                         [etiquetas]="etiquetasPanel()" (elegir)="elegirSub($event)" />
+</div>
+
+<!-- Barra de cambios: una tarjeta aparte, siempre abajo. -->
+<div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
+  <span class="mr-auto text-[.875rem] font-medium" [ngClass]="invalido() ? 'text-(--ro)' : cambios() ? 'text-foreground' : 'text-muted-foreground'">{{ resumen() }}</span>
+  @if (puede('EDITAR')) {
+    <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
+    <button type="button" appBoton class="flex-none px-4!" [disabled]="!cambios() || invalido() || guardando()" (click)="guardar()">
+      <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios
+    </button>
+  }
+</div>

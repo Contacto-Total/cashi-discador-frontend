@@ -435,6 +435,12 @@ export const routes: Routes = [
     pathMatch: 'full'
   },
   {
+    // Los montos con descuento que cada subcartera autoriza a ofrecer al bot.
+    path: 'admin/maintenance/montos-descuento',
+    loadComponent: () => import('./maintenance/components/montos-descuento/montos-descuento.component').then(m => m.MontosDescuentoComponent),
+    canActivate: [authGuard, menuAccesoGuard]
+  },
+  {
     path: 'admin/maintenance/umbrales-estado',
     loadComponent: () => import('./maintenance/components/umbrales-estado/umbrales-estado.component').then(m => m.UmbralesEstadoComponent),
     canActivate: [authGuard, menuAccesoGuard]
