@@ -150,11 +150,11 @@ export class AppComponent implements OnInit, OnDestroy {
       this.cuentaDe = u;
       const letras = `${u?.firstName?.trim()?.[0] ?? ''}${u?.lastName?.trim()?.[0] ?? ''}` || (u?.username ?? '').slice(0, 2);
       // Del rol asignado solo va la primera palabra, sin tramo ni cartera ("SUPERVISOR TRAMO 5"
-      // → "Supervisor"); con varios roles, el primero que llega del inicio de sesión.
-      const rol = (u?.roles?.[0] ?? '').trim().split(/\s+/)[0].toLowerCase();
+      // → "SUPERVISOR"), en mayúsculas; con varios roles, el primero que llega del inicio de sesión.
+      const rol = (u?.roles?.[0] ?? '').trim().split(/\s+/)[0].toUpperCase();
       this.cuentaCalculada = u ? {
         usuario: u.username,
-        rol: rol.charAt(0).toUpperCase() + rol.slice(1),
+        rol,
         anexo: u.sipExtension || null,
         iniciales: letras.toUpperCase()
       } : null;
