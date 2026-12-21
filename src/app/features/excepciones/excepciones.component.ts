@@ -908,7 +908,6 @@ export class ExcepcionesComponent implements OnInit {
     const d = e.datosCastigo || {};
     const capital = this.numeroCastigo(d['sld_capital_asig']);
     const fechaCastigo = this.enteroCastigo(d['periodo_castigo']);
-    const grupoScore = this.textoCastigo(d['grupo_score']);
     const nuevoLtd = this.numeroCastigo(d['nuevo_ltd']) !== null ? d['nuevo_ltd'] : d['nuevo_monto_ltd'];
     const propuesta = `S/${Number(e.montoPromesa || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const usuario = this.auth.getCurrentUser();
@@ -944,8 +943,7 @@ export class ExcepcionesComponent implements OnInit {
       + `<p style="margin:0 0 12px">${this.esc(saludo)}</p>`
       + `<p style="margin:0 0 12px">Favor tu apoyo con la evaluación de la propuesta adjunta:</p>`
       + `<p style="margin:0 0 12px">Cliente: ${this.esc(e.nombreCliente)}<br>DNI: ${this.esc(e.documentoCliente)}<br>Propuesta: ${this.esc(propuesta)}`
-      + (fechaCastigo ? `<br>Fecha Castigo ${this.esc(fechaCastigo)}` : '')
-      + (grupoScore ? `<br><b style="background-color:#ffff00">Grupo Score: ${this.esc(grupoScore)}</b>` : '') + `</p>`
+      + (fechaCastigo ? `<br>Fecha Castigo ${this.esc(fechaCastigo)}` : '') + `</p>`
       + (motivo ? `<p style="margin:0 0 12px">Motivo excepción: ${this.esc(motivo)}<br>${this.esc(aviso)}</p>` : `<p style="margin:0 0 12px">${this.esc(aviso)}</p>`)
       + tabla
       + `<p style="margin:0 0 12px">Gracias</p>`
@@ -954,8 +952,7 @@ export class ExcepcionesComponent implements OnInit {
       + `</div>`;
     const texto = [saludo, '', 'Favor tu apoyo con la evaluación de la propuesta adjunta:', '',
       `Cliente: ${e.nombreCliente}`, `DNI: ${e.documentoCliente}`, `Propuesta: ${propuesta}`,
-      ...(fechaCastigo ? [`Fecha Castigo ${fechaCastigo}`] : []),
-      ...(grupoScore ? [`Grupo Score: ${grupoScore}`] : []), '',
+      ...(fechaCastigo ? [`Fecha Castigo ${fechaCastigo}`] : []), '',
       ...(motivo ? [`Motivo excepción: ${motivo}`] : []), aviso, '',
       ...filas.map(f => `${f.etiqueta}: ${f.valor}`), `MOTIVO: ${motivo ? motivo + ' ' : ''}${aviso}`, '',
       'Gracias', '', 'Saludos cordiales', ...(remitente ? ['', remitente] : [])].join('\n');
