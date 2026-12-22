@@ -2486,6 +2486,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.armandoCola = undefined;
         this.cargarColas();
+        // La lista de la cola abierta solo se carga al abrirla: sin esto seguía vacía tras armar.
+        if (this.detalleDe === c.id) this.cargarCola();
         this.flash(`Encolados ${r?.encolados ?? 0}`
           + (r?.primerContacto ? `, ${r.primerContacto} sin promesa previa` : ''));
       },
