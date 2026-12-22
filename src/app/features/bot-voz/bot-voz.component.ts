@@ -14,6 +14,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, from, of } from 'rxjs';
 import { catchError, concatMap, toArray } from 'rxjs/operators';
 import { Workbook } from 'exceljs';
+import { ToastService } from '../../shared/services/toast.service';
 import {
   BotVozService, BotConfig, BotContacto, BotSesion, BotTurno,
   BotCola, BotTono, BotRegla, BotColaRegla, BotColaFiltro, ResumenLlamadas, ResumenCola, FiltroCartera,
@@ -185,6 +186,7 @@ export const CLASES = {
 export class BotVozComponent implements OnInit, OnDestroy {
 
   private readonly menusAcc = inject(MenuPermissionService);
+  private readonly toast = inject(ToastService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
   puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR'): boolean {
@@ -631,8 +633,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   errorCola = false;
   errorSesiones = false;
   armando = false;
-  mensaje = '';
-  mensajeEsError = false;
 
   /** Copia de la config tal como esta en el servidor. Sirve para saber si el
    *  formulario tiene cambios sin guardar: en QAS se perdio un cambio del tope
@@ -4382,9 +4382,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * fallos y salian igual de verdes que un guardado correcto. "No se pudieron cargar
    * las subcarteras" en verde se lee como que fue bien.
    */
+  /** Aviso emergente compartido, arriba a la derecha: no empuja el contenido de la pantalla. */
   private flash(m: string, error = false): void {
-    this.mensaje = m;
-    this.mensajeEsError = error;
-    setTimeout(() => { this.mensaje = ''; this.mensajeEsError = false; }, 3500);
+    if (error) this.toast.error(m, 3500); else this.toast.success(m, 3500);
   }
 }

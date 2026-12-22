@@ -151,14 +151,6 @@
     }
 
   <main class="-mx-8 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-8 pb-1">
-    @if (mensaje) {
-      <div role="status" class="aparecer flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-[13px] font-semibold"
-           [ngClass]="mensajeEsError ? 'border-[#f5c2c2] bg-[#fdecec] text-[#b91c1c] dark:border-red-900 dark:bg-red-950/40 dark:text-red-300' : 'border-[#bfe5cc] bg-[#eaf7ef] text-[#15803d] dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'">
-        <lucide-angular [name]="mensajeEsError ? 'alert-triangle' : 'info'" [size]="15" class="block"></lucide-angular>
-        {{ mensaje }}
-      </div>
-    }
-
     @if (modalCola) {
       <!-- Alta y edición de una cola o plantilla, en la misma tarjeta. La subcartera es la de los filtros
            de arriba o la del panel; al editar queda fija. -->
