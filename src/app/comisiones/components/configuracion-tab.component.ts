@@ -268,6 +268,7 @@ let secuencia = 0;
           <div class="cmx-card-b">
             <ul class="cmx-guia">
               <li>Cada fila es un nivel: <b>% de su meta → cuánto cobra</b>.</li>
+              <li><b>≥</b> mayor o igual · <b>&lt;</b> menor que. Ej.: <b>≥ 70 % y &lt; 80 %</b> incluye el 70 % justo; el 80 % ya es del nivel siguiente.</li>
               <li>{{ conLogros() ? 'Si pasa varios niveles, abajo eliges si cobra solo el más alto o la suma.' : 'Si pasa varios niveles, cobra solo el más alto.' }}</li>
             </ul>
             <div class="cmx-tcols">
@@ -275,11 +276,11 @@ let secuencia = 0;
               <div>
                 <h4 class="cmx-tcols-h">{{ lado.titulo }}</h4>
                 @if (niveles(lado.rol).length) {
-                  <div class="cmx-erow is-hd" aria-hidden="true"><span>Si llega a</span><span>Hasta</span><span></span><span>Cobra</span><span></span></div>
+                  <div class="cmx-erow is-hd" aria-hidden="true"><span>Desde (≥)</span><span>Hasta (&lt;)</span><span></span><span>Cobra</span><span></span></div>
                   @let primero = niveles(lado.rol)[0].desde;
                   @if (primero != null && primero > 0) {
                     <div class="cmx-erow is-cero">
-                      <span class="cmx-erow-c2">Menos de {{ primero }} %</span>
+                      <span class="cmx-erow-c2">≥ 0 % y &lt; {{ primero }} %</span>
                       <span class="cmx-erow-flecha">→</span>
                       <span>No cobra</span>
                       <span></span>
@@ -289,16 +290,17 @@ let secuencia = 0;
                 @for (n of niveles(lado.rol); track n.clave; let i = $index, last = $last) {
                   <div class="cmx-erow">
                     <span class="cmx-money is-short">
-                      <input type="number" min="0" max="999" [value]="n.desde" [disabled]="soloLectura()" placeholder="ej. 70"
+                      <span>≥</span>
+                      <input type="number" min="0" max="999" step="any" [value]="n.desde" [disabled]="soloLectura()" placeholder="ej. 70"
                              [attr.aria-label]="'Nivel ' + (i + 1) + ': si llega a qué % de la meta'"
                              (input)="cambiarNivel(lado.rol, n.clave, 'desde', $any($event.target).value)" />
                       <span class="is-suffix">%</span>
                     </span>
-                    <span class="cmx-erow-hasta">{{ last ? 'o más' : 'menos de ' + (niveles(lado.rol)[i + 1].desde ?? '…') + ' %' }}</span>
+                    <span class="cmx-erow-hasta">{{ last ? 'sin tope' : '< ' + (niveles(lado.rol)[i + 1].desde ?? '…') + ' %' }}</span>
                     <span class="cmx-erow-flecha">→</span>
                     <span class="cmx-money">
                       <span>S/</span>
-                      <input type="number" min="0" step="50" [value]="n.monto" [disabled]="soloLectura()" placeholder="ej. 200"
+                      <input type="number" min="0" step="any" [value]="n.monto" [disabled]="soloLectura()" placeholder="ej. 200"
                              [attr.aria-label]="'Nivel ' + (i + 1) + ': cuánto cobra'"
                              (input)="cambiarNivel(lado.rol, n.clave, 'monto', $any($event.target).value)" />
                     </span>
