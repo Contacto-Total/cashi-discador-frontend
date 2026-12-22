@@ -30,7 +30,8 @@
 
 /* La cola que está discando: fondo apenas verde y luces difusas que se desplazan sin girar.
    Cada capa va en horizontal y en vertical con ritmos distintos, así el recorrido no se repite
-   en círculo. La tarjeta recorta lo que sobra. */
+   en círculo. La tarjeta recorta lo que sobra. Sin `filter: blur`: los degradados ya se
+   desvanecen, y difuminar capas tan grandes en cada cuadro trababa la pantalla. */
 .cola-viva {
   position: relative;
   overflow: hidden;
@@ -51,13 +52,11 @@
   background: radial-gradient(30% 40% at 25% 45%,rgb(16 185 129 / .17),transparent 70%),
               radial-gradient(26% 36% at 70% 35%,rgb(52 211 153 / .16),transparent 70%),
               radial-gradient(22% 30% at 55% 75%,rgb(6 130 94 / .10),transparent 70%);
-  filter: blur(24px);
   animation: deriva-x 14s ease-in-out infinite alternate, deriva-y 9.5s ease-in-out infinite alternate;
 }
 .cola-viva::after {
   background: radial-gradient(26% 34% at 35% 65%,rgb(110 231 183 / .18),transparent 70%),
               radial-gradient(22% 30% at 78% 55%,rgb(20 184 166 / .11),transparent 70%);
-  filter: blur(20px);
   animation: deriva-x 10s ease-in-out infinite alternate-reverse, deriva-y 12.5s ease-in-out infinite alternate-reverse,
              respira 7s ease-in-out infinite alternate;
 }

@@ -415,8 +415,9 @@
                   </button>
                 }
                 @if (puede('INICIAR')) {
-                  <button type="button" (click)="alternarCola(sel)" [appBoton]="sel.estaDiscando ? 'secundario' : 'primario'" appBotonAlto="chico">
-                    <lucide-angular [name]="sel.estaDiscando ? 'pause' : 'play'" [size]="14"></lucide-angular>{{ sel.estaDiscando ? 'Detener' : 'Iniciar' }}
+                  <button type="button" (click)="alternarCola(sel)" [class]="sel.estaDiscando ? ui.botonIcono : ui.botonIconoArranca"
+                          [attr.aria-label]="(sel.estaDiscando ? 'Detener ' : 'Iniciar ') + sel.nombre" [title]="sel.estaDiscando ? 'Detener' : 'Iniciar'">
+                    <lucide-angular [name]="sel.estaDiscando ? 'pause' : 'play'" [size]="16" class="block"></lucide-angular>
                   </button>
                 }
               </div>
