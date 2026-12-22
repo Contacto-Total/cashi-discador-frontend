@@ -918,7 +918,8 @@
   .cmx-cfg, .cmx-emptycfg { grid-template-columns: minmax(0, 1fr); }
 }
 /* Escala de comisión: las columnas Asesor / Supervisor se apilan cuando no caben lado a lado */
-.cmx-erow { grid-template-columns: minmax(72px, 92px) minmax(64px, 110px) 16px minmax(96px, 124px) 28px; }
+.cmx-erow { grid-template-columns: minmax(96px, 118px) minmax(64px, 110px) 16px minmax(96px, 124px) 28px; }
+.cmx.cmx-root .cmx-erow .cmx-money.is-short input { width: 56px; }
 .cmx-erow.is-hd > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container cmx-card (max-width: 860px) {
   .cmx-tcols { grid-template-columns: minmax(0, 1fr); }
