@@ -945,3 +945,30 @@
   .cmx-grid2, .cmx-grid3 { grid-template-columns: minmax(0, 1fr); }
 }
 .cmx-brow .cmx-money { min-width: 0; }
+
+/* Escala de comisión (INC-027): tabla de rangos «# · De · Hasta · Cobra»; el De sale del Hasta anterior */
+.cmx-tope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; font-size: .74rem; color: var(--cmx-ink-2); }
+.cmx-tope-sw { display: inline-flex; border: 1px solid var(--cmx-line-2); border-radius: 999px; padding: 2px; background: var(--cmx-soft); }
+.cmx.cmx-root .cmx-tope-sw button { border: 0; background: transparent; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: .72rem; color: var(--cmx-ink-3); cursor: pointer; }
+.cmx.cmx-root .cmx-tope-sw button b { font-family: var(--cmx-mono); }
+.cmx.cmx-root .cmx-tope-sw button.is-on { background: var(--cmx-surface); color: var(--cmx-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+.cmx.cmx-root .cmx-tope-sw button:disabled { cursor: default; }
+.cmx-rg { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 24px; align-items: center; column-gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--cmx-line); }
+.cmx-rg:not(.is-hd):hover { background: var(--cmx-soft); }
+.cmx-rg.is-hd { padding: 0 4px 6px; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cmx-ink-3); }
+.cmx-rg-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--cmx-blue-soft); color: var(--cmx-blue); font-size: .7rem; font-weight: 700; }
+.cmx-rg-txt { font-family: var(--cmx-mono); font-size: .8rem; color: var(--cmx-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px; }
+.cmx-rg-txt.is-tope { color: var(--cmx-ink-3); font-family: inherit; font-style: italic; }
+.cmx-rg-no { font-size: .78rem; font-weight: 600; color: var(--cmx-ink-3); }
+.cmx-rg.is-cero .cmx-rg-n { background: var(--cmx-soft-2); color: var(--cmx-ink-3); }
+.cmx-rg.is-cero .cmx-rg-txt { color: var(--cmx-ink-3); }
+.cmx-rg-in { display: flex; align-items: center; min-width: 0; border: 1px solid var(--cmx-line-2); border-radius: 6px; background: var(--cmx-surface); overflow: hidden; }
+.cmx-rg-in:focus-within { border-color: var(--cmx-blue); box-shadow: 0 0 0 3px var(--cmx-blue-soft); }
+.cmx-rg-in > span { flex: none; padding: 5px 6px; font-family: var(--cmx-mono); font-size: .74rem; color: var(--cmx-ink-3); }
+.cmx.cmx-root .cmx-rg-in > .cmx-rg-sg { flex: none; align-self: stretch; min-width: 26px; border: 0; border-right: 1px solid var(--cmx-line); padding: 0 6px; font-family: var(--cmx-mono); font-size: .86rem; font-weight: 700; color: var(--cmx-blue); background: var(--cmx-blue-soft); cursor: pointer; transition: background-color .15s var(--cmx-ease); }
+.cmx.cmx-root .cmx-rg-in > .cmx-rg-sg:hover:not(:disabled) { background: #DBEAFE; }
+.cmx.cmx-root .cmx-rg-in > .cmx-rg-sg:disabled { cursor: default; }
+.cmx-rg-in.is-money > span { background: var(--cmx-soft-2); border-right: 1px solid var(--cmx-line); }
+.cmx.cmx-root .cmx-rg-in input { flex: 1; min-width: 0; width: 100%; border: 0 !important; padding: 5px 4px; font-family: var(--cmx-mono); font-size: .8rem; text-align: right; background: transparent !important; }
+.cmx.cmx-root .cmx-rg-in input:focus { outline: none; }
+.cmx-rg-in:has(input:placeholder-shown) { border-color: var(--cmx-amber); background: var(--cmx-amber-soft); }
