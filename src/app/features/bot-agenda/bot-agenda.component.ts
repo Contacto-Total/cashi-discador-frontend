@@ -651,18 +651,23 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   reasignar(c: CasoAgendaBot): void {
     if (this.guardando || !this.asesorNuevo || !c.referencia) return;
     const nuevo = this.asesores.find((a) => a.id === this.asesorNuevo);
+    const esPromesa = c.tipo === 'PROMESA';
+    const peticion = esPromesa
+      ? this.svc.reasignar(c.referencia, this.asesorNuevo)
+      : this.svc.asignarCaso(c.tipo, c.referencia, this.asesorNuevo);
     this.guardando = true;
-    this.svc.reasignar(c.referencia, this.asesorNuevo).subscribe({
+    peticion.subscribe({
       next: () => {
         this.guardando = false;
         this.asesorNuevo = null;
-        this.flash(`Promesa asignada a ${nuevo?.nombre ?? 'el asesor'}`);
+        this.flash(`${esPromesa ? 'Promesa asignada' : 'Caso asignado'} a ${nuevo?.nombre ?? 'el asesor'}`);
         this.cerrarFicha();
         this.cargar(true);
       },
       error: (e) => {
         this.guardando = false;
-        this.flash(e?.error?.message || e?.error?.error || 'No se pudo reasignar la promesa', 'error');
+        this.flash(e?.error?.message || e?.error?.error
+          || (esPromesa ? 'No se pudo reasignar la promesa' : 'No se pudo asignar el caso'), 'error');
       },
     });
   }
@@ -792,7 +797,7 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
 
   /** El título dice qué se está mirando, incluido el día cuando hay uno elegido. */
   get tituloLista(): string {
-    const base = this.esSupervision ? 'Por gestionar' : 'Mis promesas';
+    const base = this.esSupervision ? 'Por gestionar' : 'Mis casos';
     return this.filtroDia ? `${base} · ${this.diaLegible(this.filtroDia)}` : base;
   }
 

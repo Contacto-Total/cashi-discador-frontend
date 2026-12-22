@@ -175,14 +175,6 @@ export interface BotTono {
 export interface BotRegla {
   id?: number;
   idSubcartera?: number | null;
-  /**
-   * La cola a la que pertenece la regla, o null si es de la subcartera entera.
-   *
-   * El backend siempre lo ha devuelto; era el front el que no lo miraba, y por eso
-   * la pantalla de Reglas dibujaba las cuatro reglas de campaña de propia como si
-   * fueran cuatro reglas de la subcartera 21, todas con el mismo titulo.
-   */
-  idCola?: number | null;
   nombre?: string;
   /**
    * El nombre de la subcartera, que lo rellena el backend.
@@ -201,32 +193,6 @@ export interface BotRegla {
   activo?: boolean;
   actualizadoPor?: string | null;
   fechaActualizacion?: string | null;
-}
-
-/**
- * Las condiciones con las que Clara negocia en UNA cola concreta.
- *
- * No es lo mismo que `BotRegla`: aquella va por subcartera y habla de enganche y
- * cuotas —el trato de castigo—, y esta es el trato de cartera propia, un pago con
- * descuento. Si la cola tiene su fila, manda sobre la de su subcartera; si no la
- * tiene, hereda (y el GET responde 204, no 404: no tenerla es lo normal).
- *
- * Hasta hoy solo se podían poner por SQL, y son justo lo que se retoca cada semana.
- */
-export interface BotColaRegla {
-  /** Columna sobre la que se calcula el descuento: capital o deuda total. */
-  campoBase: string;
-  /** PROPIA: los descuentos que ofrece, en orden y separados por comas: "70,80,90". */
-  curvaDescuento: string;
-  /** CASTIGO: las columnas con el importe ya calculado, de más caro a más barato
-   *  ("ltd,ltd_especial_feria,ltd_plus"). Campo aparte de `curvaDescuento` a propósito:
-   *  son dos cosas distintas, y compartirlo hacía que el formulario de propia vaciara
-   *  los escalones de castigo al editar la cola. */
-  escalonesCastigo?: string | null;
-  pagoMinimo: number | null;
-  diasMaxPago: number | null;
-  ultimoTramoSoloHoy: boolean;
-  maxCuotasBot: number | null;
 }
 
 /** Una condición sobre una columna de la tabla de la subcartera. Igual que en campañas. */
@@ -433,22 +399,6 @@ export class BotVozService {
     return this.http.get<Array<{ idCola: number; pendientes: number; enLlamada: number;
                                  completadas: number; descartadas: number; total: number }>>(
       `${this.apiUrl}/colas/contadores`);
-  }
-
-  /**
-   * Las condiciones de negociación de esta cola, o null si no tiene propias.
-   *
-   * El backend contesta 204 SIN CUERPO cuando la cola hereda las de su subcartera, y
-   * un 204 llega aquí como `null`. No es un fallo: es el caso normal de una cola
-   * recién creada, así que quien lo consuma no debe tratarlo como error.
-   */
-  getReglaDeCola(id: number): Observable<BotColaRegla | null> {
-    return this.http.get<BotColaRegla | null>(`${this.apiUrl}/colas/${id}/regla`);
-  }
-
-  /** Devuelve 400 si `curvaDescuento` no es una lista de números de 0 a 100. */
-  guardarReglaDeCola(id: number, r: BotColaRegla): Observable<BotColaRegla> {
-    return this.http.put<BotColaRegla>(`${this.apiUrl}/colas/${id}/regla`, r);
   }
 
   // ---- Tonos: el catalogo que elige el supervisor y edita el administrador ----

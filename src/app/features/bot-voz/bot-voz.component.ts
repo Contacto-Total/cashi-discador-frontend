@@ -17,7 +17,7 @@ import { Workbook } from 'exceljs';
 import { ToastService } from '../../shared/services/toast.service';
 import {
   BotVozService, BotConfig, BotContacto, BotSesion, BotTurno,
-  BotCola, BotTono, BotRegla, BotColaRegla, BotColaFiltro, ResumenLlamadas, ResumenCola, FiltroCartera,
+  BotCola, BotTono, BotRegla, BotColaFiltro, ResumenLlamadas, ResumenCola, FiltroCartera,
 } from './bot-voz.service';
 
 /** Una pastilla de la pantalla de Llamadas, ya con su cuenta. */
@@ -537,35 +537,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** El fallo al guardar, DENTRO del formulario. El aviso de arriba queda detrás del
    *  modal y no se ve: el error tiene que estar donde está el usuario. */
   errorModal = '';
-
-  // ----- Condiciones de negociación de la cola (bloque 5 del formulario) -----
-  //
-  // Van en el alta de la cola y no en la pantalla de reglas porque son de ESTA cola:
-  // las de la pantalla de reglas son de la subcartera entera. Hasta ahora solo se
-  // tocaban por SQL y son lo que cambia cada semana, así que un cambio de curva
-  // obligaba a pedirle a alguien que entrara a la base.
-
-  /** Sobre qué saldo se calcula el descuento. Es un desplegable y no un campo libre:
-   *  el nombre de la columna se lo inventa nadie, y una errata deja a Clara sin base
-   *  sobre la que descontar. */
-  readonly CAMPOS_BASE = [
-    { valor: 'sld_capital_asig', nombre: 'Capital' },
-    { valor: 'sld_total_asig', nombre: 'Deuda total' },
-  ];
-
-  reglaCola: BotColaRegla = this.reglaColaVacia();
-
-  /** La cola no tiene condiciones propias y usa las de su subcartera: el GET devolvió
-   *  204. Solo sirve para avisarlo; no bloquea nada. */
-  reglaHeredada = false;
-
-  /** El fallo de la curva, pegado a SU campo. Un error de formato en un texto que se
-   *  teclea a mano tiene que señalar dónde está, no salir en el pie del modal. */
-  errorCurva = '';
-
-  /** El mismo criterio que aplica el backend antes de devolver 400. */
-  static readonly ERROR_CURVA =
-    'Escribe porcentajes entre 0 y 100 separados por comas, por ejemplo 70,80,90';
 
   /**
    * Estilos que se pueden elegir. Es un selector y no un campo libre a proposito: este
@@ -1720,6 +1691,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     // Un segundo clic en el mismo botón devuelve a las colas: hace de ida y de vuelta.
     this.vista = this.vista === v && v !== 'colas' ? 'colas' : v;
     const t = this.vista;
+    // La llamada abierta solo vive en Monitoreo: al salir se cierra y se corta su audio.
+    if (t !== 'llamadas') this.cerrarDetalle();
     if (t === 'llamadas') this.cargarSesiones();
     // Las filas de una cola NO se piden al volver: se piden por `idCola` y solo cuando
     // se abre su detalle. Pedirlas aqui seria bajarse las de todas las colas para
@@ -1730,402 +1703,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   // ----- Colas -----
-
-  /**
-   * Una cola nueva no trae valores puestos: todo en null es "hereda".
-   *
-   * Rellenarlos con 08:00 y 1 seria peor que dejarlos vacios — la cola se llevaria
-   * una copia congelada del horario y cambiar el global dejaria de servir de nada.
-   */
-  // ---- Condiciones de negociacion de la cola ----
-  //
-  // Cuelgan de la cola y no de la subcartera porque son lo que cambia cada semana:
-  // "esta semana bajamos el minimo de quinientos a cuatrocientos". Antes esto solo se
-  // podia tocar por SQL.
-
-  /** Una regla en blanco. `campoBase` viene puesto porque en propia siempre es el
-   *  capital, y dejarlo vacio obligaria a elegirlo cada vez para poner lo mismo. */
-  private reglaColaVacia(): BotColaRegla {
-    return {
-      campoBase: 'sld_capital_asig',
-      curvaDescuento: '',
-      escalonesCastigo: '',
-      pagoMinimo: null,
-      diasMaxPago: null,
-      ultimoTramoSoloHoy: false,
-      maxCuotasBot: null,
-    };
-  }
-
-  /**
-   * El bloque esta vacio y la cola tiene que seguir heredando de su subcartera.
-   *
-   * `campoBase` NO cuenta: viene preseleccionado, asi que si contara, abrir el
-   * formulario para cambiar el horario le escribiria a la cola una regla propia sin
-   * que nadie lo pidiera — y dejaria de heredar sin que se note.
-   */
-  sinCondiciones(): boolean {
-    const r = this.reglaCola;
-    return !r.curvaDescuento?.trim()
-        && r.pagoMinimo == null
-        && r.diasMaxPago == null
-        && r.maxCuotasBot == null
-        && !r.ultimoTramoSoloHoy;
-  }
-
-  /**
-   * El mismo criterio que el backend antes de devolver 400: numeros entre 0 y 100
-   * separados por comas. Se comprueba tambien aqui para que el error salga sin ida y
-   * vuelta, no porque el servidor sobre.
-   *
-   * Vacia es valida: significa que la cola no fija curva y hereda.
-   */
-  curvaValida(): boolean {
-    const curva = (this.reglaCola.curvaDescuento || '').trim();
-    if (!curva) return true;
-    // En castigo la curva NO son porcentajes: son los nombres de las columnas que
-    // traen el importe ya calculado (`ltd`, `ltd_plus`…). Sin esta rama, el validador
-    // de propia los leía como números, `Number('ltd')` daba NaN y el formulario se
-    // quedaba bloqueado con «Revisa las condiciones de negociación» sin decir cuál.
-    // Se validan contra los escalones que el backend dijo que existen, que además
-    // impide guardar el nombre de una columna vacía.
-    if (this.esCastigo) return true;   // en castigo la curva no se usa
-    return curva.split(',').every((t) => {
-      const v = Number(t.trim());
-      return t.trim() !== '' && Number.isFinite(v) && v > 0 && v < 100;
-    });
-  }
-
-  // ----- La curva de descuentos, por escalones -----
-  //
-  // El campo de texto con comas se quedo corto: no valida al escribir, no deja ver el
-  // orden y, sobre todo, esconde lo unico que importa —cuanto va a DECIR Clara—. El
-  // suelo aplasta mas de lo que parece: con 90 % y suelo 200 muerde en el 54 % de la
-  // cartera antigua, asi que "70,80,90" acaba siendo tres veces el mismo importe y el
-  // backend lo deduplica a uno solo. Configurabas tres rebajas y ofrecias una.
-  //
-  // `escalones` manda en la pantalla y se vuelca a `curvaDescuento` en cada cambio, asi
-  // que el contrato con el backend no se toca: sigue viajando "70,80,90".
-
-  /** Los porcentajes de la curva, en el orden en que Clara los ofrece. */
-  escalones: number[] = [];
-
-  /** Importe representativo de la subcartera, para la vista previa. `n: 0` = sin dato. */
-  muestra: { campo: string; n: number; mediana?: number; minimo?: number; maximo?: number } | null = null;
-
-  /**
-   * Texto -> escalones, y de vuelta.
-   *
-   * Se reescribe la curva con lo que se pinta para que lo que ves sea lo que se guarda.
-   * La columna admite cualquier texto —una fila vieja o un UPDATE a mano pueden traer
-   * "90%" o "noventa"— y sin este viaje de ida y vuelta la pantalla enseñaria cero
-   * escalones mientras el formulario seguia mandando la basura al guardar: el backend
-   * responderia 400 sin que nada en pantalla explicara por que.
-   */
-  private leerEscalones(): void {
-    const crudo = (this.reglaCola.curvaDescuento || '').trim();
-    this.escalones = crudo
-      .split(',')
-      .map((t) => Number(t.trim()))
-      .filter((v) => Number.isFinite(v) && v > 0 && v < 100)
-      .map((v) => Math.round(v));
-    const habia = crudo.split(',').filter((t) => t.trim() !== '').length;
-    this.escribirCurva();
-    if (habia && this.escalones.length < habia) {
-      this.errorCurva = 'La curva guardada tenía valores ilegibles; se han descartado.';
-    }
-  }
-
-  /** Escalones -> texto. El backend sigue recibiendo lo mismo de siempre. */
-  private escribirCurva(): void {
-    this.reglaCola.curvaDescuento = this.escalones.join(',');
-    this.errorCurva = '';
-  }
-
-  cambiarEscalon(i: number, valor: number | string): void {
-    const v = Math.round(Number(valor));
-    if (!Number.isFinite(v)) return;
-    this.escalones[i] = Math.min(99, Math.max(1, v));
-    this.escribirCurva();
-  }
-
-  /**
-   * Un escalon nuevo por encima del ultimo, sin pasar de 99.
-   *
-   * Se siembra con algo razonable en vez de con 0: un escalon a 0 % no es una oferta,
-   * y obligaba a moverlo siempre antes de que sirviera de nada.
-   */
-  anadirEscalon(): void {
-    const ultimo = this.escalones.length ? this.escalones[this.escalones.length - 1] : 70;
-    this.escalones.push(Math.min(99, ultimo + 10));
-    this.escribirCurva();
-  }
-
-  quitarEscalon(i: number): void {
-    this.escalones.splice(i, 1);
-    this.escribirCurva();
-  }
-
-  /** El orden es el orden en que Clara ofrece, asi que se mueve a mano, no se ordena solo. */
-  moverEscalon(i: number, salto: number): void {
-    const j = i + salto;
-    if (j < 0 || j >= this.escalones.length) return;
-    [this.escalones[i], this.escalones[j]] = [this.escalones[j], this.escalones[i]];
-    this.escribirCurva();
-  }
-
-  /**
-   * Lo que Clara diria en este escalon: la misma cuenta que hace el backend, con el
-   * suelo aplicado y redondeado a soles enteros.
-   *
-   * Si no hay muestra devuelve null y la pantalla se limita a los porcentajes: preferir
-   * no enseñar importe a enseñar uno inventado.
-   */
-  importeDe(pct: number): number | null {
-    const base = this.muestra?.mediana;
-    if (base == null || !this.muestra?.n) return null;
-    // Mismo redondeo que el backend: a soles enteros primero el importe y luego el
-    // suelo. Redondear solo uno de los dos hace que la vista previa diga 200 donde la
-    // llamada dice 201.
-    const piso = Math.round(Number(this.reglaCola.pagoMinimo ?? 0));
-    return Math.max(Math.round(Number(base) * (1 - pct / 100)), piso);
-  }
-
-  /** Este escalon dice el mismo importe que el anterior: el suelo lo aplasto. */
-  escalonAplastado(i: number): boolean {
-    if (i === 0) return false;
-    const hoy = this.importeDe(this.escalones[i]);
-    return hoy != null && hoy === this.importeDe(this.escalones[i - 1]);
-  }
-
-  /** Cuantos escalones distintos oira el cliente de verdad. */
-  get escalonesUtiles(): number {
-    if (!this.escalones.length) return 0;
-    if (this.importeDe(this.escalones[0]) == null) return this.escalones.length;
-    return this.escalones.filter((_, i) => !this.escalonAplastado(i)).length;
-  }
-
-  // ----- Castigo: los escalones ya existen -----
-  //
-  // En propia nosotros proponemos la curva de descuentos; en castigo esos escalones ya
-  // vienen calculados por cliente en la tabla, asi que aqui no se propone nada: se
-  // marca cuales entran en la cola. Por eso el bloque de condiciones cambia de forma
-  // segun la subcartera elegida.
-
-  /** Los escalones que existen en esta subcartera, con su importe de ejemplo. */
-  escalonesCastigo: { campo: string; etiqueta: string; n: number; mediana?: number;
-               minimo?: number; maximo?: number }[] = [];
-
-  /** Los que el usuario marco para esta cola. Viajan en `escalonesCastigo`, que es su
-   *  campo propio: la curva de porcentajes es de propia y aqui no significa nada. */
-  escalonesElegidos: string[] = [];
-
-  /** Días del mes en que se ofrece cada escalón ("1-7", "8-31" o "15"). Vacío = todo el
-   *  mes. Viaja pegado al campo con una arroba —"capital@1-7"—, que es como lo lee el
-   *  backend al armar la escalera. */
-  diasEscalon: Record<string, string> = {};
-
-  /** Cuotas máximas de cada escalón ("18", "4"). Vacío = manda el tope de la cola.
-   *  Viaja pegado al campo con dos puntos —"importe_cancelacion_minimo:4"—, detrás de
-   *  los días si los hay. */
-  cuotasEscalon: Record<string, string> = {};
-
-  /** Un tope de cuotas que el backend sabe leer: un entero de 1 a 48. */
-  cuotasValidas(valor: string | null | undefined): boolean {
-    const v = (valor || '').trim();
-    if (!v) return true;
-    return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 48;
-  }
-
-  /** True si algún escalón marcado tiene las cuotas mal escritas. */
-  get cuotasEscalonInvalidas(): boolean {
-    return this.escalonesElegidos.some((c) => !this.cuotasValidas(this.cuotasEscalon[c]));
-  }
-
-  cambiarCuotasEscalon(campo: string, valor: string): void {
-    this.cuotasEscalon[campo] = valor;
-    this.armarEscalones();
-  }
-
-  /** Un rango de días que el backend sabe leer: un día o desde-hasta, del 1 al 31. */
-  diasValidos(valor: string | null | undefined): boolean {
-    const v = (valor || '').trim();
-    if (!v) return true;
-    const m = /^(\d{1,2})(?:-(\d{1,2}))?$/.exec(v);
-    if (!m) return false;
-    const desde = +m[1], hasta = m[2] ? +m[2] : desde;
-    return desde >= 1 && hasta <= 31 && desde <= hasta;
-  }
-
-  /** True si algún escalón marcado tiene los días mal escritos. */
-  get diasEscalonInvalidos(): boolean {
-    return this.escalonesElegidos.some((c) => !this.diasValidos(this.diasEscalon[c]));
-  }
-
-  /**
-   * La subcartera trae los importes de cancelación del banco (Interbank). Ahí el plazo
-   * para pagar y el tope de cuotas sí son de la cola —no los fija la política de castigo
-   * de Financiera Oh—, así que se ven y se guardan. Se mira también lo guardado, por si
-   * la lista de escalones no llega a cargar.
-   */
-  get esBanco(): boolean {
-    return this.escalonesCastigo.some((e) => e.campo.startsWith('importe_cancelacion_'))
-        || (this.reglaCola.escalonesCastigo || '').includes('importe_cancelacion_');
-  }
-
-  cambiarDiasEscalon(campo: string, valor: string): void {
-    this.diasEscalon[campo] = valor;
-    this.armarEscalones();
-  }
-
-  /** Vuelve a escribir `escalonesCastigo` con los marcados, en orden y con sus días. */
-  private armarEscalones(): void {
-    this.reglaCola.escalonesCastigo = this.escalonesElegidos
-      .map((c) => {
-        const dias = (this.diasEscalon[c] || '').trim();
-        const cuotas = (this.cuotasEscalon[c] || '').trim();
-        return `${c}${dias ? '@' + dias : ''}${cuotas ? ':' + cuotas : ''}`;
-      })
-      .join(',');
-  }
-
-  /** True si la subcartera elegida es de castigo. Decide la forma del formulario. */
-  get esCastigo(): boolean {
-    const n = (this.nombreSubcartera(this.nuevaCola.idSubcartera) || '').toUpperCase();
-    return n.includes('CASTIG');
-  }
-
-  alternarEscalon(campo: string): void {
-    const i = this.escalonesElegidos.indexOf(campo);
-    if (i >= 0) this.escalonesElegidos.splice(i, 1);
-    else this.escalonesElegidos.push(campo);
-    // Se respeta el orden en que los devuelve el backend —de mas caro a mas barato—,
-    // que es el orden en que Clara los ofrece. Dejarlo al orden de los clics haria que
-    // la escalera empezara por la rebaja mas grande.
-    this.escalonesElegidos.sort(
-      (a: string, b: string) => this.escalonesCastigo.findIndex((e) => e.campo === a)
-                              - this.escalonesCastigo.findIndex((e) => e.campo === b));
-    this.armarEscalones();
-    this.normalizarReglaCastigo();
-  }
-
-  /**
-   * En castigo no hay columna base ni plazo ni tope de cuotas: el importe ya viene en
-   * cada escalón y el plazo lo fija la política según ese importe.
-   *
-   * Se llama al guardar y al cargar, no solo al marcar un escalón. Estaba dentro de
-   * `alternarEscalon` y solo corría si tocabas un checkbox: editar la cola sin volver a
-   * marcarlos guardaba el `campoBase` por defecto de propia con la curva vacía, y el
-   * backend se iba al camino del catálogo y ofrecía la deuda entera como si fuera una
-   * rebaja. Visto en la llamada de Martha Mendoza del 24/08.
-   */
-  private normalizarReglaCastigo(): void {
-    if (!this.esCastigo) return;
-    this.reglaCola.campoBase = undefined as any;
-    if (!this.esBanco) {
-      this.reglaCola.diasMaxPago = null;
-      this.reglaCola.maxCuotasBot = null;
-    }
-    // La curva de porcentajes es de propia y aqui no significa nada. Dejarla con el
-    // valor heredado del formulario mandaba a castigo por el camino equivocado.
-    this.reglaCola.curvaDescuento = '';
-  }
-
-  /** Pide los escalones de la subcartera. Silencioso: es una ayuda, no un requisito. */
-  cargarEscalones(): void {
-    const sub = this.nuevaCola.idSubcartera;
-    const inq = this.idInquilinoSel || this.nuevaCola.idInquilino;
-    const cart = this.idCarteraSel || this.nuevaCola.idCartera;
-    if (!sub || !inq || !cart || !this.esCastigo) { this.escalonesCastigo = []; return; }
-    this.svc.getEscalones(inq, cart, sub).subscribe({
-      next: (e) => {
-        this.escalonesCastigo = e || [];
-        // Cada escalón guardado puede llevar sus días ("capital@1-7"): se separan para
-        // marcar la casilla del campo y rellenar sus días. Comparar el texto entero
-        // dejaba sin marcar el que tenía días y, al guardar, lo borraba.
-        this.diasEscalon = {};
-        this.cuotasEscalon = {};
-        this.escalonesElegidos = [];
-        for (const token of (this.reglaCola.escalonesCastigo || '').split(',')) {
-          // "capital@1-7:18": primero se separan las cuotas, que van al final, y lo
-          // que queda delante es el campo con sus días.
-          let resto = token.trim();
-          let cuotas = '';
-          const dosPuntos = resto.lastIndexOf(':');
-          if (dosPuntos > 0) {
-            cuotas = resto.slice(dosPuntos + 1).trim();
-            resto = resto.slice(0, dosPuntos).trim();
-          }
-          const [campo, dias] = resto.split('@');
-          if (!this.escalonesCastigo.some((x) => x.campo === campo)) continue;
-          this.escalonesElegidos.push(campo);
-          if (dias) this.diasEscalon[campo] = dias;
-          if (cuotas) this.cuotasEscalon[campo] = cuotas;
-        }
-      },
-      error: () => (this.escalonesCastigo = []),
-    });
-  }
-
-  /** El nombre legible de la columna sobre la que se descuenta, para los avisos. */
-  nombreCampoBase(): string {
-    const c = this.CAMPOS_BASE.find((x) => x.valor === this.reglaCola.campoBase);
-    return c ? c.nombre : (this.reglaCola.campoBase || 'La columna elegida');
-  }
-
-  /**
-   * Pide el importe de referencia. Silencioso a proposito: es una ayuda visual y su
-   * fallo no puede estorbar al que esta montando la cola.
-   */
-  cargarMuestra(): void {
-    const sub = this.nuevaCola.idSubcartera;
-    const campo = this.reglaCola.campoBase;
-    // Al editar no se pasa por los selectores —la subcartera de una cola no se cambia—
-    // asi que ahi los ids salen de la propia cola.
-    const inq = this.idInquilinoSel || this.nuevaCola.idInquilino;
-    const cart = this.idCarteraSel || this.nuevaCola.idCartera;
-    if (!sub || !campo || !inq || !cart) { this.muestra = null; return; }
-    this.svc.getMuestra(inq, cart, sub, campo).subscribe({
-      next: (m) => (this.muestra = m),
-      error: () => (this.muestra = null),
-    });
-  }
-
-  /**
-   * Carga las condiciones de una cola al abrirla.
-   *
-   * El 204 llega como cuerpo null y NO es un error: quiere decir que la cola no tiene
-   * regla propia y usa la de su subcartera. Se avisa y se dejan los campos en blanco,
-   * que es justo lo que hay que ver.
-   */
-  private cargarReglaDeCola(id: number): void {
-    this.reglaCola = this.reglaColaVacia();
-    this.reglaHeredada = false;
-    this.errorCurva = '';
-    this.svc.getReglaDeCola(id).subscribe({
-      next: (r) => {
-        if (!r) { this.reglaHeredada = true; this.escalones = []; this.cargarMuestra(); return; }
-        this.reglaCola = {
-          campoBase: r.campoBase || 'sld_capital_asig',
-          curvaDescuento: r.curvaDescuento || '',
-          // Sin esto los escalones de castigo se perdian al abrir la cola para editarla:
-          // el formulario se rellenaba sin ellos y al guardar los borraba.
-          escalonesCastigo: r.escalonesCastigo || '',
-          pagoMinimo: r.pagoMinimo ?? null,
-          diasMaxPago: r.diasMaxPago ?? null,
-          ultimoTramoSoloHoy: !!r.ultimoTramoSoloHoy,
-          maxCuotasBot: r.maxCuotasBot ?? null,
-        };
-        this.leerEscalones();
-        this.cargarMuestra();
-        this.cargarEscalones();
-      },
-      // Sin condiciones a la vista es preferible a un formulario a medio rellenar: si
-      // falla la lectura, se deja en blanco y marcado como heredado, que es el estado
-      // mas conservador —guardar asi no le escribe una regla propia—.
-      error: () => { this.reglaHeredada = true; this.escalones = []; },
-    });
-  }
 
   /**
    * Una cola nueva ya NO nace con todo en null.
@@ -2698,8 +2275,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.verEfectivas(this.nuevaCola.idSubcartera);
     this.cargarPorProducto(this.nuevaCola.idSubcartera);
     this.cargarCampos(this.nuevaCola.idSubcartera);
-    this.cargarMuestra();
-    this.cargarEscalones();
     this.recalcular();
   }
 
@@ -2717,6 +2292,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   abrirModalCola(): void {
+    // El formulario ocupa la pantalla y a la derecha van las subcarteras, no la llamada.
+    this.cerrarDetalle();
     this.editandoCola = undefined;
     this.errorModal = '';
     this.nuevaCola = this.colaVacia();
@@ -2729,13 +2306,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.carteras = [];
     this.subcarteras = [];
     this.olvidarFiltros();
-    // Una cola nueva arranca sin condiciones propias: heredara las de su subcartera
-    // salvo que aqui se rellene el bloque.
-    this.reglaCola = this.reglaColaVacia();
-    this.reglaHeredada = true;
-    this.errorCurva = '';
-    this.escalones = [];
-    this.muestra = null;
     // Como en el artifact: la primera voz activa, para no dejar la lista en blanco.
     this.nuevaCola.idTono = this.tonos.find((t) => t.activo !== false)?.id ?? null;
     this.modalCola = true;
@@ -2772,7 +2342,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
     // La subcartera no se cambia al editar: cambiarla convertiria esta cola en la de
     // otra cartera, con las filas de la anterior dentro. Para eso se borra y se crea.
     if (c.idSubcartera) this.verEfectivas(c.idSubcartera);
-    if (c.id) this.cargarReglaDeCola(c.id);
     // Si la subcartera va por producto, sin tocar el filtro que la cola ya tiene guardado.
     this.porProducto = false;
     this.conteoProductos = undefined;
@@ -2835,27 +2404,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
       this.errorModal = 'Elige qué debe hacer Clara.';
       return;
     }
-    // La curva se comprueba antes de tocar nada. Si se dejara para el tercer paso, la
-    // cola y sus filtros quedarian escritos y las condiciones no, por una coma de mas.
-    if (!this.curvaValida()) {
-      this.errorCurva = BotVozComponent.ERROR_CURVA;
-      this.errorModal = 'Revisa las condiciones de negociación.';
-      return;
-    }
-    if (this.esCastigo && this.diasEscalonInvalidos) {
-      this.errorModal = 'Revisa los días de los descuentos: un día o un rango, como 1-7.';
-      return;
-    }
-    if (this.esCastigo && this.cuotasEscalonInvalidas) {
-      this.errorModal = 'Revisa las cuotas de los descuentos: un número del 1 al 48.';
-      return;
-    }
     const franjasMal = this.problemaFranjas();
     if (franjasMal) {
       this.errorModal = franjasMal;
       return;
     }
-    this.errorCurva = '';
     this.errorModal = '';
     this.guardandoCola = true;
     // El inquilino y la cartera ya los eligio el usuario en la cascada. Hacen falta
@@ -2889,10 +2442,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
         const terminar = () => {
           this.guardandoCola = false;
           this.nuevaCola = this.colaVacia();
-          this.reglaCola = this.reglaColaVacia();
-          this.errorCurva = '';
-          this.escalones = [];
-          this.muestra = null;
           this.olvidarFiltros();
           this.modalCola = false;
           this.editandoCola = undefined;
@@ -2903,49 +2452,13 @@ export class BotVozComponent implements OnInit, OnDestroy {
             : (editaba ? 'Cola actualizada' : 'Cola creada'));
         };
 
-        /**
-         * Tercer paso: las condiciones de negociación. Van al final por lo mismo que
-         * los filtros —cuelgan del id de la cola, que al crear no existe hasta que
-         * responde el backend— y solo se mandan si alguien rellenó el bloque: sin eso
-         * la cola sigue heredando las de su subcartera.
-         */
-        const guardarRegla = () => {
-          if (!idCola || this.sinCondiciones()) { terminar(); return; }
-          this.normalizarReglaCastigo();
-          this.svc.guardarReglaDeCola(idCola, this.reglaCola).subscribe({
-            next: () => { this.reglaHeredada = false; terminar(); },
-            error: (e) => {
-              // La cola YA está guardada. Se apunta su id como "editando" para que el
-              // siguiente clic en Guardar la actualice en vez de intentar crearla otra
-              // vez, que chocaría con el 409 de "esa subcartera ya tiene una cola".
-              this.editandoCola = idCola;
-              // El botón vuelve a estar disponible: dejarlo en "Guardando…" tras fallar
-              // el segundo paso deja la pantalla colgada sin nada que la desbloquee.
-              this.guardandoCola = false;
-              this.cargarColas();
-              if (e?.status === 400) {
-                // El modal se queda abierto y con lo tecleado: la curva es justo lo que
-                // el usuario acaba de escribir a mano y hacérsela repetir sería el peor
-                // castigo posible por una coma de más.
-                this.errorCurva = BotVozComponent.ERROR_CURVA;
-                // Además en el pie, porque el bloque 5 puede haber quedado fuera de la
-                // parte visible del modal y el botón no diría por qué no cerró.
-                this.errorModal = 'La cola se guardó. Revisa las condiciones de negociación.';
-              } else {
-                this.errorModal = 'La cola se guardó, pero no se pudieron guardar sus '
-                  + 'condiciones de negociación. Vuelve a intentarlo.';
-              }
-            },
-          });
-        };
-
         if (!idCola) { terminar(); return; }
         this.svc.guardarFiltros(idCola, this.filtrosDeLoMarcado()).subscribe({
-          next: () => guardarRegla(),
+          next: () => terminar(),
           error: () => {
             // La cola sí quedó guardada: decirlo es más útil que un "no se pudo" a
             // secas, que haría pensar que hay que volver a crearla.
-            guardarRegla();
+            terminar();
             this.flash('La cola se guardó, pero no se pudieron guardar sus filtros', true);
           },
         });
@@ -3220,18 +2733,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return s ? (s.nombreSubcartera || `#${id}`) : `#${id ?? '—'}`;
   }
 
-  /**
-   * Las reglas que esta pantalla puede editar: las de subcartera y la fila por defecto.
-   *
-   * Las de COLA se caen de aqui a proposito. Se veian con el mismo titulo que las de
-   * subcartera —cinco tarjetas diciendo "TRAMO PROPIO"— y ademas con los campos
-   * equivocados: esta pantalla ofrece enganche y cuotas, que es el trato de castigo, y
-   * una regla de cola de propia se negocia con curva de descuento, suelo y plazo, que
-   * no aparecen por ningun lado. Se editan donde viven, en el alta de la cola, que es
-   * ademas donde se elige la antiguedad a la que aplican.
-   */
+  /** Las reglas que esta pantalla puede editar: las de subcartera y la fila por defecto. */
   get reglasDeSubcartera(): BotRegla[] {
-    return this.reglas.filter((r) => r.idCola == null);
+    return this.reglas;
   }
 
   /** De que cartera es esta subcartera, si alguna cola nos lo ha dicho ya. */

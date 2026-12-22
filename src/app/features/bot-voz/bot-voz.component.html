@@ -1142,7 +1142,7 @@
 
   <!-- Subcarteras, por cliente. Elegir una equivale a elegirla en los filtros de arriba. En Monitoreo no va: ese
        lado lo ocupa la llamada abierta, con sus datos, el audio y la transcripción. -->
-  @if (vista !== 'llamadas') {
+  @if (vista !== 'llamadas' || modalCola) {
     <app-panel-subcarteras class="@max-[70.5rem]/bot:hidden" [subcarteras]="panelSubs" [seleccion]="modalCola ? (nuevaCola.idSubcartera || 0) : (filtroSubcartera ?? 0)"
                            [conGeneral]="true" textoGeneral="Todas" [ayudaGeneral]="ayudaPanel" [etiquetas]="etiquetasPanel" (elegir)="elegirSubPanel($event)" />
   } @else if (sesionAbierta; as s) {
