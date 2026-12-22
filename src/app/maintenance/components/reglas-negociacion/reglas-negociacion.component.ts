@@ -115,9 +115,12 @@ export class ReglasNegociacionComponent implements OnInit {
     const activo = (v: unknown) => Number(v) !== 0;
     forkJoin({
       clientes: this.clientesApi.getAllTenants(),
-      subs: this.subsApi.getAllSubPortfolios()
+      subs: this.subsApi.getAllSubPortfolios(),
+      trabajadas: this.api.getSubcarterasConReglas()
     }).pipe(
-      switchMap(({ clientes, subs }) => {
+      switchMap(({ clientes, subs: todas, trabajadas }) => {
+        const ids = new Set(trabajadas);
+        const subs = todas.filter(s => ids.has(s.id));
         const activos = clientes.filter(c => activo(c.isActive));
         const carteras$ = activos.map(c => this.carterasApi.getPortfoliosByTenant(c.id).pipe(catchError(() => of([]))));
         return (carteras$.length ? forkJoin(carteras$) : of([])).pipe(map(porCliente => ({ activos, porCliente, subs })));
