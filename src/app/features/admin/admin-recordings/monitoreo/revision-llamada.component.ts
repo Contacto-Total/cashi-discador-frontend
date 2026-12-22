@@ -487,7 +487,7 @@ export class RevisionLlamadaComponent implements OnDestroy {
    */
   readonly duracionLlamada = computed(() => (this.multi() ? this.ficha()?.duracion : this.duracionAudio() || this.ficha()?.duracion) || 0);
   readonly avance = computed(() => this.duracion() ? Math.min(100, (this.posicion_() / this.duracion()) * 100) : 0);
-  readonly velocidadTexto = computed(() => String(this.velocidad()).replace('.', ',') + '×');
+  readonly velocidadTexto = computed(() => this.velocidad().toLocaleString('es-PE') + '×');
   readonly lineasDeCriterio = computed(() => Object.fromEntries((this.ficha()?.criterios ?? []).map(c => [c.codigo, lineasDe(c.frase, this.lineas())])) as Record<string, number[]>);
   readonly lineasFalta = computed(() => lineasDe(this.ficha()?.falta?.frase, this.lineas()));
   /** Las marcas de cada línea: los criterios (y la falta) cuya frase está ahí. */

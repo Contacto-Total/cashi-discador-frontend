@@ -187,6 +187,10 @@
   --color-brand: var(--brand);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  /* `border-input` y `bg-accent` se usaban sin existir: el borde salía con el color del
+     texto (blanco en oscuro) y el hover no pintaba nada. */
+  --color-input: var(--campo-ln, var(--border));
+  --color-accent: var(--muted);
   --color-border: var(--border);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);

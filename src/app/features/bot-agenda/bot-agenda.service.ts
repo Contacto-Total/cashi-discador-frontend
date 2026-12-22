@@ -126,9 +126,14 @@ export class BotAgendaService {
     return this.http.get<RepartoSubcartera[]>(`${this.apiUrl}/reparto/todas`);
   }
 
-  /** Le avisa al asesor que mire su agenda. Solo le llega si tiene Cashi abierto. */
+  /** Pasa la promesa a otro asesor. */
   reasignar(idGestion: number, idAgente: number): Observable<{ asignada: boolean }> {
     return this.http.post<{ asignada: boolean }>(`${this.apiUrl}/promesas/${idGestion}/asignar`, { idAgente });
+  }
+
+  /** Asigna a un asesor una cita, un caso sin cerrar o uno con intención de pago. */
+  asignarCaso(tipo: CasoAgendaBot['tipo'], referencia: number, idAgente: number): Observable<{ asignada: boolean }> {
+    return this.http.post<{ asignada: boolean }>(`${this.apiUrl}/casos/${tipo}/${referencia}/asignar`, { idAgente });
   }
 
   recordar(idAgente: number, casos: number): Observable<{ enviado: boolean }> {

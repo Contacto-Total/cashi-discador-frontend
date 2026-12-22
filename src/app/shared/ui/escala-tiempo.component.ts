@@ -43,6 +43,6 @@ export class EscalaTiempoComponent {
 
   minutos(segundos: number): string {
     const m = segundos / 60;
-    return Number.isInteger(m) ? String(m) : m.toFixed(1).replace('.', ',');
+    return Number.isInteger(m) ? String(m) : m.toLocaleString('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 }
