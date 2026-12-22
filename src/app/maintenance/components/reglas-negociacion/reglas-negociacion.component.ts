@@ -318,9 +318,9 @@ export class ReglasNegociacionComponent implements OnInit {
         this.original.set(this.serializar());
         this.toast.success('Reglas guardadas');
       },
-      error: () => {
+      error: (err) => {
         this.guardando.set(false);
-        this.toast.error('No se pudieron guardar las reglas');
+        this.toast.error(err?.error?.error || 'No se pudieron guardar las reglas');
       }
     });
   }
