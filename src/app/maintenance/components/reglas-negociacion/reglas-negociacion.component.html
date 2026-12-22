@@ -79,7 +79,7 @@
               @if (f.ofrece && porDias(f)) {
                 <input type="text" inputmode="numeric" maxlength="5" placeholder="Todo el mes" [value]="f.dias"
                        (input)="cambiarDias(f, $any($event.target).value)"
-                       [class]="'h-8 w-[6rem] rounded-md border bg-background px-2 text-[.8125rem] text-foreground ' + (diasBien(f.dias) ? 'border-input' : 'border-(--ro)')"
+                       [class]="'h-9 w-[6rem] rounded-md border bg-background! px-2 text-center text-[.875rem] text-foreground outline-none focus:border-ring! focus:ring-[3px]! focus:ring-ring/30 ' + (diasBien(f.dias) ? 'border-input!' : 'border-(--ro)!')"
                        [attr.aria-label]="'Días del mes de ' + f.etiqueta">
               } @else if (f.ofrece) {
                 <span class="text-[.8125rem] text-muted-foreground">Todo el mes</span>
@@ -89,7 +89,7 @@
               @if (f.ofrece) {
                 <input type="text" inputmode="numeric" maxlength="2" placeholder="Sin tope" [value]="f.cuotas"
                        (input)="cambiarCuotas(f, $any($event.target).value)"
-                       [class]="'h-8 w-[4.75rem] rounded-md border bg-background px-2 text-[.8125rem] text-foreground ' + (cuotasBien(f.cuotas) ? 'border-input' : 'border-(--ro)')"
+                       [class]="'h-9 w-[4.75rem] rounded-md border bg-background! px-2 text-center text-[.875rem] text-foreground outline-none focus:border-ring! focus:ring-[3px]! focus:ring-ring/30 ' + (cuotasBien(f.cuotas) ? 'border-input!' : 'border-(--ro)!')"
                        [attr.aria-label]="'Cuotas de ' + f.etiqueta">
                 <span class="text-[.75rem] whitespace-nowrap text-muted-foreground tabular-nums">{{ reparto(f) }}</span>
               }
@@ -139,7 +139,7 @@
             <label class="inline-flex cursor-pointer items-center gap-[.625rem] text-[.8125rem] font-medium">
               <input type="checkbox" class="sr-only" [checked]="conEntrada()" (change)="veces.set($any($event.target).checked ? '1.5' : '')">
               <i class="relative inline-block h-5 w-9 rounded-full transition-colors" [ngClass]="conEntrada() ? 'bg-(--ok)' : 'bg-border'">
-                <em class="absolute top-[.1875rem] left-[.1875rem] block size-3.5 rounded-full bg-card shadow-sm transition-transform" [ngClass]="conEntrada() ? 'translate-x-4' : ''"></em>
+                <em class="absolute top-[.1875rem] left-[.1875rem] block size-3.5 rounded-full bg-white shadow-sm transition-transform" [ngClass]="conEntrada() ? 'translate-x-4' : ''"></em>
               </i>
               <span>La primera cuota es mayor que las demás</span>
             </label>
