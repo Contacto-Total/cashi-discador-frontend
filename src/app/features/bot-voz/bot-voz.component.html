@@ -8,8 +8,53 @@
      [ngClass]="vista !== 'llamadas' ? 'grid-cols-[minmax(0,1fr)_min(28cqw,26rem)] @max-[70.5rem]/bot:grid-cols-[minmax(0,1fr)]'
                 : sesionAbierta ? 'grid-cols-[minmax(0,1fr)_28rem]' : 'grid-cols-[minmax(0,1fr)]'">
   <section appTarjeta class="@container/bot-tarjeta flex min-h-0 flex-col self-stretch overflow-hidden px-8 pt-[clamp(1rem,2.6vh,2rem)] pb-5">
-    <app-page-header class="flex-none" titulo="Bot de voz" [subtitulo]="estadoBot" [sinRaya]="true"
+    <app-page-header class="flex-none" titulo="Bot de voz" subtitulo="Colas, plantillas y llamadas" [sinRaya]="true"
                      fila="items-start gap-y-6 [&>div:first-child]:min-w-0 @max-[34rem]/bot-tarjeta:flex-wrap">
+      @if (modalCola) {
+      <!-- Con el formulario abierto, la cascada es la de la cola: todas las subcarteras, no solo las que ya
+           tienen colas. Al editar queda fija. -->
+      <div class="grid min-w-0 flex-[0_1_27rem] grid-cols-[repeat(3,minmax(0,1fr))] gap-2 @max-[34rem]/bot-tarjeta:basis-full">
+        <div class="flex min-w-0 flex-col gap-[.3125rem]">
+          <label for="bv-cli" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Cliente</label>
+          <select id="bv-cli" [ngModel]="idInquilinoSel" (ngModelChange)="idInquilinoSel = $event; alElegirInquilino()" [disabled]="!!editandoCola" [class]="LISTA">
+            @if (editandoCola) {
+              <option [ngValue]="idInquilinoSel">{{ (nuevaCola.nombreInquilino || '') | nombrePropio }}</option>
+            } @else {
+              <option [ngValue]="0" disabled>Elige uno</option>
+              @for (i of inquilinos; track i.id) {
+                <option [ngValue]="i.id">{{ i.nombreInquilino | nombrePropio }}</option>
+              }
+            }
+          </select>
+        </div>
+        <div class="flex min-w-0 flex-col gap-[.3125rem]">
+          <label for="bv-car" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Cartera</label>
+          <select id="bv-car" [ngModel]="idCarteraSel" (ngModelChange)="idCarteraSel = $event; alElegirCartera()" [disabled]="!!editandoCola || !carteras.length" [class]="LISTA">
+            @if (editandoCola) {
+              <option [ngValue]="idCarteraSel">{{ (nuevaCola.nombreCartera || '') | nombrePropio }}</option>
+            } @else {
+              <option [ngValue]="0" disabled>Elige una</option>
+              @for (c of carteras; track c.id) {
+                <option [ngValue]="c.id">{{ c.nombreCartera | nombrePropio }}</option>
+              }
+            }
+          </select>
+        </div>
+        <div class="flex min-w-0 flex-col gap-[.3125rem]">
+          <label for="bv-sub" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Subcartera</label>
+          <select id="bv-sub" [(ngModel)]="nuevaCola.idSubcartera" (ngModelChange)="alElegirSubcartera()" [disabled]="!!editandoCola || !subcarteras.length" [class]="LISTA">
+            @if (editandoCola) {
+              <option [ngValue]="nuevaCola.idSubcartera">{{ nombreSubcartera(nuevaCola.idSubcartera) | nombrePropio }}</option>
+            } @else {
+              <option [ngValue]="undefined" disabled>Elige una</option>
+              @for (x of subcarteras; track x.id) {
+                <option [ngValue]="x.id">{{ x.nombreSubcartera | nombrePropio }}</option>
+              }
+            }
+          </select>
+        </div>
+      </div>
+      } @else {
       <div class="grid min-w-0 flex-[0_1_27rem] grid-cols-[repeat(3,minmax(0,1fr))] gap-2 @max-[34rem]/bot-tarjeta:basis-full">
         <div class="flex min-w-0 flex-col gap-[.3125rem]">
           <label for="bv-cli" class="m-0! text-[.75rem]! leading-[1.5]! font-medium! text-foreground/80!">Cliente</label>
@@ -39,11 +84,18 @@
           </select>
         </div>
       </div>
+      }
     </app-page-header>
 
     <!-- Voces y tonos es una pantalla aparte: sin pestañas, con su vuelta a Colas. La ficha de
          una voz trae la suya propia, a la lista de voces. -->
-    @if (vista === 'tonos' && tonoEditando) {
+    @if (modalCola) {
+      <div class="mb-4 flex-none">
+        <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="cerrarModalCola()">
+          <lucide-angular name="arrow-left" [size]="14"></lucide-angular>{{ vista === 'plantillas' ? 'Plantillas' : 'Colas' }}
+        </button>
+      </div>
+    } @else if (vista === 'tonos' && tonoEditando) {
     } @else if (vista === 'tonos') {
       <div class="mb-4 flex-none">
         <button type="button" appBoton="secundario" appBotonAlto="chico" (click)="irAVista('colas')">
@@ -57,7 +109,7 @@
           @for (p of secciones; track p.valor) {
             <button type="button" role="tab" [attr.aria-selected]="vista === p.valor" (click)="irAVista(p.valor)"
                     class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border-0! px-3.5 py-[.4375rem] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    [ngClass]="vista === p.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'bg-transparent text-muted-foreground hover:text-foreground'">
+                    [ngClass]="vista === p.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">
               {{ p.texto }}
               @if (p.valor === 'colas' && colas.length) {
                 <span class="text-[11.5px] font-medium text-muted-foreground tabular-nums">{{ colasVisibles.length }}</span>
@@ -107,6 +159,222 @@
       </div>
     }
 
+    @if (modalCola) {
+      <!-- Alta y edición de una cola o plantilla, en la misma tarjeta. La subcartera es la de los filtros
+           de arriba o la del panel; al editar queda fija. -->
+      <div class="flex flex-col pb-2">
+        <section aria-labelledby="fc-que">
+          <div class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2"><h2 id="fc-que" class="m-0! text-[1rem]! font-bold!">Qué {{ etiquetaModal }} es</h2></div>
+          <div class="flex flex-wrap gap-x-5 gap-y-[.875rem]">
+            <label class="flex w-[22rem] max-w-full flex-col gap-[.3125rem]">
+              <span [class]="ETQ_FORM">Nombre</span>
+              <input type="text" [(ngModel)]="nuevaCola.nombre" [placeholder]="nuevaCola.esPlantilla ? 'BOT_CBRZ_PLANTILLA_CASTIGO' : 'Castigo, mañana'"
+                     [class]="INP_FORM + ' w-full'">
+            </label>
+            <label class="flex w-[14rem] flex-col gap-[.3125rem]">
+              <span [class]="ETQ_FORM">Voz y tono</span>
+              <select [(ngModel)]="nuevaCola.idTono" [class]="LISTA + ' h-[2.375rem]'">
+                @for (t of tonos; track $index) {
+                  <option [ngValue]="t.id">{{ t.nombre }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section aria-labelledby="fc-quien" class="mt-[1.125rem] border-t border-border pt-[1.125rem]">
+          <div class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2"><h2 id="fc-quien" class="m-0! text-[1rem]! font-bold!">A quién llama</h2></div>
+          <div class="grid grid-cols-2 gap-2 @max-[40rem]/bot-tarjeta:grid-cols-1" role="radiogroup" aria-label="Qué hace">
+            @for (o of objetivosForm; track o.valor) {
+              <button type="button" role="radio" [attr.aria-checked]="objetivo === o.valor" (click)="objetivo = o.valor; recalcular()"
+                      class="flex cursor-pointer flex-col gap-0.5 rounded-[.625rem] border border-border bg-card px-[.875rem] py-[.625rem] text-left transition-colors hover:border-(--campo-ln) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      [ngClass]="objetivo === o.valor ? 'border-[#06825E]! bg-[color-mix(in_srgb,#06825E_7%,var(--card))]! shadow-[inset_0_0_0_1px_#06825E]' : ''">
+                <b class="text-[.8125rem] font-semibold text-foreground">{{ o.titulo }}</b>
+                <small class="text-[.75rem] leading-[1.4] text-muted-foreground">{{ o.ayuda }}</small>
+              </button>
+            }
+          </div>
+
+          <div class="mt-4 flex flex-wrap gap-x-8 gap-y-[.875rem]">
+            <label class="flex flex-col items-start gap-[.3125rem]">
+              <span [class]="ETQ_FORM">Veces que se le llama</span>
+              <input type="number" min="1" max="10" placeholder="3" [(ngModel)]="nuevaCola.intentosMaximos" (ngModelChange)="recalcular()" [class]="INP_FORM + ' w-[5.25rem] text-center'">
+            </label>
+            @if (objetivo === 'RECORDATORIO') {
+              <label class="flex flex-col items-start gap-[.3125rem]">
+                <span [class]="ETQ_FORM">Días de adelanto</span>
+                <input type="number" min="0" max="15" placeholder="2" [(ngModel)]="nuevaCola.diasAnticipacion" (ngModelChange)="recalcular()" [class]="INP_FORM + ' w-[5.25rem] text-center'">
+              </label>
+            }
+            @if (objetivo === 'CREACION' || objetivo === 'LEVANTAMIENTO') {
+              <label class="flex flex-col items-start gap-[.3125rem]">
+                <span [class]="ETQ_FORM">Días después del vencimiento</span>
+                <input type="number" min="1" max="3" placeholder="3" [(ngModel)]="nuevaCola.maxDiasVencida" (ngModelChange)="recalcular()" [class]="INP_FORM + ' w-[5.25rem] text-center'">
+              </label>
+            }
+            <label class="flex flex-col items-start gap-[.3125rem]">
+              <span [class]="ETQ_FORM">Llamadas a la vez</span>
+              <input type="number" [min]="MIN_SIMULTANEAS" [max]="MAX_SIMULTANEAS" [placeholder]="MIN_SIMULTANEAS" [(ngModel)]="nuevaCola.maxLlamadasSimultaneas" [class]="INP_FORM + ' w-[5.25rem] text-center'">
+            </label>
+          </div>
+
+          @if (nuevaCola.idSubcartera) {
+            <div class="mt-4 flex flex-col gap-2">
+              <!-- Cuántos números de cada cliente entran: los mejores por contactabilidad, como en las campañas. -->
+              <div [class]="FILA_FILTRO">
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <b class="text-[.8125rem] font-semibold text-foreground">Teléfonos por cliente</b>
+                  <small class="text-[.75rem] text-muted-foreground">{{ textoTelefonos }}</small>
+                </div>
+                <div role="radiogroup" aria-label="Teléfonos por cliente" class="inline-flex max-w-full items-center gap-[.1875rem] justify-self-start overflow-x-auto rounded-lg bg-muted p-[3px]">
+                  @for (o of OPCIONES_TELEFONOS; track o.valor) {
+                    <button type="button" role="radio" [attr.aria-checked]="(nuevaCola.maxTelefonosPorCliente ?? 1) === o.valor" (click)="nuevaCola.maxTelefonosPorCliente = o.valor"
+                            class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border-0! px-3.5 py-[.4375rem] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            [ngClass]="(nuevaCola.maxTelefonosPorCliente ?? 1) === o.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">
+                      {{ o.etiqueta }}
+                    </button>
+                  }
+                </div>
+                <span></span>
+              </div>
+              <!-- Cuántas deudas tiene el cliente en la cartera: el bot negocia un producto por llamada. -->
+              @if (porProducto) {
+                <div [class]="FILA_FILTRO">
+                  <div class="flex min-w-0 flex-col gap-0.5">
+                    <b class="text-[.8125rem] font-semibold text-foreground">Productos del cliente</b>
+                    <small class="text-[.75rem] text-muted-foreground">{{ nuevaCola.filtroProductos === 'UNO' ? 'Solo con un producto' : nuevaCola.filtroProductos === 'VARIOS' ? 'Solo con varios' : 'Entran todos' }}</small>
+                  </div>
+                  <div role="radiogroup" aria-label="Productos del cliente" class="inline-flex max-w-full items-center gap-[.1875rem] justify-self-start overflow-x-auto rounded-lg bg-muted p-[3px]">
+                    @for (p of OPCIONES_PRODUCTO; track p.valor) {
+                      <button type="button" role="radio" [attr.aria-checked]="(nuevaCola.filtroProductos ?? null) === p.valor" (click)="nuevaCola.filtroProductos = p.valor; recalcular()"
+                              class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border-0! px-3.5 py-[.4375rem] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              [ngClass]="(nuevaCola.filtroProductos ?? null) === p.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">
+                        {{ p.texto }}
+                        @if (conteoProductos) {
+                          <span class="text-[11.5px] font-medium text-muted-foreground tabular-nums">{{ miles(conteoProductos[p.clave]) }}</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                  <span></span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (!nuevaCola.idSubcartera) {
+          } @else if (cargandoCampos) {
+            <p class="m-0! mt-4! text-[.8125rem] text-muted-foreground">Leyendo los campos de la cartera…</p>
+          } @else if (camposDisponibles().length) {
+            <div class="mt-4 flex items-center gap-2" [ngClass]="porProducto ? 'mt-3!' : ''">
+              <!-- Las subcarteras traen 35 a 40 campos: lista con buscador y por páginas. -->
+              <app-combobox boton="Añadir filtro" [opciones]="opcionesCampos()" [deshabilitado]="cargandoValores"
+                            marcadorBusqueda="Buscar campo" vacio="Ningún campo con ese nombre."
+                            etiquetaAria="Añadir filtro" (cambio)="campoAAgregar = $event; agregarFiltro()" />
+              @if (cargandoValores) { <span class="text-[.75rem] text-muted-foreground">Leyendo valores…</span> }
+            </div>
+          }
+
+          @if (agregados.length) {
+            <div class="mt-3 flex flex-col gap-2">
+              @for (campo of agregados; track campo.codigo) {
+                <div [class]="FILA_FILTRO">
+                  <div class="flex min-w-0 flex-col gap-0.5">
+                    <b class="text-[.8125rem] font-semibold text-foreground">{{ campo.etiqueta }}</b>
+                    <small class="text-[.75rem] text-muted-foreground">{{ estadoFiltro(campo) }}</small>
+                  </div>
+                  @if (esRango(campo)) {
+                    <span class="inline-flex flex-wrap items-center gap-2">
+                      <input [type]="campo.tipo === 'FECHA' ? 'date' : 'number'" [value]="rangos[campo.codigo]?.desde || ''"
+                             [placeholder]="campo.tipo === 'FECHA' ? '' : (campo.minimo != null ? miles(+campo.minimo) : 'Desde')"
+                             (input)="cambiarRango(campo.codigo, 'desde', $any($event.target).value)"
+                             [class]="INP_FORM + ' w-[9rem] text-center'" [attr.aria-label]="campo.etiqueta + ', desde'">
+                      <i class="text-[.8125rem] text-muted-foreground not-italic">a</i>
+                      <input [type]="campo.tipo === 'FECHA' ? 'date' : 'number'" [value]="rangos[campo.codigo]?.hasta || ''"
+                             [placeholder]="campo.tipo === 'FECHA' ? '' : (campo.maximo != null ? miles(+campo.maximo) : 'Hasta')"
+                             (input)="cambiarRango(campo.codigo, 'hasta', $any($event.target).value)"
+                             [class]="INP_FORM + ' w-[9rem] text-center'" [attr.aria-label]="campo.etiqueta + ', hasta'">
+                      @if (conteoRango[campo.codigo] != null) {
+                        <span class="ml-2 text-[.75rem] text-muted-foreground"><b class="font-semibold text-foreground tabular-nums">{{ miles(conteoRango[campo.codigo]) }}</b> clientes</span>
+                      }
+                    </span>
+                  } @else {
+                    <span class="flex flex-wrap gap-1.5">
+                      @for (v of campo.valores; track v.valor) {
+                        <button type="button" [class]="CHIP_LL" [ngClass]="estaMarcado(campo.codigo, v.valor) ? CHIP_LL_ON : ''"
+                                [attr.aria-pressed]="estaMarcado(campo.codigo, v.valor)" (click)="alternarValor(campo.codigo, v.valor)">
+                          {{ v.etiqueta || v.valor }}
+                          @if (v.n != null) {
+                            <i class="font-medium text-muted-foreground not-italic tabular-nums">{{ miles(v.n) }}</i>
+                          }
+                        </button>
+                      }
+                    </span>
+                  }
+                  <button type="button" (click)="quitarFiltro(campo.codigo)" title="Quitar el filtro" [attr.aria-label]="'Quitar el filtro ' + campo.etiqueta"
+                          class="grid size-8 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-muted-foreground transition-colors hover:bg-[color-mix(in_srgb,var(--ro)_10%,transparent)] hover:text-(--ro) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <section aria-labelledby="fc-cuando" class="mt-[1.125rem] border-t border-border pt-[1.125rem]">
+          <div class="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <h2 id="fc-cuando" class="m-0! text-[1rem]! font-bold!">Cuándo llama</h2>
+            <span class="text-[.75rem] text-muted-foreground">{{ textoVentanaLegal }}</span>
+          </div>
+          <div class="flex flex-wrap items-start gap-x-5 gap-y-[.875rem]">
+            <div class="flex flex-col gap-[.3125rem]">
+              <span [class]="ETQ_FORM">Días que llama</span>
+              <span class="inline-flex gap-1" role="group" aria-label="Días que llama">
+                @for (d of diasPermitidos; track d.letra) {
+                  <button type="button" (click)="alternarDia(d.letra)" [attr.aria-pressed]="diaMarcado(d.letra)" [title]="d.nombre" [attr.aria-label]="d.nombre"
+                          class="size-9 cursor-pointer rounded-lg border border-border bg-card text-[.8125rem] font-semibold text-(--ink2) transition-colors hover:border-(--campo-ln) hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          [ngClass]="diaMarcado(d.letra) ? CHIP_LL_ON : ''">{{ d.letra }}</button>
+                }
+              </span>
+            </div>
+            <div class="flex flex-col gap-[.3125rem]">
+              <span [class]="ETQ_FORM">{{ nuevaCola.esPlantilla ? 'Turnos' : 'Horario' }}</span>
+              <div class="flex flex-col items-start gap-2">
+                @for (f of franjasForm; track $index; let i = $index; let ultima = $last) {
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input type="time" [min]="topeHoraInicio" [max]="topeHoraFin" [(ngModel)]="f.desde"
+                           [class]="INP_FORM + ' w-[8.25rem]' + (problemaFranjas() ? ' border-(--ro)!' : '')"
+                           [attr.aria-label]="(nuevaCola.esPlantilla ? 'Turno ' : 'Franja ') + (i + 1) + ', desde'"
+                           [attr.aria-invalid]="problemaFranjas() ? true : null" [attr.aria-describedby]="problemaFranjas() ? 'error-franjas' : null">
+                    <i class="text-[.8125rem] text-muted-foreground not-italic">a</i>
+                    <input type="time" [min]="topeHoraInicio" [max]="topeHoraFin" [(ngModel)]="f.hasta"
+                           [class]="INP_FORM + ' w-[8.25rem]' + (problemaFranjas() ? ' border-(--ro)!' : '')"
+                           [attr.aria-label]="(nuevaCola.esPlantilla ? 'Turno ' : 'Franja ') + (i + 1) + ', hasta'"
+                           [attr.aria-invalid]="problemaFranjas() ? true : null" [attr.aria-describedby]="problemaFranjas() ? 'error-franjas' : null">
+                    <button type="button" (click)="quitarFranja(i)" [class]="ui.botonIcono" title="Quitar"
+                            [attr.aria-label]="nuevaCola.esPlantilla ? 'Quitar el turno ' + (i + 1) : 'Quitar la franja ' + (i + 1)">
+                      <lucide-angular name="x" [size]="14" class="block"></lucide-angular>
+                    </button>
+                    @if (ultima) {
+                      <button type="button" appBoton="secundario" appBotonAlto="chico" class="ml-2 min-h-[2.375rem]" (click)="anadirFranja()">
+                        <lucide-angular name="plus" [size]="14"></lucide-angular>{{ nuevaCola.esPlantilla ? 'Añadir turno' : 'Añadir otra franja' }}
+                      </button>
+                    }
+                  </div>
+                } @empty {
+                  <button type="button" appBoton="secundario" appBotonAlto="chico" class="min-h-[2.375rem]" (click)="anadirFranja()">
+                    <lucide-angular name="plus" [size]="14"></lucide-angular>{{ nuevaCola.esPlantilla ? 'Añadir turno' : 'Poner un horario' }}
+                  </button>
+                }
+                @if (problemaFranjas()) {
+                  <p id="error-franjas" class="m-0! text-[.75rem] text-(--ro)">{{ problemaFranjas() }}</p>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    } @else {
     @switch (vista) {
 
       <!-- ===================== COLAS ===================== -->
@@ -403,7 +671,7 @@
         <!-- Las plantillas: de cada una sale una cola por turno, de lunes a viernes. -->
         <section class="flex flex-col gap-3" aria-label="Plantillas de cola">
           @for (p of plantillasVisibles; track p.id; let i = $index) {
-            <article class="cola aparecer" [style.animation-delay.ms]="i * 30" [ngClass]="{ 'cola-viva': p.plantillaActiva }">
+            <article class="cola aparecer" [style.animation-delay.ms]="i * 30">
               <div class="cola-cab">
                 <div class="cola-id">
                   <b>{{ p.nombre }}</b>
@@ -472,10 +740,13 @@
             <div class="flex flex-col gap-[.3125rem]">
               <span class="text-[.75rem] leading-[1.5] font-medium text-foreground/80">Día</span>
               <div class="flex items-center gap-1.5">
-                @for (d of diasLlamadas; track d.texto) {
-                  <button type="button" appBoton="secundario" class="h-10! px-3! text-[.75rem]!" [attr.aria-pressed]="fechaLlamadas === d.valor"
-                          [ngClass]="fechaLlamadas === d.valor ? 'bg-sidebar-accent! border-(--campo-ln)!' : ''" (click)="cambiarFechaLlamadas(d.valor)">{{ d.texto }}</button>
-                }
+                <div role="radiogroup" aria-label="Día" class="inline-flex items-center gap-[.1875rem] rounded-lg bg-muted p-[3px]">
+                  @for (d of diasLlamadas; track d.texto) {
+                    <button type="button" role="radio" [attr.aria-checked]="fechaLlamadas === d.valor" (click)="cambiarFechaLlamadas(d.valor)"
+                            class="inline-flex h-[2.125rem] shrink-0 items-center justify-center rounded-md border-0! px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            [ngClass]="fechaLlamadas === d.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">{{ d.texto }}</button>
+                  }
+                </div>
                 <input type="date" [ngModel]="fechaLlamadas" (ngModelChange)="cambiarFechaLlamadas($event)" aria-label="Elegir un día" [class]="CAMPO_FECHA">
               </div>
             </div>
@@ -501,7 +772,7 @@
                 @for (t of subLlamadasOpciones; track t.valor) {
                   <button type="button" role="tab" [attr.aria-selected]="subLlamadas === t.valor" (click)="cambiarSubLlamadas(t.valor)"
                           class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border-0! px-3.5 py-[.4375rem] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          [ngClass]="subLlamadas === t.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'bg-transparent text-muted-foreground hover:text-foreground'">
+                          [ngClass]="subLlamadas === t.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">
                     {{ t.texto }}
                     @if (t.valor === 'llamadas' && resumenLlamadas) {
                       <span class="text-[11.5px] font-medium text-muted-foreground tabular-nums">{{ miles(resumenLlamadas.total) }}</span>
@@ -872,13 +1143,14 @@
         }
       }
     }
+    }
   </main>
   </section>
 
   <!-- Subcarteras, por cliente. Elegir una equivale a elegirla en los filtros de arriba. En Monitoreo no va: ese
        lado lo ocupa la llamada abierta, con sus datos, el audio y la transcripción. -->
   @if (vista !== 'llamadas') {
-    <app-panel-subcarteras class="@max-[70.5rem]/bot:hidden" [subcarteras]="panelSubs" [seleccion]="filtroSubcartera ?? 0"
+    <app-panel-subcarteras class="@max-[70.5rem]/bot:hidden" [subcarteras]="panelSubs" [seleccion]="modalCola ? (nuevaCola.idSubcartera || 0) : (filtroSubcartera ?? 0)"
                            [conGeneral]="true" textoGeneral="Todas" [ayudaGeneral]="ayudaPanel" [etiquetas]="etiquetasPanel" (elegir)="elegirSubPanel($event)" />
   } @else if (sesionAbierta; as s) {
     <aside appTarjeta role="region" aria-label="Llamada" class="flex min-h-0 flex-col gap-[.875rem] self-stretch overflow-hidden px-5! py-[1.125rem]!">
@@ -913,8 +1185,8 @@
           <div #rielLl class="relative h-[.3125rem] flex-1 cursor-pointer touch-none rounded-full bg-muted before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                role="slider" tabindex="0" aria-label="Posición del audio" [attr.aria-valuemin]="0" [attr.aria-valuemax]="durLl" [attr.aria-valuenow]="posLl"
                (pointerdown)="arrastrarLl($event)" (keydown.arrowleft)="saltarLl(-5)" (keydown.arrowright)="saltarLl(5)">
-            <i id="au-ll-i" class="absolute inset-y-0 left-0 rounded-[inherit] bg-(--ok)" [style.width.%]="avanceLl"></i>
-            <b id="au-ll-b" class="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-solid border-(--ok) bg-card" [style.left.%]="avanceLl"></b>
+            <i id="au-ll-i" class="absolute inset-y-0 left-0 w-0 rounded-[inherit] bg-(--ok)"></i>
+            <b id="au-ll-b" class="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-solid border-(--ok) left-0 bg-card"></b>
           </div>
           <small class="text-[.75rem] whitespace-nowrap text-muted-foreground tabular-nums">{{ mmss(durLl) }}</small>
           <button type="button" (click)="cambiarVelocidadLl()" aria-label="Velocidad de reproducción"
@@ -973,6 +1245,32 @@
     <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios
   </button>
 </div>
+} @else if (modalCola) {
+<div appTarjeta class="font-cashi flex flex-none flex-wrap items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
+  <span class="mr-auto flex min-w-0 items-baseline gap-4">
+    @if (!nuevaCola.esPlantilla && nuevaCola.idSubcartera && (calculando || entran !== undefined || errorPreview)) {
+      <span class="border-r border-border pr-4 text-[.8125rem] whitespace-nowrap text-muted-foreground" aria-live="polite">
+        @if (calculando) {
+          Contando…
+        } @else if (errorPreview) {
+          {{ errorPreview }}
+        } @else {
+          <b class="text-[.9375rem] font-bold text-foreground tabular-nums">{{ miles(entran) }}</b> {{ entran === 1 ? 'cliente entra' : 'clientes entran' }}
+        }
+      </span>
+    }
+    @if (errorModal) {
+      <span role="alert" class="text-[.875rem] font-medium text-(--ro)">{{ errorModal }}</span>
+    } @else {
+      <span class="text-[.875rem] font-medium" [ngClass]="faltaForm ? 'text-foreground' : 'text-muted-foreground'">{{ faltaForm || (editandoCola ? 'Editando ' + nuevaCola.nombre
+        : (nuevaCola.esPlantilla ? 'Nueva plantilla en ' : 'Nueva cola en ') + (nombreSubcartera(nuevaCola.idSubcartera) | nombrePropio)) }}</span>
+    }
+  </span>
+  <button type="button" appBoton="secundario" class="flex-none px-4!" (click)="cerrarModalCola()">Cancelar</button>
+  <button type="button" appBoton class="flex-none px-4!" [disabled]="!!faltaForm || guardandoCola" (click)="crearCola()">
+    <lucide-angular name="check" [size]="16"></lucide-angular>{{ guardandoCola ? 'Guardando…' : editandoCola ? 'Guardar cambios' : nuevaCola.esPlantilla ? 'Crear plantilla' : 'Crear cola' }}
+  </button>
+</div>
 } @else {
 <div appTarjeta class="font-cashi flex flex-none flex-wrap items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium text-muted-foreground">{{ textoPie }}</span>
@@ -998,555 +1296,3 @@
 }
 }
 
-  <!-- ===================== ALTA Y EDICIÓN DE UNA COLA ===================== -->
-  @if (modalCola) {
-    <div [class]="ui.fondo" (click)="cerrarModalCola()" aria-hidden="true"></div>
-    <!-- La capa que centra no recoge clics: pulsar fuera sigue cerrando por el fondo. -->
-    <div class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8">
-    <div role="dialog" aria-modal="true" [attr.aria-label]="(editandoCola ? 'Editar ' : 'Nueva ') + etiquetaModal" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
-         class="aparecer pointer-events-auto flex max-h-full w-full max-w-[1100px] flex-col overflow-hidden rounded-2xl border border-[#e6e9ee] bg-[#f6f7f9] shadow-2xl dark:border-slate-800 dark:bg-slate-950">
-      <div class="flex items-center justify-between gap-3 border-b border-[#e6e9ee] bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
-        <div class="flex flex-col gap-[3px]">
-          <h2 class="!m-0 text-[18px] font-extrabold tracking-[-0.015em]">{{ (editandoCola ? 'Editar ' : 'Nueva ') + etiquetaModal }}</h2>
-          <p class="!m-0 text-[12.5px] text-[#5f6c80] dark:text-slate-400">Qué es, a quién llama, cuándo, cómo suena y con qué condiciones cierra.</p>
-        </div>
-        <button type="button" (click)="cerrarModalCola()" aria-label="Cerrar sin guardar" [class]="ui.cerrar">
-          <lucide-angular name="x" [size]="16" class="block"></lucide-angular>
-        </button>
-      </div>
-
-      <div class="flex min-h-0 flex-1">
-        <nav aria-label="Pasos del formulario" class="hidden w-[220px] shrink-0 flex-col gap-0.5 border-r border-[#e6e9ee] bg-white px-3 py-5 lg:flex dark:border-slate-800 dark:bg-slate-900">
-          <span class="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#5f6c80] dark:text-slate-400">Ir a</span>
-          <button type="button" (click)="paso1.scrollIntoView({ behavior: 'smooth', block: 'start' })" [class]="ui.pasoIndice"><span [class]="ui.paso">1</span> Qué cola es</button>
-          <button type="button" (click)="paso2.scrollIntoView({ behavior: 'smooth', block: 'start' })" [class]="ui.pasoIndice"><span [class]="ui.paso">2</span> A quién llama</button>
-          <button type="button" (click)="paso3.scrollIntoView({ behavior: 'smooth', block: 'start' })" [class]="ui.pasoIndice"><span [class]="ui.paso">3</span> Cuándo llama</button>
-          <button type="button" (click)="paso4.scrollIntoView({ behavior: 'smooth', block: 'start' })" [class]="ui.pasoIndice"><span [class]="ui.paso">4</span> Cómo suena</button>
-          <button type="button" (click)="paso5.scrollIntoView({ behavior: 'smooth', block: 'start' })" [class]="ui.pasoIndice"><span [class]="ui.paso">5</span> Condiciones</button>
-        </nav>
-        <div class="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-5">
-
-        <!-- 1 · Qué cola es -->
-        <section [class]="ui.tarjeta" class="scroll-mt-5" #paso1>
-          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">1</span> Qué cola es</h3>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label class="flex flex-col gap-1 sm:col-span-2">
-              <span [class]="ui.subetiqueta">Nombre</span>
-              <input type="text" [(ngModel)]="nuevaCola.nombre" placeholder="Castigo — mañana" [class]="ui.campo">
-            </label>
-            @if (!editandoCola) {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Proveedor</span>
-                <span class="relative block">
-                  <select [(ngModel)]="idInquilinoSel" (ngModelChange)="alElegirInquilino()" [class]="ui.select">
-                    <option [ngValue]="0" disabled>Elige uno…</option>
-                    @for (i of inquilinos; track i.id) {
-                      <option [ngValue]="i.id">{{ i.nombreInquilino }}</option>
-                    }
-                  </select>
-                  <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
-                </span>
-              </label>
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Cartera</span>
-                <span class="relative block">
-                  <select [(ngModel)]="idCarteraSel" (ngModelChange)="alElegirCartera()" [disabled]="!carteras.length" [class]="ui.select">
-                    <option [ngValue]="0" disabled>Elige el proveedor primero…</option>
-                    @for (c of carteras; track c.id) {
-                      <option [ngValue]="c.id">{{ c.nombreCartera }}</option>
-                    }
-                  </select>
-                  <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
-                </span>
-              </label>
-            }
-            <label class="flex flex-col gap-1" [ngClass]="editandoCola ? 'sm:col-span-2' : ''">
-              <span [class]="ui.subetiqueta">Subcartera</span>
-              <span class="relative block">
-                <select [(ngModel)]="nuevaCola.idSubcartera" (ngModelChange)="alElegirSubcartera()"
-                        [disabled]="!!editandoCola || !subcarteras.length" [class]="ui.select">
-                  @if (editandoCola) {
-                    <option [ngValue]="nuevaCola.idSubcartera">{{ nombreSubcartera(nuevaCola.idSubcartera) }}</option>
-                  }
-                  <option [ngValue]="undefined" disabled>Elige la cartera primero…</option>
-                  @for (s of subcarteras; track s.id) {
-                    <option [ngValue]="s.id">{{ s.nombreSubcartera }}</option>
-                  }
-                </select>
-                <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
-              </span>
-              @if (editandoCola) {
-                <span [class]="ui.ayuda">No se cambia al editar: convertiría esta cola en la de otra cartera con las filas de la anterior dentro. Para eso, bórrala y crea otra.</span>
-              }
-            </label>
-          </div>
-        </section>
-
-        <!-- 2 · A quién llama: de qué parte de la cartera y por qué motivo -->
-        <section [class]="ui.tarjeta" class="scroll-mt-5" #paso2>
-          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">2</span> A quién llama esta cola</h3>
-
-          @if (nuevaCola.idSubcartera) {
-            <p class="!m-0 text-[13.5px]">De la subcartera <strong>{{ nombreSubcartera(nuevaCola.idSubcartera) }}</strong>…</p>
-
-            <div class="flex flex-col gap-2.5 rounded-[10px] border border-[#eef1f5] bg-[#f8fafc] px-3 py-3 dark:border-slate-800 dark:bg-slate-950/40">
-              <span class="text-[13px] font-semibold">…que estén en</span>
-              @if (cargandoCampos) {
-                <p [class]="ui.ayuda + ' !m-0'">Leyendo los campos de la cartera…</p>
-              } @else if (!campos.length) {
-                <p [class]="ui.ayuda + ' !m-0'">Esta cartera no tiene campos agrupables, así que no hay por dónde segmentar. Entra la subcartera entera.</p>
-              }
-
-              @for (campo of agregados; track campo.codigo) {
-                <div class="flex flex-col gap-2 rounded-lg border border-[#e6e9ee] bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-[13px] font-bold">{{ campo.etiqueta }}</span>
-                    @if (!marcadosDe(campo.codigo) && !esRango(campo)) {
-                      <span [class]="ui.ayuda">nada marcado: entran todos</span>
-                    }
-                    @if (esRango(campo) && !rangos[campo.codigo]?.desde && !rangos[campo.codigo]?.hasta) {
-                      <span [class]="ui.ayuda">sin rango: entran todos</span>
-                    }
-                    <button type="button" (click)="quitarFiltro(campo.codigo)" [class]="ui.enlace + ' ml-auto'">Quitar</button>
-                  </div>
-                  @if (esRango(campo)) {
-                    <div class="flex flex-wrap items-center gap-2">
-                      <label class="flex flex-col gap-1 text-[12.5px]">
-                        <span class="font-semibold">{{ campo.tipo === 'FECHA' ? 'Desde' : 'Valor mínimo' }}</span>
-                        <input [type]="campo.tipo === 'FECHA' ? 'date' : 'number'"
-                               [value]="rangos[campo.codigo]?.desde || ''"
-                               [placeholder]="campo.minimo ? 'Ej: ' + campo.minimo : ''"
-                               (input)="cambiarRango(campo.codigo, 'desde', $any($event.target).value)"
-                               [class]="ui.campo" class="!w-[160px]">
-                      </label>
-                      <label class="flex flex-col gap-1 text-[12.5px]">
-                        <span class="font-semibold">{{ campo.tipo === 'FECHA' ? 'Hasta' : 'Valor máximo' }}</span>
-                        <input [type]="campo.tipo === 'FECHA' ? 'date' : 'number'"
-                               [value]="rangos[campo.codigo]?.hasta || ''"
-                               [placeholder]="campo.maximo ? 'Ej: ' + campo.maximo : ''"
-                               (input)="cambiarRango(campo.codigo, 'hasta', $any($event.target).value)"
-                               [class]="ui.campo" class="!w-[160px]">
-                      </label>
-                      @if (campo.minimo) {
-                        <span [class]="ui.ayuda">en esta cartera va de {{ campo.minimo }} a {{ campo.maximo }}; se puede dejar uno de los dos en blanco</span>
-                      }
-                    </div>
-                  } @else {
-                  <div class="flex flex-wrap gap-1.5">
-                    @for (v of campo.valores; track v.valor) {
-                      <label class="inline-flex h-[30px] cursor-pointer items-center rounded-full border px-3 text-[12.5px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2563eb]"
-                             [ngClass]="estaMarcado(campo.codigo, v.valor) ? 'border-[#0f172a] bg-[#0f172a] text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-[#8491a3] bg-white text-[#334155] hover:bg-[#f4f6f9] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'">
-                        <input type="checkbox" class="sr-only" [checked]="estaMarcado(campo.codigo, v.valor)"
-                               (change)="alternarValor(campo.codigo, v.valor)">
-                        {{ v.etiqueta || v.valor }}
-                        @if (v.etiqueta) {
-                          <span class="ml-1.5 tabular-nums opacity-70">{{ miles(v.n) }}</span>
-                        }
-                      </label>
-                    }
-                  </div>
-                  }
-                </div>
-              }
-
-              @if (!cargandoCampos && camposDisponibles().length) {
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="relative block min-w-[220px]">
-                    <select [(ngModel)]="campoAAgregar" [ngModelOptions]="{standalone: true}" [class]="ui.select" aria-label="Campo por el que filtrar">
-                      <option [ngValue]="''" disabled>Añadir un campo…</option>
-                      @for (g of gruposDeCampos(); track g.nombre) {
-                        <optgroup [label]="g.nombre">
-                          @for (c of g.campos; track c.codigo) {
-                            <option [ngValue]="c.codigo">{{ c.etiqueta }}@if (esRango(c)) { ({{ c.tipo }})}</option>
-                          }
-                        </optgroup>
-                      }
-                    </select>
-                    <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
-                  </span>
-                  <button type="button" (click)="agregarFiltro()" [disabled]="!campoAAgregar || cargandoValores" [class]="ui.botonSecundarioAlto">
-                    <lucide-angular name="plus" [size]="14" class="block"></lucide-angular>
-                    {{ cargandoValores ? 'Leyendo valores…' : 'Añadir' }}
-                  </button>
-                </div>
-              }
-              @if (!agregados.length && campos.length && !cargandoCampos) {
-                <p [class]="ui.ayuda + ' !m-0'">Sin filtros entra toda la subcartera. Añade un campo para reducirla.</p>
-              }
-            </div>
-          } @else {
-            <p [class]="ui.ayuda + ' !m-0'">Elige antes la subcartera: de ella salen los campos por los que se puede filtrar.</p>
-          }
-
-          <span class="text-[13px] font-semibold">…y a los que les toque</span>
-          <div class="grid grid-cols-1 gap-2 md:grid-cols-3" role="radiogroup" aria-label="Qué hace esta cola">
-            @for (o of objetivosForm; track o.valor) {
-              <label class="flex cursor-pointer items-start gap-2.5 rounded-[10px] border px-3 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2563eb]"
-                     [ngClass]="objetivo === o.valor ? 'border-[#0f172a] bg-[#f8fafc] dark:border-white dark:bg-slate-800' : 'border-[#d5dbe3] bg-white hover:border-[#8491a3] dark:border-slate-700 dark:bg-slate-900'">
-                <input type="radio" name="objetivo" [value]="o.valor" [(ngModel)]="objetivo" (ngModelChange)="recalcular()"
-                       class="h-4 w-4 shrink-0 accent-[#0f172a] dark:accent-white">
-                <span class="flex flex-col gap-0.5">
-                  <strong class="text-[13px] leading-snug">{{ o.titulo }}</strong>
-                  <span [class]="ui.ayuda">{{ o.ayuda }}</span>
-                </span>
-              </label>
-            }
-          </div>
-          @if (!objetivo) {
-            <p [class]="ui.aviso + ' !m-0'">
-              <span class="flex pt-px"><lucide-angular name="alert-triangle" [size]="14" class="block"></lucide-angular></span>
-              <span>Elige qué hace esta cola: sin objetivo no traerá ningún cliente.</span>
-            </p>
-          }
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label class="flex flex-col gap-1">
-              <span [class]="ui.subetiqueta">Cuántas veces se le llama</span>
-              <input type="number" min="1" max="10" [(ngModel)]="nuevaCola.intentosMaximos" (ngModelChange)="recalcular()" [class]="ui.campo">
-              <span [class]="ui.ayuda">Solo cuenta si no contestó. En cuanto el cliente habla, la ficha se cierra y no se le vuelve a llamar.</span>
-            </label>
-            @if (objetivo === 'RECORDATORIO') {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Con cuántos días de adelanto se avisa</span>
-                <input type="number" min="0" max="15" [(ngModel)]="nuevaCola.diasAnticipacion" (ngModelChange)="recalcular()" [class]="ui.campo">
-              </label>
-            }
-            @if (objetivo === 'CREACION' || objetivo === 'LEVANTAMIENTO') {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Hasta cuántos días después del vencimiento</span>
-                <input type="number" min="1" max="3" [(ngModel)]="nuevaCola.maxDiasVencida" (ngModelChange)="recalcular()" [class]="ui.campo">
-                <span [class]="ui.ayuda">Tope de 3 días, no se puede abrir más.</span>
-              </label>
-            }
-            <!-- Cuántas deudas tiene el cliente en la cartera. Es alcance de la cola:
-                 al que tiene dos códigos judiciales hay que pactarle un acuerdo por
-                 cada uno, y eso el bot todavía no lo hace. -->
-            @if (porProducto) {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">A qué clientes llama</span>
-                <select [(ngModel)]="nuevaCola.filtroProductos" (ngModelChange)="recalcular()" [class]="ui.campo">
-                  <option [ngValue]="null">A todos</option>
-                  <option ngValue="UNO">Solo con un producto</option>
-                  <option ngValue="VARIOS">Solo con varios productos</option>
-                </select>
-                <span [class]="ui.ayuda">Cuenta las deudas que tiene en la cartera. El bot negocia un producto por llamada: con varios, el acuerdo lo cierra un asesor.</span>
-              </label>
-            }
-          </div>
-
-          @if (nuevaCola.idSubcartera) {
-            <div class="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-[#dbe7fb] bg-[#f5f9ff] px-3 py-2.5 text-[13px] dark:border-blue-900 dark:bg-blue-950/30" aria-live="polite">
-              <span class="flex text-[#1d4ed8] dark:text-blue-300"><lucide-angular name="users" [size]="16" class="block"></lucide-angular></span>
-              @if (calculando) {
-                <span class="text-[#5f6c80] dark:text-slate-400">Contando…</span>
-              } @else if (errorPreview) {
-                <span class="font-semibold text-[#b45309] dark:text-amber-300">{{ errorPreview }}</span>
-              } @else if (entran !== undefined) {
-                <span>Entran <strong class="text-[16px] tabular-nums">{{ entran }}</strong> cliente(s)</span>
-                <span [class]="ui.ayuda">{{ camposFiltrando ? 'con ' + camposFiltrando + ' filtro(s) puesto(s)' : 'sin filtros, entra toda la subcartera' }}</span>
-              }
-            </div>
-          }
-        </section>
-
-        <!-- 3 · Cuándo llama: nada (ventana legal), un horario o varias franjas -->
-        <section [class]="ui.tarjeta" class="scroll-mt-5" #paso3>
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">3</span> Cuándo llama</h3>
-            <span class="text-[12px] tabular-nums text-[#5f6c80] dark:text-slate-400">Ventana legal {{ topeHoraInicio }} – {{ topeHoraFin }}</span>
-          </div>
-
-          <div class="flex flex-col gap-2">
-            <span [class]="ui.subetiqueta">{{ nuevaCola.esPlantilla ? 'Turnos' : 'Horario' }}</span>
-            @if (!franjasForm.length) {
-              <p class="!m-0 rounded-lg border border-dashed border-[#c5ccd6] px-3 py-2.5 text-[13px] text-[#5f6c80] dark:border-slate-700 dark:text-slate-400">
-                Sin horario propio: llama en toda la ventana legal, de {{ topeHoraInicio }} a {{ topeHoraFin }}.
-              </p>
-            }
-            @for (f of franjasForm; track $index; let i = $index) {
-              <div class="flex flex-wrap items-end gap-2">
-                <label class="flex flex-col gap-1">
-                  <span [class]="ui.ayuda">{{ nuevaCola.esPlantilla ? 'Turno ' + (i + 1) + ' · desde' : franjasForm.length > 1 ? 'Franja ' + (i + 1) + ' · desde' : 'Empieza a llamar' }}</span>
-                  <span class="block w-[132px]">
-                    <input type="time" [min]="topeHoraInicio" [max]="topeHoraFin" [(ngModel)]="f.desde" [class]="ui.campo"
-                           [attr.aria-invalid]="problemaFranjas() ? true : null" [attr.aria-describedby]="problemaFranjas() ? 'error-franjas' : null">
-                  </span>
-                </label>
-                <label class="flex flex-col gap-1">
-                  <span [class]="ui.ayuda">{{ nuevaCola.esPlantilla || franjasForm.length > 1 ? 'hasta' : 'Deja de llamar' }}</span>
-                  <span class="block w-[132px]">
-                    <input type="time" [min]="topeHoraInicio" [max]="topeHoraFin" [(ngModel)]="f.hasta" [class]="ui.campo"
-                           [attr.aria-invalid]="problemaFranjas() ? true : null" [attr.aria-describedby]="problemaFranjas() ? 'error-franjas' : null">
-                  </span>
-                </label>
-                <button type="button" (click)="quitarFranja(i)" [class]="ui.botonIcono + ' mb-[3px]'"
-                        [attr.aria-label]="nuevaCola.esPlantilla ? 'Quitar el turno ' + (i + 1) : franjasForm.length > 1 ? 'Quitar la franja ' + (i + 1) : 'Quitar el horario'">
-                  <lucide-angular name="x" [size]="14" class="block"></lucide-angular>
-                </button>
-              </div>
-            }
-            @if (problemaFranjas()) {
-              <p id="error-franjas" [class]="ui.error + ' !m-0'">{{ problemaFranjas() }}</p>
-            }
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" (click)="anadirFranja()" [class]="ui.botonSecundario">
-                <lucide-angular name="plus" [size]="14" class="block"></lucide-angular>
-                {{ nuevaCola.esPlantilla ? 'Añadir turno' : franjasForm.length ? 'Añadir otra franja' : 'Poner un horario' }}
-              </button>
-              <span [class]="ui.ayuda">
-                {{ nuevaCola.esPlantilla ? 'Cada turno crea su propia cola con esta misma configuración: se arma y se lanza sola al empezar el turno y se pausa al terminar.' : franjasForm.length > 1 ? 'Solo llama dentro de cada franja. Entre una y otra la cola espera sola y sigue en la siguiente.' : 'Una fila es un horario. Añade más para llamar en varias franjas del día.' }}
-              </span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div class="flex flex-col gap-1">
-              <span [class]="ui.subetiqueta">Días que llama</span>
-              <div class="flex flex-wrap gap-1" role="group" aria-label="Días que llama">
-                @for (d of diasPermitidos; track d.letra) {
-                  <button type="button" (click)="alternarDia(d.letra)" [attr.aria-pressed]="diaMarcado(d.letra)" [title]="d.nombre" [attr.aria-label]="d.nombre"
-                          class="flex h-[34px] w-[34px] items-center justify-center rounded-lg border text-[12.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb]"
-                          [ngClass]="diaMarcado(d.letra) ? 'border-[#0f172a] bg-[#0f172a] text-white dark:border-white dark:bg-white dark:text-slate-900' : 'border-[#8491a3] bg-white text-[#334155] hover:bg-[#f4f6f9] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'">{{ d.letra }}</button>
-                }
-              </div>
-              <span [class]="ui.ayuda">Vacío = todos los permitidos.</span>
-            </div>
-            <label class="flex flex-col gap-1">
-              <span [class]="ui.subetiqueta">Llamadas a la vez</span>
-              <input type="number" [min]="MIN_SIMULTANEAS" [max]="MAX_SIMULTANEAS" [(ngModel)]="nuevaCola.maxLlamadasSimultaneas"
-                     [placeholder]="MIN_SIMULTANEAS" [class]="ui.campo">
-              <span [class]="ui.ayuda">Las que sostiene a la vez esta cola, de {{ MIN_SIMULTANEAS }} a {{ MAX_SIMULTANEAS }}. Cada cola lleva la suya; no se reparte ningún cupo.</span>
-            </label>
-          </div>
-        </section>
-
-        <!-- 4 · Cómo suena -->
-        <section [class]="ui.tarjeta" class="scroll-mt-5" #paso4>
-          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">4</span> Cómo suena</h3>
-          <label class="flex flex-col gap-1 sm:max-w-[50%]">
-            <span [class]="ui.subetiqueta">Voz y tono</span>
-            <span class="relative block">
-              <select [(ngModel)]="nuevaCola.idTono" [class]="ui.select">
-                @for (t of tonos; track $index) {
-                  <option [ngValue]="t.id">{{ t.nombre }}</option>
-                }
-              </select>
-              <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
-            </span>
-            <span [class]="ui.ayuda">Cómo se presenta y con qué estilo habla. Se configura en Voces y tonos.</span>
-          </label>
-        </section>
-
-        <!-- 5 · Condiciones de negociación: lo que Clara puede ofrecer cuando descuelgan -->
-        <section [class]="ui.tarjeta" class="scroll-mt-5" #paso5>
-          <h3 [class]="ui.tituloPaso"><span [class]="ui.paso">5</span> Condiciones de negociación</h3>
-
-          @if (reglaHeredada) {
-            <p [class]="ui.info + ' !m-0'">
-              <span class="flex pt-px"><lucide-angular name="info" [size]="14" class="block"></lucide-angular></span>
-              <span>Esta cola no tiene condiciones propias: hereda las de su subcartera. Lo que escribas aquí rige <strong>solo para esta cola</strong>.</span>
-            </p>
-          }
-
-          @if (esCastigo) {
-            <div class="flex flex-col gap-2">
-              <span [class]="ui.subetiqueta">Descuentos que entran en esta cola</span>
-              @if (!escalonesCastigo.length) {
-                <p [class]="ui.ayuda + ' !m-0'">Esta subcartera no tiene escalones con datos.</p>
-              }
-              @for (e of escalonesCastigo; track e.campo) {
-                <label class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2563eb]"
-                       [ngClass]="escalonesElegidos.includes(e.campo) ? 'border-[#0f172a] bg-[#f8fafc] dark:border-white dark:bg-slate-800' : 'border-[#d5dbe3] bg-white dark:border-slate-700 dark:bg-slate-900'">
-                  <input type="checkbox" class="h-4 w-4 accent-[#0f172a] dark:accent-white" [checked]="escalonesElegidos.includes(e.campo)" (change)="alternarEscalon(e.campo)">
-                  <span class="text-[13px] font-semibold">{{ e.etiqueta }}</span>
-                  <span class="ml-auto text-[13px] font-bold tabular-nums">≈ S/ {{ e.mediana | number:'1.0-0' }}</span>
-                  <span class="basis-full pl-7 text-[11.5px] tabular-nums text-[#5f6c80] dark:text-slate-400">
-                    {{ e.n | number }} clientes · de {{ e.minimo | number:'1.0-0' }} a {{ e.maximo | number:'1.0-0' }}
-                  </span>
-                </label>
-                @if (escalonesElegidos.includes(e.campo)) {
-                  <div class="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 pl-10">
-                    <label class="flex items-center gap-2">
-                      <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">Días del mes en que se ofrece</span>
-                      <input type="text" inputmode="numeric" placeholder="Todo el mes" maxlength="5"
-                             [ngModel]="diasEscalon[e.campo] || ''" (ngModelChange)="cambiarDiasEscalon(e.campo, $event)"
-                             [class]="ui.campo + ' !w-28'">
-                    </label>
-                    <label class="flex items-center gap-2">
-                      <span class="text-[12px] text-[#5f6c80] dark:text-slate-400">Cuotas máximas</span>
-                      <input type="text" inputmode="numeric" placeholder="Las de la cola" maxlength="2"
-                             [ngModel]="cuotasEscalon[e.campo] || ''" (ngModelChange)="cambiarCuotasEscalon(e.campo, $event)"
-                             [class]="ui.campo + ' !w-28'">
-                    </label>
-                    @if (!diasValidos(diasEscalon[e.campo])) {
-                      <span [class]="ui.error + ' !m-0 basis-full'">Escribe un día o un rango, como 1-7.</span>
-                    }
-                    @if (!cuotasValidas(cuotasEscalon[e.campo])) {
-                      <span [class]="ui.error + ' !m-0 basis-full'">Escribe un número de cuotas del 1 al 48.</span>
-                    }
-                  </div>
-                }
-              }
-              @if (escalonesCastigo.length && !escalonesElegidos.length) {
-                <p [class]="ui.aviso + ' !m-0'">
-                  <span class="flex pt-px"><lucide-angular name="alert-triangle" [size]="14" class="block"></lucide-angular></span>
-                  <span>Sin ningún escalón marcado, Clara no ofrece descuentos: negocia la deuda total en cuotas.</span>
-                </p>
-              }
-              @if (esBanco) {
-                <span [class]="ui.ayuda">
-                  Se ofrecen en este orden, del más caro al más barato. Con días, el descuento solo entra esos días del mes; sin días, todo el mes. Las cuotas de cada descuento mandan sobre las de la cola: en blanco, se usan las de abajo.
-                </span>
-              } @else {
-                <span [class]="ui.ayuda">
-                  Clara los ofrece en este orden, del más caro al más barato. El plazo de cada uno lo fija la política de castigo según su importe —desde 900, cinco meses; 600, cuatro; 500, tres; 400, dos— y no se configura aquí. El pago mínimo es siempre de una sola vez y el mismo día.
-                </span>
-              }
-            </div>
-          } @else {
-            <div class="flex flex-col gap-2">
-              <span [class]="ui.subetiqueta">Descuentos que ofrece Clara, en orden</span>
-              @if (!escalones.length) {
-                <p [class]="ui.ayuda + ' !m-0'">Sin escalones, Clara no ofrece descuentos: negocia la deuda total en cuotas.</p>
-              }
-              @for (e of escalones; track $index; let i = $index) {
-                <div class="flex flex-wrap items-center gap-2.5 rounded-lg border px-3 py-2"
-                     [ngClass]="escalonAplastado(i) ? 'border-[#f1dcae] bg-[#fdf6e7] dark:border-amber-900 dark:bg-amber-950/30' : 'border-[#e6e9ee] bg-white dark:border-slate-800 dark:bg-slate-900'">
-                  <span class="w-6 text-[12.5px] font-bold tabular-nums text-[#5f6c80] dark:text-slate-400">{{ i + 1 }}º</span>
-                  <input type="range" min="1" max="99" step="1" [value]="e" (input)="cambiarEscalon(i, $any($event.target).value)"
-                         class="min-w-[120px] flex-1 accent-[#0f172a] dark:accent-white" [attr.aria-label]="'Descuento del escalón ' + (i + 1)">
-                  <span class="flex items-center gap-1">
-                    <span class="block w-[70px]">
-                      <input type="number" min="1" max="99" step="1" [value]="e" (change)="cambiarEscalon(i, $any($event.target).value)"
-                             [class]="ui.campo" [attr.aria-label]="'Porcentaje del escalón ' + (i + 1)">
-                    </span>
-                    <span class="text-[13px] font-semibold">%</span>
-                  </span>
-                  @if (importeDe(e) !== null) {
-                    <span class="text-[13px] font-bold tabular-nums">→ S/ {{ importeDe(e) | number:'1.0-0' }}</span>
-                    @if (escalonAplastado(i)) {
-                      <span class="text-[11.5px] font-semibold text-[#b45309] dark:text-amber-300" title="El suelo lo dejó en el mismo importe que el escalón anterior, así que Clara no lo dirá">mismo importe</span>
-                    }
-                  }
-                  <span class="ml-auto flex items-center gap-1">
-                    <button type="button" (click)="moverEscalon(i, -1)" [disabled]="i === 0" aria-label="Subir escalón" [class]="ui.botonIcono">↑</button>
-                    <button type="button" (click)="moverEscalon(i, 1)" [disabled]="i === escalones.length - 1" aria-label="Bajar escalón" [class]="ui.botonIcono">↓</button>
-                    <button type="button" (click)="quitarEscalon(i)" aria-label="Quitar este escalón" [class]="ui.botonIconoPeligro">
-                      <lucide-angular name="x" [size]="13" class="block"></lucide-angular>
-                    </button>
-                  </span>
-                </div>
-              }
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" (click)="anadirEscalon()" [disabled]="escalones.length >= 6" [class]="ui.botonSecundario">
-                  <lucide-angular name="plus" [size]="14" class="block"></lucide-angular>
-                  Añadir escalón
-                </button>
-                @if (muestra?.n) {
-                  <span [class]="ui.ayuda">Importes sobre el valor mediano de la subcartera (S/ {{ muestra?.mediana | number:'1.0-0' }} en {{ muestra?.n | number }} clientes), con el pago mínimo ya aplicado.</span>
-                }
-              </div>
-              @if (muestra && !muestra.n) {
-                <p [class]="ui.aviso + ' !m-0'">
-                  <span class="flex pt-px"><lucide-angular name="alert-triangle" [size]="14" class="block"></lucide-angular></span>
-                  <span><strong>{{ nombreCampoBase() }}</strong> no tiene ningún valor en esta subcartera. Clara no podrá calcular ningún descuento sobre ella: la llamada se quedará sin ofertas que hacer.</span>
-                </p>
-              }
-              @if (escalones.length > 1 && escalonesUtiles < escalones.length) {
-                <p [class]="ui.aviso + ' !m-0'">
-                  <span class="flex pt-px"><lucide-angular name="alert-triangle" [size]="14" class="block"></lucide-angular></span>
-                  <span>De {{ escalones.length }} escalones el cliente solo oirá <strong>{{ escalonesUtiles }}</strong>: el pago mínimo aplasta a los demás contra el importe anterior. Baja el mínimo o quita los escalones de más.</span>
-                </p>
-              }
-              @if (errorCurva) {
-                <p [class]="ui.error + ' !m-0'">{{ errorCurva }}</p>
-              }
-              <span [class]="ui.ayuda">Clara abre por el primero y va bajando el importe conforme el cliente rechaza. Un solo escalón es una única oferta: si la rechazan, se cierra.</span>
-            </div>
-          }
-
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            @if (!esCastigo) {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Se descuenta sobre</span>
-                <span class="relative block">
-                  <select [(ngModel)]="reglaCola.campoBase" (ngModelChange)="cargarMuestra()" [class]="ui.select">
-                    @for (c of CAMPOS_BASE; track c.valor) {
-                      <option [ngValue]="c.valor">{{ c.nombre }}</option>
-                    }
-                  </select>
-                  <span [class]="ui.flechaSelect"><lucide-angular name="chevron-down" [size]="12" class="block"></lucide-angular></span>
-                </span>
-                <span [class]="ui.ayuda">La columna sobre la que se calcula el descuento. En cartera propia, el capital.</span>
-              </label>
-            }
-            <label class="flex flex-col gap-1">
-              <span [class]="ui.subetiqueta">Pago mínimo (S/)</span>
-              <input type="number" min="0" step="0.01" [(ngModel)]="reglaCola.pagoMinimo" placeholder="200" [class]="ui.campo">
-              <span [class]="ui.ayuda">Lo menos que se le puede pedir. Si el descuento deja un importe por debajo, se ofrece este.</span>
-            </label>
-            @if (esCastigo && esBanco) {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Plazo máximo para pagar</span>
-                <input type="number" min="0" step="1" [(ngModel)]="reglaCola.diasMaxPago" placeholder="2" [class]="ui.campo">
-                <span [class]="ui.ayuda">Días contados desde hoy para el pago único. 2 = hoy, mañana o pasado.</span>
-              </label>
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Cuotas máximas</span>
-                <input type="number" min="1" step="1" [(ngModel)]="reglaCola.maxCuotasBot" placeholder="18" [class]="ui.campo">
-                <span [class]="ui.ayuda">El fraccionamiento más largo que puede ofrecer el bot.</span>
-              </label>
-            }
-            @if (!esCastigo) {
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Plazo máximo para pagar</span>
-                <input type="number" min="0" step="1" [(ngModel)]="reglaCola.diasMaxPago" placeholder="2" [class]="ui.campo">
-                <span [class]="ui.ayuda">Días contados desde hoy. 2 = hoy, mañana o pasado.</span>
-              </label>
-              <label class="flex flex-col gap-1">
-                <span [class]="ui.subetiqueta">Cuotas máximas</span>
-                <input type="number" min="1" step="1" [(ngModel)]="reglaCola.maxCuotasBot" placeholder="1" [class]="ui.campo">
-                <span [class]="ui.ayuda">En cartera propia es pago único, o sea 1.</span>
-              </label>
-              <label class="flex cursor-pointer items-start gap-2.5 sm:col-span-2">
-                <input type="checkbox" [(ngModel)]="reglaCola.ultimoTramoSoloHoy" class="h-4 w-4 shrink-0 accent-[#0f172a] dark:accent-white">
-                <span class="flex flex-col gap-0.5">
-                  <span class="text-[13px] font-semibold">El mayor descuento, solo pagando hoy</span>
-                  <span [class]="ui.ayuda">El último tramo de la curva deja de aceptarse si el cliente pide pagar otro día.</span>
-                </span>
-              </label>
-            }
-          </div>
-        </section>
-
-        <!-- El enganche es la politica de castigo de Financiera Oh. En el banco no hay
-             cuota inicial —el importe se reparte en partes iguales—, asi que la tarjeta
-             entera se cae: ensenaba condiciones que esa cola no aplica. -->
-        @if (reglasEfectivas && !esBanco) {
-          <div class="flex flex-col gap-1.5 rounded-xl border border-dashed border-[#c5ccd6] px-[18px] py-3.5 dark:border-slate-700">
-            <span [class]="ui.etiqueta">Con qué condiciones puede cerrar</span>
-            <p class="!m-0 text-[13px] leading-relaxed text-[#334155] dark:text-slate-300">
-              Enganche entre el {{ pct(reglasEfectivas.pctPrimeraMin) }} y el {{ pct(reglasEfectivas.pctPrimeraMax) }} del total, con la primera cuota al menos {{ reglasEfectivas.kMinPrimera }} veces cada una de las demás. La primera vence como máximo a {{ reglasEfectivas.diasMaxPrimeraCuota }} días.
-            </p>
-            <p class="!m-0 text-[12px] italic text-[#5f6c80] dark:text-slate-400">Esto no se edita aquí: lo define administración.</p>
-          </div>
-        }
-      </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-[#e6e9ee] bg-white px-6 py-3.5 dark:border-slate-800 dark:bg-slate-900">
-        @if (errorModal) {
-          <p role="alert" [class]="ui.error + ' !m-0 mr-auto flex items-center gap-1.5'">
-            <lucide-angular name="alert-triangle" [size]="14" class="block"></lucide-angular>
-            {{ errorModal }}
-          </p>
-        }
-        <button type="button" (click)="cerrarModalCola()" [class]="ui.botonSecundarioAlto">Cancelar</button>
-        <button type="button" (click)="crearCola()" [class]="ui.botonPrimario"
-                [disabled]="!nuevaCola.nombre || !nuevaCola.idSubcartera || guardandoCola || !!problemaFranjas()">
-          {{ guardandoCola ? 'Guardando…' : (editandoCola ? 'Guardar cambios' : 'Crear ' + etiquetaModal) }}
-        </button>
-      </div>
-    </div>
-    </div>
-  }

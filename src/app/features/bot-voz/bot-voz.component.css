@@ -28,38 +28,55 @@
   animation: avanzar 1s linear infinite;
 }
 
-/* La cola que está discando: fondo apenas verde y una luz inclinada que la cruza de
-   izquierda a derecha, descansa y vuelve. Todo dentro de la tarjeta, que recorta lo que
-   sobra; el borde se deja para el cursor. */
+/* La cola que está discando: fondo apenas verde y luces difusas que se desplazan sin girar.
+   Cada capa va en horizontal y en vertical con ritmos distintos, así el recorrido no se repite
+   en círculo. La tarjeta recorta lo que sobra. */
 .cola-viva {
   position: relative;
   overflow: hidden;
-  background: color-mix(in srgb, #06825E 4%, #fff);
+  isolation: isolate;
+  background: color-mix(in srgb, #06825E 3%, #fff);
 }
-:host-context(.dark) .cola-viva { background: color-mix(in srgb, #34d399 7%, #0f172a); }
+:host-context(.dark) .cola-viva { background: color-mix(in srgb, #34d399 5%, #0f172a); }
+.cola-viva::before,
 .cola-viva::after {
   content: '';
   position: absolute;
-  top: -25%;
-  bottom: -25%;
-  left: -12%;
-  width: 28%;
+  inset: -40%;
+  z-index: -1;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgb(6 130 94 / .18), transparent);
-  animation: luz-cola 3.4s ease-in-out infinite;
+  will-change: transform, translate;
+}
+.cola-viva::before {
+  background: radial-gradient(30% 40% at 25% 45%,rgb(16 185 129 / .17),transparent 70%),
+              radial-gradient(26% 36% at 70% 35%,rgb(52 211 153 / .16),transparent 70%),
+              radial-gradient(22% 30% at 55% 75%,rgb(6 130 94 / .10),transparent 70%);
+  filter: blur(24px);
+  animation: deriva-x 14s ease-in-out infinite alternate, deriva-y 9.5s ease-in-out infinite alternate;
+}
+.cola-viva::after {
+  background: radial-gradient(26% 34% at 35% 65%,rgb(110 231 183 / .18),transparent 70%),
+              radial-gradient(22% 30% at 78% 55%,rgb(20 184 166 / .11),transparent 70%);
+  filter: blur(20px);
+  animation: deriva-x 10s ease-in-out infinite alternate-reverse, deriva-y 12.5s ease-in-out infinite alternate-reverse,
+             respira 7s ease-in-out infinite alternate;
+}
+:host-context(.dark) .cola-viva::before {
+  background: radial-gradient(30% 40% at 25% 45%,rgb(52 211 153 / .15),transparent 70%),
+              radial-gradient(26% 36% at 70% 35%,rgb(16 185 129 / .13),transparent 70%),
+              radial-gradient(22% 30% at 55% 75%,rgb(167 243 208 / .06),transparent 70%);
 }
 :host-context(.dark) .cola-viva::after {
-  background: linear-gradient(90deg, transparent, rgb(52 211 153 / .20), transparent);
+  background: radial-gradient(26% 34% at 35% 65%,rgb(52 211 153 / .12),transparent 70%),
+              radial-gradient(22% 30% at 78% 55%,rgb(45 212 191 / .08),transparent 70%);
 }
 .cola-viva > * { position: relative; z-index: 1; }
-@keyframes luz-cola {
-  0% { transform: translateX(-180%) skewX(-16deg); }
-  60%, 100% { transform: translateX(460%) skewX(-16deg); }
-}
+@keyframes deriva-x { from { translate: -16% 0; } to { translate: 16% 0; } }
+@keyframes deriva-y { from { transform: translateY(-12%); } to { transform: translateY(12%); } }
+@keyframes respira { from { opacity: .6; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .aparecer, .deslizar, .fundir, .barra-viva, .cola-viva::after { animation: none; }
-  .cola-viva::after { display: none; }
+  .aparecer, .deslizar, .fundir, .barra-viva, .cola-viva::before, .cola-viva::after { animation: none; }
 }
 
 @keyframes barrido { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
@@ -134,7 +151,7 @@
   background: conic-gradient(var(--ok) calc(var(--v) * 1%), var(--muted) 0);
 }
 .aro::after { content: ''; position: absolute; inset: .4375rem; border-radius: 50%; background: var(--card); }
-.cola-viva .aro::after { background: color-mix(in srgb, #06825E 4%, var(--card)); }
+.cola-viva .aro::after { background: color-mix(in srgb, #06825E 3%, var(--card)); }
 .aro-txt { position: absolute; left: 0; width: 3.5rem; text-align: center; pointer-events: none; font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .aro-datos { margin: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
 .aro-datos > div { display: flex; justify-content: space-between; gap: .5rem; }
@@ -161,5 +178,5 @@
 @media (prefers-reduced-motion: reduce) { .cola-viva .prog > i { animation: none; } }
 
 /* `.cola` y `.mini` pintan el fondo de tarjeta; la viva lo tiñe por encima. */
-.cola.cola-viva, .mini.cola-viva { background: color-mix(in srgb, #06825E 4%, var(--card)); }
-:host-context(.dark) .cola.cola-viva, :host-context(.dark) .mini.cola-viva { background: color-mix(in srgb, #34d399 7%, var(--card)); }
+.cola.cola-viva, .mini.cola-viva { background: color-mix(in srgb, #06825E 3%, var(--card)); }
+:host-context(.dark) .cola.cola-viva, :host-context(.dark) .mini.cola-viva { background: color-mix(in srgb, #34d399 5%, var(--card)); }

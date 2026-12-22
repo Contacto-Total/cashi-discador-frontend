@@ -2,7 +2,6 @@ import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChi
 import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { A11yModule } from '@angular/cdk/a11y';
 import { LucideAngularModule } from 'lucide-angular';
 import { ReglasNegociacionComponent } from '../../maintenance/components/reglas-negociacion/reglas-negociacion.component';
 import { BotonDirective } from '../../shared/ui/boton.directive';
@@ -177,7 +176,7 @@ export const CLASES = {
 @Component({
   selector: 'app-bot-voz',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, A11yModule, ReglasNegociacionComponent,
+  imports: [CommonModule, FormsModule, LucideAngularModule, ReglasNegociacionComponent,
             BotonDirective, ComboboxComponent, NombrePropioPipe, PageHeaderComponent, PanelSubcarterasComponent, TarjetaDirective],
   host: { class: 'cashi-pantalla @container/bot flex min-h-0 flex-1 flex-col gap-3' },
   templateUrl: './bot-voz.component.html',
@@ -226,6 +225,95 @@ export class BotVozComponent implements OnInit, OnDestroy {
     { valor: 'LEVANTAMIENTO', titulo: 'Levantar una promesa rota',
       ayuda: 'Ofrece revivir la promesa pagando la cuota vencida; no negocia el monto.' },
   ] as const;
+
+  // ----- Formulario de cola y de plantilla -----
+
+  readonly INP_FORM = 'h-[2.375rem] min-w-0 rounded-md border border-input bg-background px-[.625rem] text-[.875rem] text-foreground outline-none '
+    + 'focus:border-ring focus:ring-[3px] focus:ring-ring/30 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
+  readonly ETQ_FORM = 'text-[.75rem] font-medium whitespace-nowrap text-foreground/80';
+  /** Como en las campañas: 0 = todos los teléfonos del cliente. */
+  readonly OPCIONES_TELEFONOS = [
+    { valor: 1, etiqueta: '1' }, { valor: 2, etiqueta: '2' }, { valor: 3, etiqueta: '3' }, { valor: 0, etiqueta: 'Todos' },
+  ];
+
+  get textoTelefonos(): string {
+    const n = this.nuevaCola.maxTelefonosPorCliente ?? 1;
+    return n === 0 ? 'Todos sus números' : n === 1 ? 'Solo el mejor número' : `Los ${n} mejores números`;
+  }
+  readonly FILA_FILTRO = 'grid grid-cols-[11rem_minmax(0,1fr)_auto] items-center gap-4 rounded-[.625rem] border border-border bg-card py-[.625rem] pr-2 pl-[.875rem]';
+  readonly OPCIONES_PRODUCTO: ReadonlyArray<{ valor: 'UNO' | 'VARIOS' | null; texto: string; clave: 'TODOS' | 'UNO' | 'VARIOS' }> = [
+    { valor: null, texto: 'Todos', clave: 'TODOS' },
+    { valor: 'UNO', texto: 'Con un producto', clave: 'UNO' },
+    { valor: 'VARIOS', texto: 'Con varios productos', clave: 'VARIOS' },
+  ];
+
+  /** Lo primero que falta para poder guardar; vacío si está completo. */
+  get faltaForm(): string {
+    if (!this.nuevaCola.nombre?.trim()) return 'Falta el nombre';
+    if (!this.nuevaCola.idSubcartera) return 'Falta la subcartera';
+    if (!this.objetivo) return 'Falta qué hace';
+    if (this.problemaFranjas()) return 'Revisa el horario';
+    return '';
+  }
+
+  estadoFiltro(campo: any): string {
+    if (this.esRango(campo)) {
+      const r = this.rangos[campo.codigo];
+      return r?.desde || r?.hasta ? 'Solo en el rango' : 'Entran todos';
+    }
+    const n = this.marcadosDe(campo.codigo);
+    return n ? `${n} de ${campo.valores?.length ?? 0} marcados` : 'Entran todos';
+  }
+
+  private static readonly DIA_LARGO: Record<string, string> = {
+    L: 'lunes', M: 'martes', X: 'miércoles', J: 'jueves', V: 'viernes', S: 'sábado', D: 'domingo',
+  };
+
+  /** «Ventana legal de lunes a viernes, 08:00 a 20:00», con los días de la configuración. */
+  get textoVentanaLegal(): string {
+    const d = this.diasPermitidos;
+    const dias = !d.length ? ''
+      : d.length === 1 ? ` el ${BotVozComponent.DIA_LARGO[d[0].letra]}`
+      : ` de ${BotVozComponent.DIA_LARGO[d[0].letra]} a ${BotVozComponent.DIA_LARGO[d[d.length - 1].letra]}`;
+    return `Ventana legal${dias}, ${this.topeHoraInicio} a ${this.topeHoraFin}`;
+  }
+
+  /**
+   * Fija cliente, cartera y subcartera del formulario. Se usa al abrirlo, con lo que esté
+   * elegido arriba, y al elegir en el panel. Las listas son las completas: una cola nueva
+   * puede ser de una subcartera que todavía no tiene ninguna.
+   */
+  private ambitoDelForm(idInquilino: number | null | undefined, idCartera: number | null | undefined,
+                        idSubcartera: number | null | undefined): void {
+    this.idInquilinoSel = idInquilino ?? 0;
+    this.idCarteraSel = 0;
+    this.carteras = [];
+    this.subcarteras = [];
+    this.nuevaCola.idSubcartera = undefined as any;
+    this.porProducto = false;
+    this.olvidarFiltros();
+    if (!idInquilino) return;
+    const pedido = this.nuevaCola;
+    this.svc.getCarteras(idInquilino).subscribe({
+      next: (c) => {
+        if (this.nuevaCola !== pedido || this.idInquilinoSel !== idInquilino) return;
+        this.carteras = c || [];
+        if (!idCartera || !this.carteras.some((x) => x.id === idCartera)) return;
+        this.idCarteraSel = idCartera;
+        this.svc.getSubcarteras(idCartera).subscribe({
+          next: (s) => {
+            if (this.nuevaCola !== pedido || this.idCarteraSel !== idCartera) return;
+            this.subcarteras = s || [];
+            if (!idSubcartera || !this.subcarteras.some((x) => x.id === idSubcartera)) return;
+            this.nuevaCola.idSubcartera = idSubcartera;
+            this.alElegirSubcartera();
+          },
+          error: () => this.flash('No se pudieron cargar las subcarteras', true),
+        });
+      },
+      error: () => this.flash('No se pudieron cargar las carteras', true),
+    });
+  }
 
   /** Pestaña: pulsar la que ya está abierta no hace nada. `abrir` la trataba como ida y vuelta.
    *  Con una cola abierta, cualquier pestaña (Colas incluida) cierra antes su vista. */
@@ -614,13 +702,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * cuando la cola ya se termino, porque nada lo apaga solo. Sin mirar la cola,
    * la cabecera decia "discando" indefinidamente.
    */
-  get estadoBot(): string {
-    // Sale de las COLAS, no de `bot_config.activo`. Ese flag dejo de gobernar el
-    // discado y la cabecera decia "Detenido" con colas marcando.
-    const discando = this.colas.filter((c) => c.estaDiscando).length;
-    if (!discando) return 'Ninguna cola discando';
-    return `${discando} cola${discando > 1 ? 's' : ''} discando`;
+  /** Colas a la vista que están marcando ahora; sale de las colas, no de `bot_config.activo`. */
+  get colasDiscando(): number {
+    return this.colasVisibles.filter((c) => c.estaDiscando).length;
   }
+
 
   /** Solo las llamadas completadas tienen reproductor y descarga en la ficha. */
   completada(s: BotSesion): boolean {
@@ -2055,7 +2141,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       idTono: null, horaInicio: null, horaFin: null, diasSemana: null,
       maxLlamadasSimultaneas: null,
       intentosMaximos: 1, diasAnticipacion: 0, maxDiasVencida: 1,
-      filtroProductos: null,
+      filtroProductos: null, maxTelefonosPorCliente: 1,
     };
   }
 
@@ -2122,8 +2208,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return BotVozComponent.SEMANA.filter((d) => deja.includes(d.letra));
   }
 
+  /** Sin días guardados llama todos los de la ventana: se pintan todos marcados. */
   diaMarcado(letra: string): boolean {
-    return this.letras(this.nuevaCola.diasSemana).includes(letra);
+    const puestos = this.letras(this.nuevaCola.diasSemana);
+    return puestos.length ? puestos.includes(letra) : this.diasPermitidos.some((d) => d.letra === letra);
   }
 
   /**
@@ -2134,7 +2222,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * mañana la ventana cambia, que es justo lo que hereda evita.
    */
   alternarDia(letra: string): void {
-    const puestos = new Set(this.letras(this.nuevaCola.diasSemana));
+    const guardados = this.letras(this.nuevaCola.diasSemana);
+    const puestos = new Set(guardados.length ? guardados : this.diasPermitidos.map((d) => d.letra));
     if (puestos.has(letra)) puestos.delete(letra); else puestos.add(letra);
     const elegidos = this.diasPermitidos.filter((d) => puestos.has(d.letra)).map((d) => d.letra);
     this.nuevaCola.diasSemana =
@@ -2384,6 +2473,13 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** Elegir en el panel fija la cascada completa; 0 («General») la suelta. */
   elegirSubPanel(id: number): void {
+    // Con el formulario abierto, el panel elige la subcartera de la cola; al editar está fija.
+    if (this.modalCola) {
+      if (this.editandoCola) return;
+      const c = id ? [...this.colas, ...this.plantillas].find((x) => x.idSubcartera === id) : undefined;
+      this.ambitoDelForm(c?.idInquilino, c?.idCartera, c ? id : null);
+      return;
+    }
     if (!id) {
       this.alCambiarInquilino(null);
       return;
@@ -2517,8 +2613,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     }
     if (this.colaEnDetalle) return `Cola ${this.colaEnDetalle.nombre}`;
     const n = this.colasVisibles.length;
-    const clientes = this.colasVisibles.reduce((a, c) => a + this.totalDe(c), 0);
-    return `${n} ${n === 1 ? 'cola' : 'colas'} · ${this.miles(clientes)} clientes en total`;
+    const d = this.colasDiscando;
+    return `${n} ${n === 1 ? 'cola' : 'colas'} · ${d ? `${d} discando` : 'ninguna discando'}`;
   }
 
   /** Elegir un nivel suelta los de debajo: una cartera de otro cliente no puede
@@ -2570,6 +2666,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.subcarteras = [];
     this.idCarteraSel = 0;
     this.nuevaCola.idSubcartera = undefined as any;
+    this.olvidarFiltros();
     if (!this.idInquilinoSel) return;
     this.svc.getCarteras(this.idInquilinoSel).subscribe({
       next: (c) => (this.carteras = c || []),
@@ -2589,6 +2686,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private cargarPorProducto(idSubcartera: number): void {
     this.porProducto = false;
     this.nuevaCola.filtroProductos = null;
+    this.conteoProductos = undefined;
     this.svc.getPorProducto(idSubcartera).subscribe({
       next: (r) => (this.porProducto = !!r?.porProducto),
       error: () => (this.porProducto = false),
@@ -2638,8 +2736,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.errorCurva = '';
     this.escalones = [];
     this.muestra = null;
+    // Como en el artifact: la primera voz activa, para no dejar la lista en blanco.
+    this.nuevaCola.idTono = this.tonos.find((t) => t.activo !== false)?.id ?? null;
     this.modalCola = true;
     this.cargarSubcarteras();
+    this.ambitoDelForm(this.filtroInquilino, this.filtroCartera, this.filtroSubcartera);
   }
 
   cerrarModalCola(): void {
@@ -2657,7 +2758,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   editarCola(c: BotCola): void {
     this.editandoCola = c.id;
-    this.nuevaCola = { ...c };
+    this.nuevaCola = { ...c, maxTelefonosPorCliente: c.maxTelefonosPorCliente ?? 1 };
     const tramos = this.tramosDe(c);
     this.franjasForm = tramos.length ? tramos
       : (c.horaInicio || c.horaFin)
@@ -2672,6 +2773,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
     // otra cartera, con las filas de la anterior dentro. Para eso se borra y se crea.
     if (c.idSubcartera) this.verEfectivas(c.idSubcartera);
     if (c.id) this.cargarReglaDeCola(c.id);
+    // Si la subcartera va por producto, sin tocar el filtro que la cola ya tiene guardado.
+    this.porProducto = false;
+    this.conteoProductos = undefined;
+    if (c.idSubcartera) {
+      this.svc.getPorProducto(c.idSubcartera).subscribe({
+        next: (r) => (this.porProducto = !!r?.porProducto),
+        error: () => (this.porProducto = false),
+      });
+    }
 
     // Los filtros guardados se pintan como marcados: editar parte de lo que hay, no de
     // cero. El catalogo de campos y las marcas llegan por separado y en el orden que
@@ -3258,6 +3368,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.cargandoValores = false;
     this.entran = undefined;
     this.errorPreview = '';
+    this.conteoRango = {};
     clearTimeout(this.timerPreview);
   }
 
@@ -3352,6 +3463,16 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return grupos;
   }
 
+  /** Los campos que se pueden añadir, para el buscador: por grupo y con cómo se filtran. */
+  opcionesCampos(): OpcionCombobox[] {
+    return this.camposDisponibles().map((c) => ({
+      valor: c.codigo,
+      etiqueta: c.etiqueta,
+      grupo: c.grupo || 'Campos de la cartera',
+      ayuda: this.esRango(c) ? (c.tipo === 'FECHA' ? 'Rango de fechas' : 'Rango') : `${c.valores} valores`,
+    }));
+  }
+
   agregarFiltro(): void {
     const campo = this.campos.find((c) => c.codigo === this.campoAAgregar);
     if (!campo) return;
@@ -3361,6 +3482,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       if (!this.agregados.some((a) => a.codigo === campo.codigo)) {
         this.agregados.push({ ...campo, valores: [] });
         this.rangos[campo.codigo] = { desde: '', hasta: '' };
+        this.recontarValores();
       }
     } else {
       this.cargarValores(campo);
@@ -3403,13 +3525,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (this.enCurso.has(campo.codigo)) return;
     this.enCurso.add(campo.codigo);
     this.cargandoValores = true;
-    this.svc.getValoresDeCampo(this.idInquilinoSel, this.idCarteraSel, sub, campo.codigo).subscribe({
+    this.svc.getValoresDeCampo(this.idInquilinoSel, this.idCarteraSel, sub, campo.codigo,
+                               this.filtrosDeLoMarcado(), this.nuevaCola.filtroProductos ?? null).subscribe({
       next: (vs) => {
         this.enCurso.delete(campo.codigo);
         this.cargandoValores = this.enCurso.size > 0;
         if (this.camposDe !== sub) return;                   // llegó tarde: otra subcartera
         if (this.agregados.some((a) => a.codigo === campo.codigo)) return;
         this.agregados.push({ ...campo, valores: vs || [] });
+        this.recontarValores();
       },
       error: () => {
         this.enCurso.delete(campo.codigo);
@@ -3457,6 +3581,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * importa el último. Lo llaman los objetivos, el ritmo y cada casilla de filtro.
    */
   recalcular(): void {
+    this.recontarValores();
     this.entran = undefined;
     this.errorPreview = '';
     clearTimeout(this.timerPreview);
@@ -3489,6 +3614,56 @@ export class BotVozComponent implements OnInit, OnDestroy {
           this.entran = r.entran ?? 0;
         },
         error: () => { this.calculando = false; this.errorPreview = 'No se pudo calcular'; },
+      });
+    }, 500);
+  }
+
+  private timerValores?: any;
+
+  /** Cuántos entran con cada alcance de productos, dentro del objetivo elegido. */
+  conteoProductos?: { TODOS: number; UNO: number; VARIOS: number };
+
+  /**
+   * Vuelve a contar los valores de cada filtro en cascada, de arriba hacia abajo: el
+   * objetivo, luego "A qué clientes llama" y luego cada filtro con los que tiene encima,
+   * así lo marcado en uno suma lo que muestra el siguiente y cuadra con "entran". Una
+   * sola petición para todos. Los valores no cambian de orden ni desaparecen: uno que
+   * se queda sin clientes pasa a 0.
+   */
+  /** Clientes que deja pasar cada filtro por rango, en cascada como los valores. */
+  conteoRango: Record<string, number> = {};
+
+  private recontarValores(): void {
+    clearTimeout(this.timerValores);
+    const sub = this.camposDe;
+    if (!sub || !this.idInquilinoSel || !this.idCarteraSel) return;
+    const contar = this.agregados.filter((a) => a.valores?.length).map((a) => a.codigo);
+    const rangos = this.agregados.filter((a) => this.esRango(a)).map((a) => a.codigo);
+    if (!contar.length && !rangos.length && !this.porProducto) return;
+    this.timerValores = setTimeout(() => {
+      this.svc.getValoresEnCascada(sub, {
+        idCola: this.editandoCola ?? null,
+        idInquilino: this.idInquilinoSel,
+        idCartera: this.idCarteraSel,
+        objetivos: this.objetivosMarcados(),
+        diasAnticipacion: this.nuevaCola.diasAnticipacion,
+        maxDiasVencida: this.nuevaCola.maxDiasVencida,
+        filtroProductos: this.nuevaCola.filtroProductos ?? null,
+        orden: this.agregados.map((a) => a.codigo),
+        contar,
+        rangos,
+        filtros: this.filtrosDeLoMarcado(),
+      }).subscribe({
+        next: (r) => {
+          if (this.camposDe !== sub) return;                     // llegó tarde: otra subcartera
+          this.conteoProductos = r?.productos;
+          this.conteoRango = r?.rangos || {};
+          for (const [codigo, vs] of Object.entries(r?.campos || {})) {
+            const n = new Map(vs.map((v) => [String(v.valor), v.n]));
+            const actual = this.agregados.find((x) => x.codigo === codigo);
+            if (actual) actual.valores = actual.valores.map((v: any) => ({ ...v, n: n.get(String(v.valor)) ?? 0 }));
+          }
+        },
       });
     }, 500);
   }
@@ -3759,6 +3934,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
       },
       error: () => { this.cargandoTurnos = false; this.flash('No se pudo cargar la transcripción', true); },
     });
+    // Como en speech: el audio se baja al abrir la ficha y el play lo encuentra listo.
+    if (this.completada(s)) this.prepararAudioLl();
   }
   cerrarDetalle(): void {
     this.pararAudioLl(true);
@@ -3796,7 +3973,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private turnosActivos: number[] = [];
 
   get durLl(): number { return this.durAudioLl || this.sesionAbierta?.duracionSeg || 0; }
-  get avanceLl(): number { return this.durLl ? Math.min(100, (this.posLl / this.durLl) * 100) : 0; }
   get velocidadLlTexto(): string { return `${this.velLl.toLocaleString('es-PE')}×`; }
 
   /** Los turnos que se ven: todos, o los que tienen el texto buscado. */
@@ -3874,6 +4050,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     const ir = (x: number): void => {
       const r = riel.getBoundingClientRect(), p = Math.max(0, Math.min(1, (x - r.left) / r.width));
       this.posLl = p * this.durLl;
+      this.pintarBarraLl(this.posLl);
       this.prepararAudioLl(() => { this.audioLl!.currentTime = p * this.durLl; this.sigueLl = true; });
     };
     ir(ev.clientX);
@@ -3888,13 +4065,16 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (this.turnoSonando >= 0) this.centrarTurno(this.turnoSonando);
   }
 
-  /** El audio se pide al primer play y no al abrir: casi todas las llamadas se miran sin escucharlas. */
+  /**
+   * Baja el audio entero una sola vez y aplica en orden lo que se pidió mientras llegaba.
+   * Sin `luego` es la precarga al abrir la ficha: no muestra la ruedita ni avisa si falla;
+   * el play vuelve a pedirlo y ahí sí avisa.
+   */
   private prepararAudioLl(luego?: () => void): void {
     if (this.audioLl) { luego?.(); return; }
-    if (luego) this.pendientesLl.push(luego);
+    if (luego) { this.pendientesLl.push(luego); this.cargandoAudioLl = true; }
     const s = this.sesionAbierta;
     if (this.descargaLl || !s?.duracionSeg) return;
-    this.cargandoAudioLl = true;
     this.descargaLl = this.svc.descargarGrabacion(s.uuidLlamada).subscribe({
       next: (blob) => {
         this.descargaLl = undefined;
@@ -3905,7 +4085,13 @@ export class BotVozComponent implements OnInit, OnDestroy {
         a.addEventListener('play', () => { this.sonandoLl = true; this.pintarMientrasSuenaLl(a); });
         a.addEventListener('pause', () => { this.sonandoLl = false; cancelAnimationFrame(this.cuadroLl); });
         a.addEventListener('ended', () => { this.sonandoLl = false; cancelAnimationFrame(this.cuadroLl); });
-        a.addEventListener('timeupdate', () => this.alAvanzarLl(a.currentTime));
+        // Fuera de Angular: cada timeupdate revisaba la pantalla entera cuatro veces por segundo.
+        this.zona.runOutsideAngular(() => {
+          a.addEventListener('timeupdate', () => {
+            if (Math.floor(a.currentTime) !== Math.floor(this.posLl)) this.zona.run(() => this.alAvanzarLl(a.currentTime));
+          });
+          a.addEventListener('seeked', () => { this.pintarBarraLl(a.currentTime); this.zona.run(() => this.alAvanzarLl(a.currentTime)); });
+        });
         a.addEventListener('loadedmetadata', () => { if (Number.isFinite(a.duration) && a.duration > 0) this.durAudioLl = a.duration; });
         this.audioLl = a;
         const acciones = this.pendientesLl;
@@ -3915,8 +4101,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
       error: () => {
         this.descargaLl = undefined;
         this.cargandoAudioLl = false;
+        if (this.pendientesLl.length) this.flash('No se encontró la grabación de esta llamada', true);
         this.pendientesLl = [];
-        this.flash('No se encontró la grabación de esta llamada', true);
       },
     });
   }
@@ -3926,10 +4112,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     cancelAnimationFrame(this.cuadroLl);
     this.zona.runOutsideAngular(() => {
       const paso = (): void => {
-        const t = a.currentTime, p = this.durLl ? Math.min(100, (t / this.durLl) * 100) : 0;
-        const barra = document.getElementById('au-ll-i'), bola = document.getElementById('au-ll-b');
-        if (barra) barra.style.width = p + '%';
-        if (bola) bola.style.left = p + '%';
+        const t = a.currentTime;
+        this.pintarBarraLl(t);
         for (const i of this.turnosActivos) {
           const ini = this.iniTurnos[i] ?? 0;
           document.getElementById('tl-' + i)?.style.setProperty('--k', Math.max(0, Math.min(1, (t - ini) / ((this.finTurno(i) - ini) || 1))) * 100 + '%');
@@ -3940,6 +4124,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
       };
       this.cuadroLl = requestAnimationFrame(paso);
     });
+  }
+
+  /** La barra y la bolita las mueve solo el código: con un binding, Angular las devolvía atrás en cada revisión. */
+  private pintarBarraLl(t: number): void {
+    const p = this.durLl ? Math.min(100, (t / this.durLl) * 100) : 0;
+    const barra = document.getElementById('au-ll-i'), bola = document.getElementById('au-ll-b');
+    if (barra) barra.style.width = p + '%';
+    if (bola) bola.style.left = p + '%';
   }
 
   private alAvanzarLl(t: number): void {
@@ -3977,6 +4169,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.durAudioLl = 0;
     this.turnoSonando = -1;
     this.turnosActivos = [];
+    this.pintarBarraLl(0);
   }
 
   // ----- Cola -----

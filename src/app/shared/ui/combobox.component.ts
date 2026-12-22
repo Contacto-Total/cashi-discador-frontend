@@ -87,7 +87,8 @@ const normalizar = (s: string | undefined) => (s ?? '').normalize('NFD').replace
                 <span class="grid size-6 flex-none place-items-center rounded-md text-muted-foreground" [ngClass]="f.indice === foco() ? 'bg-card' : 'bg-muted'">
                   <lucide-angular [name]="f.opcion.icono" [size]="14" class="flex"></lucide-angular>
                 </span>
-              } @else {
+              } @else if (!boton()) {
+                <!-- Con botón no hay opción elegida: sin ✓, el texto no lleva sangría. -->
                 <lucide-angular name="check" [size]="16" class="flex flex-none text-(--ok)" [ngClass]="f.opcion.valor === (valor() ?? '') ? 'opacity-100' : 'opacity-0'"></lucide-angular>
               }
               <span class="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{{ f.opcion.etiqueta }}</span>

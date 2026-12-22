@@ -91,6 +91,8 @@ export interface BotCola {
   intentosMaximos?: number | null;
   diasAnticipacion?: number | null;
   maxDiasVencida?: number | null;
+  /** Teléfonos de cada cliente que entran en la cola; 0 = todos. */
+  maxTelefonosPorCliente?: number | null;
   /**
    * A cuántos productos llama: vacío = a todos, UNO = solo al cliente con una deuda en
    * la cartera, VARIOS = solo al que tiene dos o más.
@@ -545,12 +547,32 @@ export class BotVozService {
       { params: { idInquilino, idCartera, campo } });
   }
 
-  /** Los valores de un campo. Se piden al añadir ese filtro, no al abrir la pantalla. */
+  /**
+   * Los valores de un campo, contados con los demás filtros puestos, como la lista de
+   * un filtro de Excel. El backend ignora el filtro del propio campo.
+   */
   getValoresDeCampo(idInquilino: number, idCartera: number, idSubcartera: number,
-                    campo: string): Observable<any[]> {
-    return this.http.get<any[]>(
+                    campo: string, filtros: BotColaFiltro[] = [],
+                    filtroProductos: string | null = null): Observable<any[]> {
+    return this.http.post<any[]>(
       `${this.apiUrl}/subcarteras/${idSubcartera}/campos/${encodeURIComponent(campo)}/valores`,
-      { params: { idInquilino, idCartera } });
+      { idInquilino, idCartera, filtroProductos, filtros });
+  }
+
+  /**
+   * Los conteos de los filtros en cascada: objetivo, alcance de productos y cada filtro
+   * en el orden de `orden`, contando con los que tiene encima. `contar` son los campos
+   * de los que hacen falta los valores (los de rango no tienen lista).
+   */
+  getValoresEnCascada(idSubcartera: number, req: {
+    idCola?: number | null; idInquilino: number; idCartera: number;
+    objetivos: string; diasAnticipacion?: number | null; maxDiasVencida?: number | null;
+    filtroProductos?: 'UNO' | 'VARIOS' | null;
+    orden: string[]; contar: string[]; rangos: string[]; filtros: BotColaFiltro[];
+  }): Observable<{ productos?: { TODOS: number; UNO: number; VARIOS: number };
+                   campos?: Record<string, { valor: string; n: number }[]>;
+                   rangos?: Record<string, number> }> {
+    return this.http.post<any>(`${this.apiUrl}/subcarteras/${idSubcartera}/valores-cascada`, req);
   }
 
   /**

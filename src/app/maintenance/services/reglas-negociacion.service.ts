@@ -53,7 +53,7 @@ export interface SubcarteraMontos {
 @Injectable({ providedIn: 'root' })
 export class ReglasNegociacionService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = `${environment.apiUrl}/bot`;
+  private readonly apiUrl = `${environment.apiUrl}/bot-admin`;
 
   getReglas(idSubcartera: number, idInquilino: number, idCartera: number): Observable<ReglasSubcartera> {
     return this.http.get<ReglasSubcartera>(`${this.apiUrl}/subcarteras/${idSubcartera}/reglas-negociacion`,
