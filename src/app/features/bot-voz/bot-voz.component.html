@@ -442,7 +442,7 @@
                 <div><dt>Horario</dt><dd>{{ textoHorario(sel) }}</dd></div>
                 <div><dt>Intentos</dt><dd>{{ sel.intentosMaximos ?? '—' }} por cliente</dd></div>
                 @if (sel.maxLlamadasSimultaneas) {
-                  <div><dt>A la vez</dt><dd>{{ sel.maxLlamadasSimultaneas }} {{ sel.maxLlamadasSimultaneas === 1 ? 'llamada' : 'llamadas' }}</dd></div>
+                  <div><dt>Intensidad</dt><dd>{{ sel.maxLlamadasSimultaneas }} a la vez</dd></div>
                 }
               </dl>
               @if (descartesDe(sel).length) {
@@ -544,7 +544,7 @@
               @if (modoColas === 'rejilla') {
                 <div class="rej-colas">
                   @for (c of colasPagina; track c.id; let i = $index) {
-                    <article class="mini aparecer" [style.animation-delay.ms]="i * 30" [ngClass]="{ 'cola-viva': estadoCola(c).clase === 'st-discando' }">
+                    <article class="mini aparecer" [style.animation-delay.ms]="i * 30" [ngClass]="lucesCola(c)">
                       <div class="mini-cab">
                         <span [class]="pillEstado(c)" [title]="estadoCola(c).ayuda">{{ estadoCola(c).texto }}</span>
                         @if (puede('INICIAR')) {
@@ -597,7 +597,7 @@
 
         <!-- Una cola en lista: quién es y sus acciones; abajo cuándo llama y cuánto lleva. -->
         <ng-template #filaCola let-c let-i="i">
-          <article class="cola aparecer" [style.animation-delay.ms]="i * 30" [ngClass]="{ 'cola-viva': estadoCola(c).clase === 'st-discando' }">
+          <article class="cola aparecer" [style.animation-delay.ms]="i * 30" [ngClass]="lucesCola(c)">
             <div class="cola-cab">
               <div class="cola-id">
                 <b>{{ c.nombre }}</b>
@@ -637,11 +637,14 @@
               </div>
             </div>
             <div class="cola-cuerpo">
-              <dl class="cola-datos">
+              <dl class="cola-datos tres">
                 <div><dt>Horario</dt><dd>{{ textoHorario(c) }}</dd></div>
                 <div><dt>Voz</dt><dd>{{ nombreTono(c.idTono) }}</dd></div>
                 <div><dt>Objetivo</dt><dd>{{ objetivoTexto(c) }}</dd></div>
-                <div><dt>Intentos</dt><dd>{{ c.intentosMaximos ?? '—' }}{{ c.maxLlamadasSimultaneas ? ' · ' + c.maxLlamadasSimultaneas + ' a la vez' : '' }}</dd></div>
+                <div><dt>Intentos</dt><dd>{{ c.intentosMaximos ?? '—' }} por cliente</dd></div>
+                @if (c.maxLlamadasSimultaneas) {
+                  <div><dt>Intensidad</dt><dd>{{ c.maxLlamadasSimultaneas }} a la vez</dd></div>
+                }
               </dl>
               <div class="cola-avance">
                 @if (totalDe(c)) {
@@ -1088,7 +1091,7 @@
           <!-- Las voces: cómo se presenta cada una y dónde se usa. Editar abre su ficha. -->
           <section class="flex flex-col gap-3">
             @for (t of tonosVisibles; track t.id ?? $index; let i = $index) {
-              <article class="aparecer flex flex-col gap-3.5 rounded-xl border border-[#e6e9ee] bg-white px-5 py-4 transition-[border-color,box-shadow] duration-200 hover:border-[#06825E] hover:shadow-[0_10px_22px_-14px_rgba(15,23,42,0.4)] motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500"
+              <article class="aparecer flex flex-col gap-3.5 rounded-xl border border-border bg-card px-5 py-4 transition-[border-color,box-shadow] duration-200 hover:border-[#06825E] hover:shadow-[0_10px_22px_-14px_rgba(15,23,42,0.4)] motion-reduce:transition-none dark:hover:border-[#34d399]"
                        [style.animation-delay.ms]="i * 30">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="flex min-w-0 flex-col gap-1">
@@ -1107,7 +1110,7 @@
                     </button>
                   </div>
                 </div>
-                <div class="flex flex-col gap-2.5 border-t border-[#eef1f5] pt-3.5 dark:border-slate-800">
+                <div class="flex flex-col gap-2.5 border-t border-border pt-3.5">
                   <dl class="m-0! grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-x-6 gap-y-2 text-[.8125rem]">
                     <div class="flex gap-2"><dt class="text-muted-foreground">Tono</dt><dd class="m-0! font-semibold">{{ estiloDe(t) }}</dd></div>
                     <div class="flex gap-2"><dt class="text-muted-foreground">En uso</dt><dd class="m-0! font-semibold">{{ usoDeTono(t).colas }} {{ usoDeTono(t).colas === 1 ? 'cola' : 'colas' }}</dd></div>

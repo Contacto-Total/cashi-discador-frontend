@@ -1954,14 +1954,26 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  /** Las colas que se pintan. NO ordena: el orden llega hecho de `GET /colas`. */
+  /** Las colas que se pintan. Sobre el orden de `GET /colas` sube primero las que marcan y
+   *  luego las activas que esperan su horario; el resto conserva el orden del backend. */
   get colasVisibles(): BotCola[] {
     const q = this.busquedaCola.trim().toLowerCase();
+    const peso = (c: BotCola) => this.estadoCola(c).clase === 'st-discando' ? 0 : this.esperaHorario(c) ? 1 : 2;
     return this.colas.filter((c) => {
       if (!this.enCartera(c)) return false;
       if (!q) return true;
       return (c.nombre || '').toLowerCase().includes(q);
-    });
+    }).map((c) => ({ c, p: peso(c) })).sort((a, b) => a.p - b.p).map((x) => x.c);
+  }
+
+  /** Activa pero fuera de su horario o en día no laborable: no marca, pero arrancará sola. */
+  esperaHorario(c: BotCola): boolean {
+    return !!c.estaDiscando && !this.dentroDeHorario(c);
+  }
+
+  /** Las luces de la tarjeta: verdes si marca, azules si espera su horario. */
+  lucesCola(c: BotCola): Record<string, boolean> {
+    return { 'cola-viva': this.estadoCola(c).clase === 'st-discando', 'cola-espera': this.esperaHorario(c) };
   }
 
   /** Rehace los tres desplegables. Solo cambia el array si cambió lo que ofrece: las
