@@ -120,14 +120,14 @@
             <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Cuota mínima en soles</span>
             <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">S/.</i>
               <input type="text" inputmode="numeric" [value]="minSoles()" (input)="minSoles.set($any($event.target).value)"
-                     [style.width.ch]="(minSoles().length || 3)" class="min-w-[1ch] border-0 bg-transparent p-0 text-[.875rem] text-foreground outline-none" aria-label="Cuota mínima en soles"></span>
+                     [style.width.ch]="(minSoles().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Cuota mínima en soles"></span>
           </label>
           @if (conDolares()) {
             <label class="flex flex-col gap-[.3125rem]">
               <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Cuota mínima en dólares</span>
               <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">US$</i>
                 <input type="text" inputmode="numeric" [value]="minDolares()" (input)="minDolares.set($any($event.target).value)"
-                       [style.width.ch]="(minDolares().length || 3)" class="min-w-[1ch] border-0 bg-transparent p-0 text-[.875rem] text-foreground outline-none" aria-label="Cuota mínima en dólares"></span>
+                       [style.width.ch]="(minDolares().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Cuota mínima en dólares"></span>
             </label>
           }
         </div>
@@ -149,7 +149,7 @@
               <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Veces cada cuota siguiente</span>
               <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">×</i>
                 <input type="text" inputmode="decimal" [value]="veces()" (input)="veces.set($any($event.target).value)"
-                       [style.width.ch]="(veces().length || 3)" class="min-w-[1ch] border-0 bg-transparent p-0 text-[.875rem] text-foreground outline-none" aria-label="Veces cada cuota siguiente"></span>
+                       [style.width.ch]="(veces().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Veces cada cuota siguiente"></span>
             </label>
             @if (ejemplo(); as e) {
               <p class="m-0 max-w-[40rem] pt-[.875rem] text-[.75rem] leading-[1.5] text-muted-foreground">
@@ -169,7 +169,7 @@
               <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Plazo de la primera cuota</span>
               <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
                 <input type="text" inputmode="numeric" [value]="dias()" [placeholder]="diasPorDefecto()" (input)="dias.set($any($event.target).value)"
-                       [style.width.ch]="(dias().length || 2)" class="min-w-[1ch] border-0 bg-transparent p-0 text-[.875rem] text-foreground outline-none" aria-label="Plazo de la primera cuota">
+                       [style.width.ch]="(dias().length || 2)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Plazo de la primera cuota">
                 <i class="not-italic text-muted-foreground">días</i></span>
             </label>
             @if (conCalendario()) {

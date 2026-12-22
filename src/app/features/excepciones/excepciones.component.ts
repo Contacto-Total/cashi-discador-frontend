@@ -932,7 +932,6 @@ export class ExcepcionesComponent implements OnInit {
       { etiqueta: 'CAPITAL', valor: this.importeCastigo(d['sld_capital_asig']), resaltar: true },
       { etiqueta: 'FECHA DE CASTIGO', valor: fechaCastigo },
       { etiqueta: 'Tipo de Cartera', valor: String(d['tipo_cartera'] ?? '').trim() },
-      ...(grupoScore ? [{ etiqueta: 'GRUPO SCORE', valor: grupoScore }] : []),
       { etiqueta: 'LTD', valor: this.importeCastigo(d['ltd']) },
       { etiqueta: 'LTD ESPECIAL FERIA', valor: this.importeCastigo(d['ltd_especial_feria']) },
       { etiqueta: 'LTD PLUS', valor: this.importeCastigo(d['ltd_plus']) },
@@ -954,7 +953,9 @@ export class ExcepcionesComponent implements OnInit {
     const html = `<div style="${estilo}">`
       + `<p style="margin:0 0 12px">${this.esc(saludo)}</p>`
       + `<p style="margin:0 0 12px">Favor tu apoyo con la evaluación de la propuesta adjunta:</p>`
-      + `<p style="margin:0 0 12px">Cliente: ${this.esc(e.nombreCliente)}<br>DNI: ${this.esc(e.documentoCliente)}<br>Propuesta: ${this.esc(propuesta)}`
+      + `<p style="margin:0 0 12px">Cliente: ${this.esc(e.nombreCliente)}<br>DNI: ${this.esc(e.documentoCliente)}`
+      + (grupoScore ? `<br>Grupo Score: ${this.esc(grupoScore)}` : '')
+      + `<br>Propuesta: ${this.esc(propuesta)}`
       + (fechaCastigo ? `<br>Fecha Castigo ${this.esc(fechaCastigo)}` : '') + `</p>`
       + (motivo ? `<p style="margin:0 0 12px">Motivo excepción: ${this.esc(motivo)}<br>${this.esc(aviso)}</p>` : `<p style="margin:0 0 12px">${this.esc(aviso)}</p>`)
       + tabla
@@ -963,7 +964,8 @@ export class ExcepcionesComponent implements OnInit {
       + (remitente ? `<p style="margin:0">${this.esc(remitente)}</p>` : '')
       + `</div>`;
     const texto = [saludo, '', 'Favor tu apoyo con la evaluación de la propuesta adjunta:', '',
-      `Cliente: ${e.nombreCliente}`, `DNI: ${e.documentoCliente}`, `Propuesta: ${propuesta}`,
+      `Cliente: ${e.nombreCliente}`, `DNI: ${e.documentoCliente}`,
+      ...(grupoScore ? [`Grupo Score: ${grupoScore}`] : []), `Propuesta: ${propuesta}`,
       ...(fechaCastigo ? [`Fecha Castigo ${fechaCastigo}`] : []), '',
       ...(motivo ? [`Motivo excepción: ${motivo}`] : []), aviso, '',
       ...filas.map(f => `${f.etiqueta}: ${f.valor}`), `MOTIVO: ${motivo ? motivo + ' ' : ''}${aviso}`, '',

@@ -55,6 +55,11 @@ export class ReglasNegociacionService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/bot-admin`;
 
+  /** Las subcarteras que se trabajan: con asesores vigentes o con regla propia. */
+  getSubcarterasConReglas(): Observable<number[]> {
+    return this.http.get<number[]>(`${this.apiUrl}/subcarteras/reglas-negociacion`);
+  }
+
   getReglas(idSubcartera: number, idInquilino: number, idCartera: number): Observable<ReglasSubcartera> {
     return this.http.get<ReglasSubcartera>(`${this.apiUrl}/subcarteras/${idSubcartera}/reglas-negociacion`,
       { params: { idInquilino, idCartera } });
