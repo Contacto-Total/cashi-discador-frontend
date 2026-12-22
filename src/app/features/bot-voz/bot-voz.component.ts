@@ -904,7 +904,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
   }
 
-  /** Celdas de la tabla de llamadas: anulan el estilo global de tablas del tema antiguo. */
+  /** Celdas de las tablas de esta pantalla (llamadas y cola): anulan el estilo global de tablas del tema antiguo. */
   readonly TABLA_LL = 'w-full border-collapse bg-transparent! text-foreground!';
   readonly TH_LL = 'border-0! border-b! border-solid! border-border! bg-transparent! px-2! py-[.625rem]! text-left text-[.75rem]! leading-[1.5]! font-medium! tracking-normal! whitespace-nowrap normal-case! text-muted-foreground! '
     + 'first:pl-[calc(.625rem+1px)]! last:pr-0!';
