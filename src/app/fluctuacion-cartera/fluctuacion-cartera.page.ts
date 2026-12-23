@@ -13,7 +13,7 @@ import {
 import { libroDetalle } from './detalle-excel';
 import { FluctuacionCarteraService } from './fluctuacion-cartera.service';
 import {
-  DashboardFluctuacion, FilaDetalle, GestionResumen, ModoFluctuacion, PeriodoFluctuacion, SubcarteraFluctuacion
+  CambioDescuento, DashboardFluctuacion, FilaDescuento, FilaDetalle, GestionResumen, ModoFluctuacion, PeriodoFluctuacion, SubcarteraFluctuacion
 } from './fluctuacion-cartera.model';
 
 Chart.register(LineController, BarController, LineElement, PointElement, BarElement, LinearScale, CategoryScale,
@@ -27,6 +27,8 @@ const POR_PAGINA = 50;
 
 type FiltroDetalle = 'todos' | 'op' | 'sale' | 'optimo';
 type VistaComparacion = 'total' | 'grupo';
+type VistaDescuento = 'NUEVO' | 'REPITE';
+type FiltroCambio = 'todos' | CambioDescuento;
 
 /** Escribe el valor encima de cada barra o punto. */
 function etiquetas(formato: (v: number, dataset: number, i: number) => string | null): Plugin {
@@ -87,6 +89,12 @@ export class FluctuacionCarteraPage implements OnInit {
   readonly busqueda = signal('');
   readonly pagina = signal(0);
   readonly descargando = signal(false);
+
+  // REQ-2026-0047 Clientes nuevos y % de descuento
+  readonly vistaDesc = signal<VistaDescuento>('NUEVO');
+  readonly filtroCambio = signal<FiltroCambio>('todos');
+  readonly busquedaDesc = signal('');
+  readonly paginaDesc = signal(0);
 
   ngOnInit(): void {
     this.svc.subcarteras().subscribe({
@@ -154,6 +162,7 @@ export class FluctuacionCarteraPage implements OnInit {
       next: d => {
         this.datos.set(d);
         this.pagina.set(0);
+        this.paginaDesc.set(0);
         this.cargando.set(false);
       },
       error: () => {
@@ -397,6 +406,75 @@ export class FluctuacionCarteraPage implements OnInit {
     } finally {
       this.descargando.set(false);
     }
+  }
+
+  // ---------------------------------------------------------------- REQ-2026-0047
+
+  readonly filtrosCambio: { v: FiltroCambio; t: string }[] = [
+    { v: 'todos', t: 'Todos' }, { v: 'SUBIO', t: 'Subió' }, { v: 'BAJO', t: 'Bajó' }, { v: 'IGUAL', t: 'Igual' }
+  ];
+
+  readonly descFiltrado = computed<FilaDescuento[]>(() => {
+    const filas = this.datos()?.descuentos?.filas ?? [];
+    const v = this.vistaDesc();
+    const f = this.filtroCambio();
+    const q = this.busquedaDesc().trim();
+    return filas.filter(r => r.grupo === v
+      && (v === 'NUEVO' || f === 'todos' || r.cambio === f)
+      && (!q || (r.documento ?? '').includes(q) || r.cj.includes(q)));
+  });
+
+  readonly totalPaginasDesc = computed(() => Math.max(1, Math.ceil(this.descFiltrado().length / POR_PAGINA)));
+
+  readonly paginaDescFilas = computed(() => {
+    const inicio = this.paginaDesc() * POR_PAGINA;
+    return this.descFiltrado().slice(inicio, inicio + POR_PAGINA);
+  });
+
+  cambiarVistaDesc(v: VistaDescuento): void {
+    this.vistaDesc.set(v);
+    this.filtroCambio.set('todos');
+    this.paginaDesc.set(0);
+  }
+
+  cambiarFiltroCambio(f: FiltroCambio): void {
+    this.filtroCambio.set(f);
+    this.paginaDesc.set(0);
+  }
+
+  buscarDesc(q: string): void {
+    this.busquedaDesc.set(q);
+    this.paginaDesc.set(0);
+  }
+
+  irADesc(p: number): void {
+    this.paginaDesc.set(Math.min(Math.max(0, p), this.totalPaginasDesc() - 1));
+  }
+
+  /** Cuántos CJ que se repiten tienen ese cambio de %. */
+  cuentaCambio(f: FiltroCambio): number | null {
+    const d = this.datos()?.descuentos;
+    if (!d || f === 'todos') return null;
+    return f === 'SUBIO' ? d.subio : f === 'BAJO' ? d.bajo : d.igual;
+  }
+
+  /** % del archivo (0.29) como texto: 29%. Con decimales solo si los trae (0.295 es 29.5%). */
+  pct(v: number | null, decimales = 0): string {
+    if (v == null) return '—';
+    const n = v * 100;
+    const d = decimales || (Math.abs(n - Math.round(n)) > 1e-9 ? 1 : 0);
+    return n.toFixed(d) + '%';
+  }
+
+  /** Variación en puntos del % de descuento; null si falta uno de los dos. */
+  puntos(r: FilaDescuento): number | null {
+    if (r.pctAnterior == null || r.pctActual == null) return null;
+    return Math.round((r.pctActual - r.pctAnterior) * 1000) / 10;
+  }
+
+  /** «noviembre 2026» */
+  mesEnFrase(p: PeriodoFluctuacion): string {
+    return p.etiqueta.charAt(0).toLowerCase() + p.etiqueta.slice(1);
   }
 
   asignacion(r: FilaDetalle): string {

@@ -295,6 +295,126 @@
       </div>
     </div>
 
+    <!-- REQ-2026-0047: Clientes nuevos y % de descuento -->
+    <div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 mb-6">
+      <h2 class="text-lg font-semibold text-slate-800 dark:text-white">Clientes nuevos y % de descuento</h2>
+      @if (d.descuentos; as ds) {
+        @let pcts = ds.conPorcentaje;
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+          CJ asignados en {{ enFrase(d.corte) }}{{ pcts ? ' y el % de descuento con el que vino cada uno' : '' }}, frente al cierre de {{ mesEnFrase(ds.mesAnterior) }}.
+          @if (!pcts) { Esta subcartera no tiene enlazado el % de descuento en Config. Cabeceras. }
+        </p>
+        <div class="overflow-x-auto mb-5">
+          <table class="w-full text-sm tabular-nums">
+            <thead>
+              <tr class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-2 pr-4"></th>
+                <th class="py-2 pr-4 text-right">Clientes</th><th class="py-2 pr-4 text-right">CJ</th>
+                <th class="py-2 pr-4 text-right">Capital S/</th>
+                @if (pcts) {
+                  <th class="py-2 pr-4 text-right">% descuento {{ ds.mesAnterior.etiquetaCorta }}</th>
+                  <th class="py-2 pr-4 text-right">% descuento {{ d.corte.etiquetaCorta }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (g of [{ t: 'Nuevos', r: ds.nuevos }, { t: 'Se repiten', r: ds.repiten }]; track g.t) {
+                <tr class="border-b border-slate-100 dark:border-slate-700/50 text-slate-700 dark:text-slate-200">
+                  <td class="py-2 pr-4 font-semibold">{{ g.t }}</td>
+                  <td class="py-2 pr-4 text-right">{{ g.r.clientes | number }}</td>
+                  <td class="py-2 pr-4 text-right">{{ g.r.cj | number }}</td>
+                  <td class="py-2 pr-4 text-right">{{ g.r.capital | number:'1.2-2' }}</td>
+                  @if (pcts) {
+                    <td class="py-2 pr-4 text-right">{{ pct(g.r.pctAnterior, 1) }}</td>
+                    <td class="py-2 pr-4 text-right">{{ pct(g.r.pctActual, 1) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <div class="inline-flex gap-0.5 bg-slate-100 dark:bg-slate-700 p-1 rounded-lg" role="group" aria-label="Ver">
+            @for (v of [{ v: 'NUEVO', t: 'Nuevos', n: ds.nuevos.cj }, { v: 'REPITE', t: 'Se repiten', n: ds.repiten.cj }]; track v.v) {
+              <button type="button" (click)="cambiarVistaDesc($any(v.v))" [attr.aria-pressed]="vistaDesc() === v.v"
+                      class="px-3 py-1 rounded-md text-sm font-semibold"
+                      [ngClass]="vistaDesc() === v.v ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300'">{{ v.t }} ({{ v.n | number }})</button>
+            }
+          </div>
+          @if (vistaDesc() === 'REPITE' && pcts) {
+            <div class="inline-flex gap-0.5 bg-slate-100 dark:bg-slate-700 p-1 rounded-lg" role="group" aria-label="Cambio del % de descuento">
+              @for (f of filtrosCambio; track f.v) {
+                <button type="button" (click)="cambiarFiltroCambio(f.v)" [attr.aria-pressed]="filtroCambio() === f.v"
+                        class="px-3 py-1 rounded-md text-sm font-semibold"
+                        [ngClass]="filtroCambio() === f.v ? 'bg-white dark:bg-slate-800 text-slate-800 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-300'">{{ f.t }}@if (cuentaCambio(f.v); as n) { ({{ n | number }}) }</button>
+              }
+            </div>
+          }
+          <input type="search" [ngModel]="busquedaDesc()" (ngModelChange)="buscarDesc($event)" placeholder="Buscar DNI o CJ"
+                 class="px-3 py-1.5 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-white text-sm w-44" />
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm tabular-nums">
+            <thead>
+              <tr class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-2 pr-4">DNI</th><th class="py-2 pr-4">CJ</th><th class="py-2 pr-4">Producto</th>
+                <th class="py-2 pr-4 text-right">Capital S/</th>
+                @if (vistaDesc() === 'NUEVO') {
+                  <th class="py-2 pr-4">Entró el</th>
+                  @if (pcts) { <th class="py-2 pr-4 text-right">% descuento</th> }
+                } @else if (pcts) {
+                  <th class="py-2 pr-4 text-right">% descuento {{ ds.mesAnterior.etiquetaCorta }}</th>
+                  <th class="py-2 pr-4 text-right">% descuento {{ d.corte.etiquetaCorta }}</th>
+                  <th class="py-2 pr-4 text-right">Variación</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of paginaDescFilas(); track r.cj) {
+                <tr class="border-b border-slate-100 dark:border-slate-700/50 text-slate-700 dark:text-slate-200">
+                  <td class="py-2 pr-4 whitespace-nowrap">{{ r.documento }}</td>
+                  <td class="py-2 pr-4 whitespace-nowrap">{{ r.cj }}</td>
+                  <td class="py-2 pr-4 whitespace-nowrap">{{ r.producto }}</td>
+                  <td class="py-2 pr-4 text-right whitespace-nowrap">{{ r.capital | number:'1.2-2' }}</td>
+                  @if (vistaDesc() === 'NUEVO') {
+                    <td class="py-2 pr-4 whitespace-nowrap">{{ dia(r.ingreso) }}</td>
+                    @if (pcts) { <td class="py-2 pr-4 text-right">{{ pct(r.pctActual) }}</td> }
+                  } @else if (pcts) {
+                    @let v = puntos(r);
+                    <td class="py-2 pr-4 text-right">{{ pct(r.pctAnterior) }}</td>
+                    <td class="py-2 pr-4 text-right">{{ pct(r.pctActual) }}</td>
+                    <td class="py-2 pr-4 text-right whitespace-nowrap">
+                      @if (v == null) {
+                        <span class="text-slate-400">—</span>
+                      } @else {
+                        <span class="font-semibold" [ngClass]="v < 0 ? 'text-red-600' : v > 0 ? 'text-green-700' : 'text-slate-400'">{{ v > 0 ? '+' : v < 0 ? '−' : '' }}{{ (v < 0 ? -v : v) | number:'1.0-1' }} pts</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="py-4 text-center text-slate-400">Sin filas para este filtro.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-3 text-sm text-slate-500 dark:text-slate-400">
+          <span>{{ descFiltrado().length | number }} filas</span>
+          <div class="flex items-center gap-2">
+            <button type="button" (click)="irADesc(paginaDesc() - 1)" [disabled]="paginaDesc() === 0"
+                    class="px-3 py-1 rounded-md border border-slate-300 dark:border-slate-600 disabled:opacity-40">Anterior</button>
+            <span>Página {{ paginaDesc() + 1 }} de {{ totalPaginasDesc() }}</span>
+            <button type="button" (click)="irADesc(paginaDesc() + 1)" [disabled]="paginaDesc() + 1 >= totalPaginasDesc()"
+                    class="px-3 py-1 rounded-md border border-slate-300 dark:border-slate-600 disabled:opacity-40">Siguiente</button>
+          </div>
+        </div>
+      } @else {
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">No hay mes anterior con el cual comparar: es el primer mes con historial de esta subcartera.</p>
+      }
+    </div>
+
     <!-- Detalle -->
     <div id="fc-detalle" class="scroll-mt-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
       <div class="flex flex-wrap items-end justify-between gap-3 mb-4">

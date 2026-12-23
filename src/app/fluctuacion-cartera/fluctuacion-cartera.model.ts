@@ -112,6 +112,44 @@ export interface FilaDetalle {
   tipificacionNivel2: string | null;
 }
 
+/** REQ-2026-0047: totales de nuevos o de los que se repiten. Los % van como en el archivo (0.29 es 29%). */
+export interface ResumenDescuento {
+  clientes: number;
+  cj: number;
+  capital: number;
+  pctAnterior: number | null;
+  pctActual: number | null;
+}
+
+export type CambioDescuento = 'SUBIO' | 'BAJO' | 'IGUAL';
+
+export interface FilaDescuento {
+  documento: string | null;
+  cj: string;
+  producto: string | null;
+  capital: number;
+  grupo: 'NUEVO' | 'REPITE';
+  /** Fecha en que entró; solo en los nuevos. */
+  ingreso: string | null;
+  pctAnterior: number | null;
+  pctActual: number | null;
+  /** Null en los nuevos y en los que no traen uno de los dos %. */
+  cambio: CambioDescuento | null;
+}
+
+/** REQ-2026-0047: clientes nuevos y % de descuento contra el cierre del mes anterior al corte. */
+export interface DescuentosFluctuacion {
+  mesAnterior: PeriodoFluctuacion;
+  /** False si la subcartera no enlaza el % de descuento en Config. Cabeceras. */
+  conPorcentaje: boolean;
+  nuevos: ResumenDescuento;
+  repiten: ResumenDescuento;
+  subio: number;
+  bajo: number;
+  igual: number;
+  filas: FilaDescuento[];
+}
+
 export interface DashboardFluctuacion {
   subcartera: SubcarteraFluctuacion;
   corte: PeriodoFluctuacion;
@@ -131,4 +169,6 @@ export interface DashboardFluctuacion {
   detalle: FilaDetalle[];
   cjSinDatos: number;
   desdeGestiones: string;
+  /** Null si no hay foto del mes anterior al corte con CJ asignados. */
+  descuentos: DescuentosFluctuacion | null;
 }
