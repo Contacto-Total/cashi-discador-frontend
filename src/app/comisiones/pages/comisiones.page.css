@@ -971,4 +971,11 @@
 .cmx-rg-in.is-money > span { background: var(--cmx-soft-2); border-right: 1px solid var(--cmx-line); }
 .cmx.cmx-root .cmx-rg-in input { flex: 1; min-width: 0; width: 100%; border: 0 !important; padding: 5px 4px; font-family: var(--cmx-mono); font-size: .8rem; text-align: right; background: transparent !important; }
 .cmx.cmx-root .cmx-rg-in input:focus { outline: none; }
-.cmx-rg-in:has(input:placeholder-shown) { border-color: var(--cmx-amber); background: var(--cmx-amber-soft); }
+.cmx-rg-in:not(.is-libre):has(input:placeholder-shown) { border-color: var(--cmx-amber); background: var(--cmx-amber-soft); }
+.cmx-rg-in.is-libre:has(input:placeholder-shown) { border-style: dashed; }
+.cmx.cmx-root .cmx-rg-in.is-libre input::placeholder { font-style: italic; color: var(--cmx-ink-3); }
+.cmx-rg-in.is-error, .cmx-rg-in.is-error:focus-within { border-color: var(--cmx-red, #DC2626); background: #FEF2F2; box-shadow: 0 0 0 3px rgba(220, 38, 38, .12); }
+/* Escala: sin flechitas en los números, para que se lea «sin tope» */
+.cmx.cmx-root .cmx-rg-in input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.cmx.cmx-root .cmx-rg-in input[type="number"]::-webkit-inner-spin-button,
+.cmx.cmx-root .cmx-rg-in input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

@@ -312,19 +312,18 @@ let secuencia = 0;
                     } @else {
                       <span class="cmx-rg-txt" [title]="'Empieza donde termina el rango ' + i">{{ deTexto(n) }}</span>
                     }
-                    @if (!last) {
-                      <span class="cmx-rg-in">
-                        <button type="button" class="cmx-rg-sg" [disabled]="soloLectura()" (click)="cambiarSigno(lado.rol, lista[i + 1].clave)"
-                                [title]="lista[i + 1].masDe ? 'Incluye el número. Clic para «menor que»' : 'No incluye el número. Clic para «hasta, incluido»'"
-                                [attr.aria-label]="'Rango ' + (i + 1) + ': ' + (lista[i + 1].masDe ? 'hasta, incluido' : 'menor que') + '. Cambiar'">{{ lista[i + 1].masDe ? '≤' : '<' }}</button>
-                        <input type="number" min="0" max="999" step="any" [value]="lista[i + 1].desde" [disabled]="soloLectura()" placeholder="70"
-                               [attr.aria-label]="'Rango ' + (i + 1) + ': hasta qué %'"
-                               (input)="cambiarNivel(lado.rol, lista[i + 1].clave, 'desde', $any($event.target).value)" />
-                        <span>%</span>
-                      </span>
-                    } @else {
-                      <span class="cmx-rg-txt is-tope">sin tope</span>
-                    }
+                    <!-- Mismo campo en todas las filas: al escribir el «Hasta» del último se crea el rango siguiente sin perder el foco -->
+                    <span class="cmx-rg-in" [class.is-libre]="last" [class.is-error]="hastaInvalido(lado.rol, i)"
+                          [title]="hastaInvalido(lado.rol, i) ? 'Debe ser mayor que ' + n.desde + ' %' : ''">
+                      <button type="button" class="cmx-rg-sg" [disabled]="soloLectura()" (click)="cambiarSignoHasta(lado.rol, i)"
+                              [title]="incluyeHasta(lado.rol, i) ? 'Incluye el número. Clic para «menor que»' : 'No incluye el número. Clic para «hasta, incluido»'"
+                              [attr.aria-label]="'Rango ' + (i + 1) + ': ' + (incluyeHasta(lado.rol, i) ? 'hasta, incluido' : 'menor que') + '. Cambiar'">{{ incluyeHasta(lado.rol, i) ? '≤' : '<' }}</button>
+                      <input type="number" max="999" step="any" [value]="last ? '' : lista[i + 1].desde" [disabled]="soloLectura()"
+                             [placeholder]="last ? 'sin tope' : '70'" [attr.min]="n.desde ?? 0"
+                             [attr.aria-label]="'Rango ' + (i + 1) + ': hasta qué %' + (last ? ' (vacío = sin tope)' : '')"
+                             (input)="cambiarHasta(lado.rol, i, $any($event.target).value)" />
+                      <span>%</span>
+                    </span>
                     <span class="cmx-rg-in is-money">
                       <span>S/</span>
                       <input type="number" min="0" step="any" [value]="n.monto" [disabled]="soloLectura()" placeholder="200"
@@ -349,7 +348,7 @@ let secuencia = 0;
                   </button>
                 }
                 @if (lado.rol === 'SUPERVISOR' && ejemploSupervisor()) {
-                  <p class="cmx-erow-ej">Cobra solo el nivel más alto. {{ ejemploSupervisor() }}</p>
+                  <p class="cmx-erow-ej">{{ niveles(lado.rol).length > 1 ? 'Cobra solo el nivel más alto. ' : '' }}{{ ejemploSupervisor() }}</p>
                 }
                 @if (lado.rol === 'ASESOR' && conLogros()) {
                   <div class="cmx-pagomodo" role="radiogroup" aria-labelledby="cmx-acu-t" style="margin-top:12px">
@@ -506,7 +505,12 @@ export class ConfiguracionTabComponent {
     if (!n.length) {
       return '';
     }
-    const pct = n.length > 1 ? Math.floor((n[n.length - 2][0] + n[n.length - 1][0]) / 2) : n[0][0] + 5;
+    if (n.length === 1) {
+      // Un solo rango: monto fijo desde ese % (desde 0 %, con cualquier avance)
+      const monto = n[0][1].toLocaleString('es-PE');
+      return n[0][0] > 0 ? `Cobra S/ ${monto} si el equipo llega al ${n[0][0]} %; si no, nada.` : `Cobra S/ ${monto} con cualquier avance del equipo.`;
+    }
+    const pct = Math.floor((n[n.length - 2][0] + n[n.length - 1][0]) / 2);
     const llega = n.filter(x => x[0] <= pct);
     return `Ej.: si el equipo llega al ${pct} %, cobra S/ ${llega[llega.length - 1][1].toLocaleString('es-PE')}.`;
   });
@@ -623,6 +627,13 @@ export class ConfiguracionTabComponent {
         const falta = [n.desde == null || n.desde < 0 ? 'el %' : '', n.monto == null || n.monto < 0 ? 'el monto' : ''].filter(Boolean);
         if (falta.length) {
           f.push(`Escala del ${lado}, nivel ${i + 1}: escribe ${falta.join(' y ')}.`);
+        }
+      });
+    }
+    for (const [rol, lado] of [['ASESOR', 'asesor'], ['SUPERVISOR', 'supervisor']] as const) {
+      this.niveles(rol).forEach((n, i) => {
+        if (this.hastaInvalido(rol, i)) {
+          f.push(`Escala del ${lado}, rango ${i + 1}: el «Hasta» debe ser mayor que ${n.desde} %.`);
         }
       });
     }
@@ -813,8 +824,49 @@ export class ConfiguracionTabComponent {
     this.lista(rol).update(l => l.map(x => x.clave === clave ? { ...x, [campo]: n != null && Number.isFinite(n) ? n : null } : x));
   }
 
-  cambiarSigno(rol: RolComision, clave: number): void {
-    this.lista(rol).update(l => l.map(x => x.clave === clave ? { ...x, masDe: !x.masDe } : x));
+  /** El «Hasta» del rango i no es mayor que su «De» (cada rango tiene que empezar después del anterior) */
+  hastaInvalido(rol: RolComision, i: number): boolean {
+    const l = this.niveles(rol);
+    const de = l[i]?.desde;
+    const hasta = l[i + 1]?.desde;
+    return de != null && hasta != null && hasta <= de;
+  }
+
+  /** Signo del «Hasta» del último rango, para el rango que se cree debajo */
+  private readonly signoNuevo = signal<Record<string, boolean>>({ ASESOR: true, SUPERVISOR: true });
+
+  /** ≤ (incluye su «Hasta») o < en el rango i: lo guarda el rango siguiente como «más de» */
+  incluyeHasta(rol: RolComision, i: number): boolean {
+    const sig = this.niveles(rol)[i + 1];
+    return sig ? sig.masDe : this.signoNuevo()[rol] !== false;
+  }
+
+  cambiarSignoHasta(rol: RolComision, i: number): void {
+    const sig = this.niveles(rol)[i + 1];
+    if (sig) {
+      this.lista(rol).update(l => l.map(x => x.clave === sig.clave ? { ...x, masDe: !x.masDe } : x));
+    } else {
+      this.signoNuevo.update(s => ({ ...s, [rol]: !this.incluyeHasta(rol, i) }));
+    }
+  }
+
+  /**
+   * «Hasta» del rango i: es el «De» del siguiente. En el último rango, escribirlo crea el rango de abajo; borrar el
+   * «Hasta» del penúltimo quita el último si todavía no tiene monto (vuelve a «sin tope»).
+   */
+  cambiarHasta(rol: RolComision, i: number, valor: string): void {
+    const n = valor === '' ? null : Number(valor);
+    const num = n != null && Number.isFinite(n) ? n : null;
+    this.lista(rol).update(l => {
+      const sig = l[i + 1];
+      if (!sig) {
+        return num == null ? l : [...l, { clave: ++secuencia, desde: num, masDe: this.signoNuevo()[rol] !== false, monto: null }];
+      }
+      if (num == null && i + 1 === l.length - 1 && sig.monto == null) {
+        return l.slice(0, -1);
+      }
+      return l.map(x => x.clave === sig.clave ? { ...x, desde: num } : x);
+    });
   }
 
   /** «De» de un rango que no es el primero: donde terminó el anterior */
@@ -822,7 +874,7 @@ export class ConfiguracionTabComponent {
     if (n.desde == null) {
       return '…';
     }
-    return n.masDe ? `más de ${n.desde} %` : `${n.desde} %`;
+    return n.masDe ? `> ${n.desde} %` : `≥ ${n.desde} %`;
   }
 
   /** [% guardado, monto] de la escala, en orden */
@@ -836,11 +888,13 @@ export class ConfiguracionTabComponent {
 
   agregarNivel(rol: RolComision): void {
     this.lista(rol).update(l => {
-      const tope = l.reduce((m, x) => Math.max(m, x.desde ?? 0), -10);
-      const monto = l.reduce((m, x) => Math.max(m, x.monto ?? 0), 0);
-      // El primer nivel va vacío para que se escriba (con 0 % todos cobrarían); los siguientes se sugieren
-      const masDe = l.length > 1 ? l[l.length - 1].masDe : true;
-      return [...l, l.length ? { clave: ++secuencia, desde: tope + 10, masDe, monto: monto + 50 } : { clave: ++secuencia, desde: 0, masDe: false, monto: null }];
+      if (!l.length) {
+        // El primer rango empieza en 0 %; se escribe cuánto cobra
+        return [{ clave: ++secuencia, desde: 0, masDe: false, monto: null }];
+      }
+      // Sugiere el «Hasta» del último (+10 %) y crea el rango siguiente; falta escribir cuánto cobra
+      const tope = l.reduce((m, x) => Math.max(m, x.desde ?? 0), 0);
+      return [...l, { clave: ++secuencia, desde: tope + 10, masDe: this.signoNuevo()[rol] !== false, monto: null }];
     });
   }
 
