@@ -87,6 +87,18 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
    * distinguirlos ("todavía no es la hora" contra "hoy no me tocó nadie").
    */
   dentroDeHorario: boolean = false;
+  /**
+   * Si el asesor tiene ficha vigente en Personal de su subcartera (23/12).
+   *
+   * El reparto sale de Personal, no del permiso: tener el rol de la subcartera no
+   * alcanza para que te toque un cliente. Sin esto, quien tenia el permiso pero no
+   * la ficha veia la tarjeta y su lista vacia todo el mes, y para taparlo el
+   * sistema se negaba a activar el periodo entero.
+   *
+   * Arranca en false a proposito: hasta que el backend confirme, la tarjeta no se
+   * muestra. Es el lado seguro.
+   */
+  enPersonal: boolean = false;
   /** De los pendientes, los que esperan el próximo corte (REQ-023, hallazgo A8). */
   seguimientoEnEspera: number = 0;
   /** "HH:MM" del próximo corte, para decirle al asesor cuándo vuelve a marcarse. */
@@ -368,6 +380,7 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
       this.recordatoriosPendientes = 0;
       this.recordatoriosHabilitado = false;
       this.dentroDeHorario = false;
+      this.enPersonal = false;
       return;
     }
 
@@ -381,14 +394,25 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
       this.cdr.markForCheck();
     });
 
+    // VA APARTE DE LA LISTA, no dentro: hace falta tambien cuando NO hay lista.
+    // Ese es justo el caso que importa -el asesor sin ficha nunca tiene lista- y
+    // si se pidiera dentro del if de la lista no se preguntaria nunca.
+    this.seguimientoService.miFicha(this.userId, idSubcartera).subscribe(enPersonal => {
+      this.enPersonal = enPersonal;
+      this.cdr.markForCheck();
+    });
+
     // Sin items: el badge solo necesita los contadores y esto consulta cada 60s.
     this.seguimientoService.miLista(this.userId, idSubcartera, false).subscribe(lista => {
       // SIN LISTA LA TARJETA NO DESAPARECE: dice que hoy no le tocó nadie.
       //
       // Esconderla deja al asesor sin saber si el módulo existe, si se cayó o si
-      // simplemente no le asignaron clientes, y sin forma de preguntar. Lo único que
-      // la esconde es estar fuera de la ventana horaria, que es la regla del Word
-      // (punto 3.4): fuera de hora no puede entrar, así que la tarjeta no está.
+      // simplemente no le asignaron clientes, y sin forma de preguntar.
+      //
+      // Lo que SÍ la esconde son dos cosas, las dos en conSeguimiento: estar fuera
+      // de la ventana horaria (regla del Word, punto 3.4) y no tener ficha vigente
+      // en Personal de la subcartera, porque entonces el reparto no le va a dar
+      // nada nunca y la tarjeta sería una promesa falsa.
       if (!lista) {
         this.recordatoriosPendientes = 0;
         this.recordatoriosHabilitado = false;
@@ -533,12 +557,24 @@ export class AgentStatusDashboardComponent implements OnInit, OnDestroy {
    *
    * Antes dependía de tener pendientes, así que con 0 clientes la tarjeta
    * DESAPARECÍA y el asesor no sabía si el módulo existía, si se había caído o si
-   * simplemente no le habían asignado nadie. Ahora el único motivo para que no
-   * esté es que no sea la hora, que es la regla del Word: fuera de la ventana no
-   * puede entrar.
+   * simplemente no le habían asignado nadie. Con 0 clientes la tarjeta sigue
+   * apareciendo y lo dice; lo que se apaga es el botón.
+   *
+   * SON DOS MOTIVOS PARA QUE NO ESTÉ, no uno (23/12):
+   *
+   *  1. Fuera de la ventana horaria, que es la regla del Word: fuera de hora no
+   *     puede entrar, así que la tarjeta no está.
+   *  2. Sin ficha vigente en Personal de su subcartera. El reparto sale de
+   *     Personal, no del permiso, así que esa persona NUNCA va a recibir un
+   *     cliente: mostrarle la tarjeta es prometerle algo que no va a pasar.
+   *
+   * El 2 es nuevo y reemplaza a un parche: antes el sistema se negaba a ACTIVAR el
+   * período si alguien con el rol no tenía ficha, justamente para que no viera la
+   * tarjeta vacía. Bloquear el período entero por cinco permisos viejos dejaba sin
+   * trabajar a todos los demás; esconder la tarjeta arregla el problema donde está.
    */
   get conSeguimiento(): boolean {
-    return this.dentroDeHorario;
+    return this.dentroDeHorario && this.enPersonal;
   }
 
   /** Lo controla el sistema: no se cambia a mano. */
