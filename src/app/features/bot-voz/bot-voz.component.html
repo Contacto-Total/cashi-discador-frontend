@@ -446,15 +446,19 @@
                 }
               </dl>
               @if (descartesDe(sel).length) {
-                <div class="mt-4 flex flex-col gap-2">
+                <div class="mt-[1.125rem] flex flex-col gap-2">
                   <span class="text-[.75rem] text-muted-foreground">Quiénes no entraron, y por qué</span>
-                  <div class="flex flex-wrap gap-1.5">
-                    @for (d of descartesDe(sel); track $index) {
-                      <span [class]="PILL + ' ' + (d.ok ? PILL_NEUTRA : 'bg-(--am-bg) text-(--am) shadow-[inset_0_0_0_1px_var(--am-ln)]')" [title]="'regla ' + d.regla">
-                        {{ d.titulo }}: <strong class="tabular-nums">{{ d.n }}</strong>
-                      </span>
+                  <ul class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2 p-0">
+                    @for (d of descartesDe(sel); track d.regla) {
+                      <li [class]="'flex flex-col gap-[.3125rem] rounded-[.625rem] border px-3.5 py-3 ' + (d.ok ? 'border-border' : 'border-(--am-ln) bg-(--am-bg) text-(--am)')">
+                        <div class="flex min-w-0 items-baseline gap-2">
+                          <span class="text-[1.25rem] leading-[1.1] font-bold tabular-nums">{{ miles(d.n) }}</span>
+                          <b class="text-[.875rem] font-semibold">{{ d.titulo }}</b>
+                        </div>
+                        <p [class]="'m-0 text-[.8125rem] leading-[1.4] ' + (d.ok ? 'text-muted-foreground' : 'text-(--am)')">{{ d.porque }}</p>
+                      </li>
                     }
-                  </div>
+                  </ul>
                 </div>
               }
             </section>

@@ -1633,35 +1633,43 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return this.pagina(this.colasVisibles, this.paginaColas, (n) => (this.paginaColas = n), this.tamColas);
   }
 
-  // ----- Descartes: por que una cuota no entro en la cola -----
+  // ----- Descartes: por que un cliente no entro en la cola -----
   //
-  // Antes esto era una fila de pastillas con el codigo crudo ("G13 · cuota 2334 —
-  // el cliente ya tiene una promesa nueva vigente"). El codigo no dice nada a quien
-  // no se sepa las reglas de memoria, y con veinte pastillas seguidas no habia forma
-  // de ver que se descarto por que. Ahora cada regla lleva titulo, explicacion en
-  // castellano y si es un problema que haya que arreglar o el sistema haciendo bien
-  // su trabajo -- que es la pregunta que uno se hace al mirar esta lista.
+  // Cada regla lleva titulo, explicacion y si es un dato que hay que corregir
+  // (`ok: false`) o el sistema filtrando bien. El codigo de la regla no se muestra.
   private readonly REGLAS: Record<string, { titulo: string; porque: string; ok: boolean }> = {
-    G3:  { titulo: 'En lista negra',        ok: true,
-           porque: 'El documento está en la blacklist: no se puede contactar a este cliente.' },
-    G4:  { titulo: 'Datos incompletos',     ok: false,
-           porque: 'La cuota no tiene gestión o cliente asociado. Es un problema de datos, no una regla de negocio.' },
-    G6:  { titulo: 'Ya se llamó hoy',       ok: true,
-           porque: 'El bot o un asesor ya contactó esta cuota hoy. No se llama dos veces el mismo día.' },
-    G8:  { titulo: 'Sin teléfono válido',   ok: false,
-           porque: 'El cliente no tiene ningún celular activo de 9 dígitos. Sin número no hay a dónde marcar.' },
-    G11: { titulo: 'Tope diario alcanzado', ok: true,
-           porque: 'Se llegó al máximo de llamadas que permite la cola. Estas cuotas entran mañana.' },
-    G12: { titulo: 'Tiene cita agendada',   ok: true,
-           porque: 'Hay una llamada agendada con un asesor. Llamar antes pisaría esa cita.' },
-    G13: { titulo: 'Ya tiene promesa nueva', ok: true,
-           porque: 'El cliente se comprometió hace poco. Cobrarle la deuda vieja teniendo un acuerdo fresco sería un error.' },
-    DUP: { titulo: 'Teléfono repetido',     ok: true,
-           porque: 'Otra cuota del mismo cliente ya usa ese número hoy. Se llama una vez y se hablan todas.' },
+    G6:  { titulo: 'Ya se habló hoy',              ok: true,
+           porque: 'El bot o un asesor ya tuvo contacto directo con el cliente hoy.' },
+    G12: { titulo: 'Tiene cita con un asesor',     ok: true,
+           porque: 'Tiene una llamada agendada pendiente; llamarlo antes pisaría esa cita.' },
+    DUP: { titulo: 'Teléfono repetido',            ok: true,
+           porque: 'Otra cuota del mismo cliente ya usa ese número en este armado: se llama una vez.' },
+    G3:  { titulo: 'En lista negra',               ok: true,
+           porque: 'Su documento está en la lista negra: no se le puede llamar.' },
+    G13: { titulo: 'Ya tiene una promesa nueva',   ok: true,
+           porque: 'Su promesa vencida ya fue reemplazada por otra vigente.' },
+    G7:  { titulo: 'En gracia del asesor',         ok: true,
+           porque: 'Su promesa rota sigue en los días de gracia del asesor que la pactó.' },
+    FIL: { titulo: 'Fuera del filtro de la cola',  ok: true,
+           porque: 'No cumple los filtros que se le pusieron a la cola.' },
+    CAR: { titulo: 'Ya no está en la cartera',     ok: true,
+           porque: 'No figura en la carga vigente de la cartera.' },
+    G8:  { titulo: 'Sin celular válido',           ok: false,
+           porque: 'No tiene un celular activo de 9 dígitos, o todos están bloqueados o son inválidos.' },
+    G4:  { titulo: 'Datos incompletos',            ok: false,
+           porque: 'La cuota no tiene gestión ni cliente asociado: hay que revisar la carga.' },
   };
+  /**
+   * Descartes que no son clientes que se quedaron fuera: el teléfono que ya estaba en la
+   * cola al rearmarla y la cuota de otra subcartera. No se listan.
+   */
+  private readonly REGLAS_OCULTAS = new Set(['EN_COLA', 'G2']);
 
   reglaTitulo(regla: string): string {
     return this.REGLAS[regla]?.titulo ?? regla;
+  }
+  reglaPorque(regla: string): string {
+    return this.REGLAS[regla]?.porque ?? '';
   }
   /** Falso = hay algo que revisar (datos malos), no el sistema filtrando bien. */
   reglaEsNormal(regla: string): boolean {
@@ -1676,14 +1684,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * los de todas las colas juntos, debajo de la lista; ahora cuelgan de la cola que
    * los generó, que es donde se buscan.
    */
-  descartesDe(c: BotCola): { regla: string; titulo: string; n: number; ok: boolean }[] {
+  descartesDe(c: BotCola): { regla: string; titulo: string; porque: string; n: number; ok: boolean }[] {
     const cuenta = new Map<string, number>();
     for (const d of this.descartes) {
-      if (d.idCola !== c.id) continue;
+      if (d.idCola !== c.id || this.REGLAS_OCULTAS.has(d.regla)) continue;
       cuenta.set(d.regla, (cuenta.get(d.regla) ?? 0) + 1);
     }
     return [...cuenta.entries()]
-      .map(([regla, n]) => ({ regla, n, titulo: this.reglaTitulo(regla), ok: this.reglaEsNormal(regla) }))
+      .map(([regla, n]) => ({ regla, n, titulo: this.reglaTitulo(regla), porque: this.reglaPorque(regla), ok: this.reglaEsNormal(regla) }))
       .sort((a, b) => b.n - a.n);
   }
 
