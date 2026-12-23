@@ -28,8 +28,19 @@ interface FechasCartera {
 
 interface Nivel {
   clave: number;
+  /** Donde empieza el rango: para el primero, el % escrito; para los demás, el «hasta» del rango anterior */
   desde: number | null;
+  /** El rango anterior incluye ese % (≤ 50): este empieza en «más de 50» (se guarda 50.01) */
+  masDe: boolean;
   monto: number | null;
+}
+
+/**
+ * % que se guarda (la escala del back solo tiene «desde», inclusivo). Si el rango anterior incluye su «hasta»
+ * (≤ 50), este empieza en 50.01; el primer rango empieza en lo escrito.
+ */
+function desdeGuardado(n: Nivel, i: number): number | null {
+  return n.desde == null ? null : i > 0 && n.masDe ? Math.round((n.desde + 0.01) * 100) / 100 : n.desde;
 }
 
 interface MetaEditable {
@@ -267,60 +278,77 @@ let secuencia = 0;
           <div class="cmx-card-h">Escala de comisión<em>Cuánto cobra cada uno según el % de su meta que logra</em></div>
           <div class="cmx-card-b">
             <ul class="cmx-guia">
-              <li>Cada fila es un nivel: <b>% de su meta → cuánto cobra</b>.</li>
-              <li>{{ conLogros() ? 'Si pasa varios niveles, abajo eliges si cobra solo el más alto o la suma.' : 'Si pasa varios niveles, cobra solo el más alto.' }}</li>
+              <li>Cada fila es un rango: <b>de tal % hasta tal % de su meta → cobra tanto</b>. Al cambiar el «Hasta», el rango siguiente empieza ahí.</li>
+              <li>Clic en el signo del «Hasta» para cambiarlo: <b>≤ 50</b> el 50 % justo cobra en ese rango; <b>&lt; 50</b> ya cobra en el siguiente.</li>
+              <li>{{ conLogros() ? 'Si pasa varios rangos, abajo eliges si cobra solo el más alto o la suma.' : 'Si pasa varios rangos, cobra solo el más alto.' }}</li>
             </ul>
             <div class="cmx-tcols">
             @for (lado of lados; track lado.rol) {
               <div>
                 <h4 class="cmx-tcols-h">{{ lado.titulo }}</h4>
-                @if (niveles(lado.rol).length) {
-                  <div class="cmx-erow is-hd" aria-hidden="true"><span>Si llega a</span><span>Hasta</span><span></span><span>Cobra</span><span></span></div>
-                  @let primero = niveles(lado.rol)[0].desde;
-                  @if (primero != null && primero > 0) {
-                    <div class="cmx-erow is-cero">
-                      <span class="cmx-erow-c2">Menos de {{ primero }} %</span>
-                      <span class="cmx-erow-flecha">→</span>
-                      <span>No cobra</span>
+                @let lista = niveles(lado.rol);
+                @if (lista.length) {
+                  <div class="cmx-rg is-hd" aria-hidden="true"><span></span><span>De</span><span>Hasta</span><span>Cobra</span><span></span></div>
+                  @if (lista[0].desde != null && lista[0].desde! > 0) {
+                    <div class="cmx-rg is-cero">
+                      <span class="cmx-rg-n">0</span>
+                      <span class="cmx-rg-txt">0 %</span>
+                      <span class="cmx-rg-txt">{{ '< ' + lista[0].desde + ' %' }}</span>
+                      <span class="cmx-rg-no">No cobra</span>
                       <span></span>
                     </div>
                   }
                 }
-                @for (n of niveles(lado.rol); track n.clave; let i = $index, last = $last) {
-                  <div class="cmx-erow">
-                    <span class="cmx-money is-short">
-                      <input type="number" min="0" max="999" [value]="n.desde" [disabled]="soloLectura()" placeholder="ej. 70"
-                             [attr.aria-label]="'Nivel ' + (i + 1) + ': si llega a qué % de la meta'"
-                             (input)="cambiarNivel(lado.rol, n.clave, 'desde', $any($event.target).value)" />
-                      <span class="is-suffix">%</span>
+                @for (n of lista; track n.clave; let i = $index, last = $last) {
+                  <div class="cmx-rg">
+                    <span class="cmx-rg-n">{{ i + 1 }}</span>
+                    @if (i === 0) {
+                      <span class="cmx-rg-in">
+                        <input type="number" min="0" max="999" step="any" [value]="n.desde" [disabled]="soloLectura()" placeholder="0"
+                               [attr.aria-label]="'Rango 1: desde qué %'"
+                               (input)="cambiarNivel(lado.rol, n.clave, 'desde', $any($event.target).value)" />
+                        <span>%</span>
+                      </span>
+                    } @else {
+                      <span class="cmx-rg-txt" [title]="'Empieza donde termina el rango ' + i">{{ deTexto(n) }}</span>
+                    }
+                    <!-- Mismo campo en todas las filas: al escribir el «Hasta» del último se crea el rango siguiente sin perder el foco -->
+                    <span class="cmx-rg-in" [class.is-libre]="last" [class.is-error]="hastaInvalido(lado.rol, i)"
+                          [title]="hastaInvalido(lado.rol, i) ? 'Debe ser mayor que ' + n.desde + ' %' : ''">
+                      <button type="button" class="cmx-rg-sg" [disabled]="soloLectura()" (click)="cambiarSignoHasta(lado.rol, i)"
+                              [title]="incluyeHasta(lado.rol, i) ? 'Incluye el número. Clic para «menor que»' : 'No incluye el número. Clic para «hasta, incluido»'"
+                              [attr.aria-label]="'Rango ' + (i + 1) + ': ' + (incluyeHasta(lado.rol, i) ? 'hasta, incluido' : 'menor que') + '. Cambiar'">{{ incluyeHasta(lado.rol, i) ? '≤' : '<' }}</button>
+                      <input type="number" max="999" step="any" [value]="last ? '' : lista[i + 1].desde" [disabled]="soloLectura()"
+                             [placeholder]="last ? 'sin tope' : '70'" [attr.min]="n.desde ?? 0"
+                             [attr.aria-label]="'Rango ' + (i + 1) + ': hasta qué %' + (last ? ' (vacío = sin tope)' : '')"
+                             (input)="cambiarHasta(lado.rol, i, $any($event.target).value)" />
+                      <span>%</span>
                     </span>
-                    <span class="cmx-erow-hasta">{{ last ? 'o más' : 'menos de ' + (niveles(lado.rol)[i + 1].desde ?? '…') + ' %' }}</span>
-                    <span class="cmx-erow-flecha">→</span>
-                    <span class="cmx-money">
+                    <span class="cmx-rg-in is-money">
                       <span>S/</span>
-                      <input type="number" min="0" step="50" [value]="n.monto" [disabled]="soloLectura()" placeholder="ej. 200"
-                             [attr.aria-label]="'Nivel ' + (i + 1) + ': cuánto cobra'"
+                      <input type="number" min="0" step="any" [value]="n.monto" [disabled]="soloLectura()" placeholder="200"
+                             [attr.aria-label]="'Rango ' + (i + 1) + ': cuánto cobra'"
                              (input)="cambiarNivel(lado.rol, n.clave, 'monto', $any($event.target).value)" />
                     </span>
                     @if (!soloLectura()) {
-                      <button type="button" class="cmx-trow-del" (click)="quitarNivel(lado.rol, n.clave)" aria-label="Quitar nivel" title="Quitar nivel"><cmx-icon name="x" [size]="14" /></button>
+                      <button type="button" class="cmx-trow-del" (click)="quitarNivel(lado.rol, n.clave)" aria-label="Quitar rango" title="Quitar rango"><cmx-icon name="x" [size]="14" /></button>
                     } @else { <span></span> }
                   </div>
                 } @empty {
                   <div class="cmx-erow-vacio">
-                    <span>Sin niveles: {{ lado.rol === 'ASESOR' ? 'ningún asesor' : 'el supervisor no' }} cobra comisión.</span>
+                    <span>Sin rangos: {{ lado.rol === 'ASESOR' ? 'ningún asesor' : 'el supervisor no' }} cobra comisión.</span>
                     @if (!soloLectura()) {
-                      <button type="button" class="cmx-btn cmx-btn-sec" (click)="agregarNivel(lado.rol)"><cmx-icon name="plus" [size]="14" /> Agregar el primer nivel</button>
+                      <button type="button" class="cmx-btn cmx-btn-sec" (click)="agregarNivel(lado.rol)"><cmx-icon name="plus" [size]="14" /> Agregar el primer rango</button>
                     }
                   </div>
                 }
                 @if (!soloLectura() && niveles(lado.rol).length) {
                   <button type="button" class="cmx-btn cmx-btn-link" style="margin-top:6px" (click)="agregarNivel(lado.rol)">
-                    <cmx-icon name="plus" [size]="14" /> Agregar nivel
+                    <cmx-icon name="plus" [size]="14" /> Agregar rango
                   </button>
                 }
                 @if (lado.rol === 'SUPERVISOR' && ejemploSupervisor()) {
-                  <p class="cmx-erow-ej">Cobra solo el nivel más alto. {{ ejemploSupervisor() }}</p>
+                  <p class="cmx-erow-ej">{{ niveles(lado.rol).length > 1 ? 'Cobra solo el nivel más alto. ' : '' }}{{ ejemploSupervisor() }}</p>
                 }
                 @if (lado.rol === 'ASESOR' && conLogros()) {
                   <div class="cmx-pagomodo" role="radiogroup" aria-labelledby="cmx-acu-t" style="margin-top:12px">
@@ -457,8 +485,7 @@ export class ConfiguracionTabComponent {
   readonly nivelesAsesor = signal<Nivel[]>([]);
   /** Ejemplo de «Nivel alcanzado» y «Por logros» con los niveles que el usuario escribió */
   readonly ejemploEscala = computed(() => {
-    const n = this.nivelesAsesor().filter(x => x.desde != null && x.monto != null)
-      .map(x => [Number(x.desde), Number(x.monto)] as const).sort((a, b) => a[0] - b[0]);
+    const n = this.guardados('ASESOR');
     if (n.length < 2) {
       return { nivel: '', logros: '' };
     }
@@ -474,12 +501,16 @@ export class ConfiguracionTabComponent {
   readonly nivelesSupervisor = signal<Nivel[]>([]);
   /** Ejemplo del supervisor con sus niveles: cobra el nivel más alto al que llega */
   readonly ejemploSupervisor = computed(() => {
-    const n = this.nivelesSupervisor().filter(x => x.desde != null && x.monto != null)
-      .map(x => [Number(x.desde), Number(x.monto)] as const).sort((a, b) => a[0] - b[0]);
+    const n = this.guardados('SUPERVISOR');
     if (!n.length) {
       return '';
     }
-    const pct = n.length > 1 ? Math.floor((n[n.length - 2][0] + n[n.length - 1][0]) / 2) : n[0][0] + 5;
+    if (n.length === 1) {
+      // Un solo rango: monto fijo desde ese % (desde 0 %, con cualquier avance)
+      const monto = n[0][1].toLocaleString('es-PE');
+      return n[0][0] > 0 ? `Cobra S/ ${monto} si el equipo llega al ${n[0][0]} %; si no, nada.` : `Cobra S/ ${monto} con cualquier avance del equipo.`;
+    }
+    const pct = Math.floor((n[n.length - 2][0] + n[n.length - 1][0]) / 2);
     const llega = n.filter(x => x[0] <= pct);
     return `Ej.: si el equipo llega al ${pct} %, cobra S/ ${llega[llega.length - 1][1].toLocaleString('es-PE')}.`;
   });
@@ -559,8 +590,8 @@ export class ConfiguracionTabComponent {
       metaAjustada: this.metaAjustada(),
       divisorMeta: this.divisor(),
       escalas: [
-        ...this.aEscala('ASESOR', this.nivelesAsesor()),
-        ...this.aEscala('SUPERVISOR', this.nivelesSupervisor())
+        ...this.aEscala('ASESOR'),
+        ...this.aEscala('SUPERVISOR')
       ],
       // Logros y metas de cantidad solo cuando se mide contención (TR3)
       escalaAcumulativa: tipoMetrica === 'CONTENCION' && this.escalaAcumulativa(),
@@ -596,6 +627,13 @@ export class ConfiguracionTabComponent {
         const falta = [n.desde == null || n.desde < 0 ? 'el %' : '', n.monto == null || n.monto < 0 ? 'el monto' : ''].filter(Boolean);
         if (falta.length) {
           f.push(`Escala del ${lado}, nivel ${i + 1}: escribe ${falta.join(' y ')}.`);
+        }
+      });
+    }
+    for (const [rol, lado] of [['ASESOR', 'asesor'], ['SUPERVISOR', 'supervisor']] as const) {
+      this.niveles(rol).forEach((n, i) => {
+        if (this.hastaInvalido(rol, i)) {
+          f.push(`Escala del ${lado}, rango ${i + 1}: el «Hasta» debe ser mayor que ${n.desde} %.`);
         }
       });
     }
@@ -786,12 +824,77 @@ export class ConfiguracionTabComponent {
     this.lista(rol).update(l => l.map(x => x.clave === clave ? { ...x, [campo]: n != null && Number.isFinite(n) ? n : null } : x));
   }
 
+  /** El «Hasta» del rango i no es mayor que su «De» (cada rango tiene que empezar después del anterior) */
+  hastaInvalido(rol: RolComision, i: number): boolean {
+    const l = this.niveles(rol);
+    const de = l[i]?.desde;
+    const hasta = l[i + 1]?.desde;
+    return de != null && hasta != null && hasta <= de;
+  }
+
+  /** Signo del «Hasta» del último rango, para el rango que se cree debajo */
+  private readonly signoNuevo = signal<Record<string, boolean>>({ ASESOR: true, SUPERVISOR: true });
+
+  /** ≤ (incluye su «Hasta») o < en el rango i: lo guarda el rango siguiente como «más de» */
+  incluyeHasta(rol: RolComision, i: number): boolean {
+    const sig = this.niveles(rol)[i + 1];
+    return sig ? sig.masDe : this.signoNuevo()[rol] !== false;
+  }
+
+  cambiarSignoHasta(rol: RolComision, i: number): void {
+    const sig = this.niveles(rol)[i + 1];
+    if (sig) {
+      this.lista(rol).update(l => l.map(x => x.clave === sig.clave ? { ...x, masDe: !x.masDe } : x));
+    } else {
+      this.signoNuevo.update(s => ({ ...s, [rol]: !this.incluyeHasta(rol, i) }));
+    }
+  }
+
+  /**
+   * «Hasta» del rango i: es el «De» del siguiente. En el último rango, escribirlo crea el rango de abajo; borrar el
+   * «Hasta» del penúltimo quita el último si todavía no tiene monto (vuelve a «sin tope»).
+   */
+  cambiarHasta(rol: RolComision, i: number, valor: string): void {
+    const n = valor === '' ? null : Number(valor);
+    const num = n != null && Number.isFinite(n) ? n : null;
+    this.lista(rol).update(l => {
+      const sig = l[i + 1];
+      if (!sig) {
+        return num == null ? l : [...l, { clave: ++secuencia, desde: num, masDe: this.signoNuevo()[rol] !== false, monto: null }];
+      }
+      if (num == null && i + 1 === l.length - 1 && sig.monto == null) {
+        return l.slice(0, -1);
+      }
+      return l.map(x => x.clave === sig.clave ? { ...x, desde: num } : x);
+    });
+  }
+
+  /** «De» de un rango que no es el primero: donde terminó el anterior */
+  deTexto(n: Nivel): string {
+    if (n.desde == null) {
+      return '…';
+    }
+    return n.masDe ? `> ${n.desde} %` : `≥ ${n.desde} %`;
+  }
+
+  /** [% guardado, monto] de la escala, en orden */
+  private guardados(rol: RolComision): (readonly [number, number])[] {
+    return this.niveles(rol)
+      .map((x, i) => [desdeGuardado(x, i), x.monto] as const)
+      .filter((x): x is readonly [number, number] => x[0] != null && x[1] != null)
+      .map(x => [Number(x[0]), Number(x[1])] as const)
+      .sort((a, b) => a[0] - b[0]);
+  }
+
   agregarNivel(rol: RolComision): void {
     this.lista(rol).update(l => {
-      const tope = l.reduce((m, x) => Math.max(m, x.desde ?? 0), -10);
-      const monto = l.reduce((m, x) => Math.max(m, x.monto ?? 0), 0);
-      // El primer nivel va vacío para que se escriba (con 0 % todos cobrarían); los siguientes se sugieren
-      return [...l, l.length ? { clave: ++secuencia, desde: tope + 10, monto: monto + 50 } : { clave: ++secuencia, desde: null, monto: null }];
+      if (!l.length) {
+        // El primer rango empieza en 0 %; se escribe cuánto cobra
+        return [{ clave: ++secuencia, desde: 0, masDe: false, monto: null }];
+      }
+      // Sugiere el «Hasta» del último (+10 %) y crea el rango siguiente; falta escribir cuánto cobra
+      const tope = l.reduce((m, x) => Math.max(m, x.desde ?? 0), 0);
+      return [...l, { clave: ++secuencia, desde: tope + 10, masDe: this.signoNuevo()[rol] !== false, monto: null }];
     });
   }
 
@@ -813,8 +916,7 @@ export class ConfiguracionTabComponent {
           return;
         }
         this.tipoMetrica.set(this.metricaValida(p.tipoMetrica));
-        this.nivelesAsesor.set(this.aNiveles(p.escalas, 'ASESOR'));
-        this.nivelesSupervisor.set(this.aNiveles(p.escalas, 'SUPERVISOR'));
+        this.cargarEscalas(p.escalas);
         this.escalaAcumulativa.set(!!p.escalaAcumulativa);
         this.metas.set(metasParaEditar(p.metasCantidad));
         this.divisorEscrito.set(p.divisorMeta ?? null);
@@ -886,8 +988,7 @@ export class ConfiguracionTabComponent {
     this.idSupervisor.set(participantes.find(x => x.rol === 'SUPERVISOR')?.idUsuario ?? null);
     this.metaAjustada.set(p?.metaAjustada ?? null);
     this.divisorEscrito.set(p?.divisorMeta ?? null);
-    this.nivelesAsesor.set(this.aNiveles(p?.escalas ?? [], 'ASESOR'));
-    this.nivelesSupervisor.set(this.aNiveles(p?.escalas ?? [], 'SUPERVISOR'));
+    this.cargarEscalas(p?.escalas ?? []);
     this.escalaAcumulativa.set(!!p?.escalaAcumulativa);
     this.metas.set(metasParaEditar(p?.metasCantidad));
     this.bonosCopiados.set(null);
@@ -918,23 +1019,25 @@ export class ConfiguracionTabComponent {
     return rol === 'ASESOR' ? this.nivelesAsesor : this.nivelesSupervisor;
   }
 
-  private aNiveles(escalas: EscalaComision[], rol: RolComision): Nivel[] {
-    return escalas
-      .filter(e => e.rol === rol)
-      .sort((a, b) => a.porcentajeDesde - b.porcentajeDesde)
-      .map(e => ({ clave: ++secuencia, desde: e.porcentajeDesde, monto: e.montoComision }));
+  private cargarEscalas(escalas: EscalaComision[]): void {
+    for (const rol of ['ASESOR', 'SUPERVISOR'] as RolComision[]) {
+      const lista = escalas.filter(e => e.rol === rol).sort((a, b) => a.porcentajeDesde - b.porcentajeDesde);
+      // Un rango que empieza en .x1 (50.01) es «más de 50»: el anterior incluye el 50
+      (rol === 'ASESOR' ? this.nivelesAsesor : this.nivelesSupervisor).set(lista.map((e, i) => {
+        const centesimos = Math.round(e.porcentajeDesde * 100);
+        const masDe = i > 0 && centesimos % 10 === 1;
+        return { clave: ++secuencia, desde: masDe ? (centesimos - 1) / 100 : e.porcentajeDesde, masDe, monto: e.montoComision };
+      }));
+    }
   }
 
-  private aEscala(rol: RolComision, niveles: Nivel[]): EscalaComision[] {
-    return niveles
-      .filter(n => n.desde != null && n.monto != null)
-      .map(n => ({ rol, porcentajeDesde: n.desde!, montoComision: n.monto! }))
-      .sort((a, b) => a.porcentajeDesde - b.porcentajeDesde);
+  private aEscala(rol: RolComision): EscalaComision[] {
+    return this.guardados(rol).map(([porcentajeDesde, montoComision]) => ({ rol, porcentajeDesde, montoComision }));
   }
 
   private repetidos(): boolean {
     return (['ASESOR', 'SUPERVISOR'] as RolComision[]).some(rol => {
-      const desdes = this.niveles(rol).map(n => n.desde).filter(d => d != null);
+      const desdes = this.guardados(rol).map(x => x[0]);
       return new Set(desdes).size !== desdes.length;
     });
   }

@@ -154,14 +154,14 @@
             <p class="!m-0 mt-2 text-[14px] font-bold">
               {{ filtroDia ? 'Ese día no dejó nada pendiente'
                   : (hayFiltros ? 'Ningún caso con estos filtros'
-                      : (esSupervision ? 'Nada pendiente' : 'No tienes promesas')) }}
+                      : (esSupervision ? 'Nada pendiente' : 'No tienes casos')) }}
             </p>
             <p class="!m-0" [class]="ui.ayuda">
               {{ filtroDia ? 'Quita el filtro de día para ver todo lo pendiente.'
                   : (hayFiltros ? 'Quita los filtros para ver el resto.'
                       : (esSupervision
                           ? 'Las promesas repartidas están en la tarjeta de cada asesor.'
-                          : 'El sistema te asigna las promesas el día antes de que venzan.')) }}
+                          : 'Las promesas te llegan el día antes de que venzan, y las citas cuando la supervisora te las asigna.')) }}
             </p>
           </div>
         } @else {
@@ -588,7 +588,7 @@
             </div>
           }
 
-          @if (c.tipo === 'PROMESA' && c.referencia && puede('REPARTIR') && abierto(c)) {
+          @if (c.referencia && puede('REPARTIR') && abierto(c)) {
             <div class="flex flex-col gap-1.5">
               <label for="asesor-nuevo" [class]="ui.etiqueta">{{ a ? 'Reasignar a' : 'Asignar a' }}</label>
               <div class="flex gap-2">
@@ -684,7 +684,4 @@
     </aside>
   }
 
-  @if (aviso) {
-    <div class="aviso-toast fundir" role="status">{{ aviso }}</div>
-  }
 </div>

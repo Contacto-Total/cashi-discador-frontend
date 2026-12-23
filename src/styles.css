@@ -5085,6 +5085,12 @@ body.light-theme :where(.cashi-asistencia) :is(strong, b, li, ul, ol) {
   .cashi-asistencia small { font-size: smaller; }
 }
 
+/* Tailwind 4 deja los botones con el cursor de flecha. En la capa base, para que un
+   `cursor-*` o un `disabled:cursor-not-allowed` de la plantilla le sigan ganando. */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+}
+
 /* Más arriba este archivo define .mt-1…3, .mb-1…3 y .p-1…3 con 8/16/24 px. Van
    sin capa y les ganan a las de Tailwind, que están en @layer utilities: un
    `mt-1` del módulo daba 8 px en vez de 4. Aquí valen las de Tailwind. */

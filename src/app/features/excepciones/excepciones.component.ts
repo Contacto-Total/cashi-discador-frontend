@@ -417,12 +417,18 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
             </div>
             @if (excepcionSeleccionada()) {
               <div class="p-6 space-y-4">
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid gap-4" [class]="grupoScore(excepcionSeleccionada()!) ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'">
                   <div>
                     <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Cliente</label>
                     <p class="text-gray-900 dark:text-white font-medium">{{ excepcionSeleccionada()!.nombreCliente }}</p>
                     <p class="text-sm text-gray-500 dark:text-gray-400">{{ excepcionSeleccionada()!.documentoCliente }}</p>
                   </div>
+                  @if (grupoScore(excepcionSeleccionada()!); as grupo) {
+                    <div>
+                      <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Grupo Score</label>
+                      <p class="text-gray-900 dark:text-white font-medium">{{ grupo }}</p>
+                    </div>
+                  }
                   <div>
                     <label class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Asesor</label>
                     <p class="text-gray-900 dark:text-white">{{ excepcionSeleccionada()!.nombreAgente }}</p>
@@ -900,6 +906,10 @@ export class ExcepcionesComponent implements OnInit {
     return t === t.toUpperCase() && t.length > 1 ? t.charAt(0) + t.slice(1).toLowerCase() : t;
   }
 
+  grupoScore(e: ExcepcionPendiente): string {
+    return this.textoCastigo(e.datosCastigo?.['grupo_score']);
+  }
+
   private correoCastigo(e: ExcepcionPendiente): { html: string; texto: string } {
     const estilo = 'font-family:Calibri,Arial,sans-serif;font-size:14px;color:#1f1f1f;';
     const saludo = (e.nombreAutorizador || '').trim().split(/\s+/)[0] || 'Estimado(a)';
@@ -908,6 +918,7 @@ export class ExcepcionesComponent implements OnInit {
     const d = e.datosCastigo || {};
     const capital = this.numeroCastigo(d['sld_capital_asig']);
     const fechaCastigo = this.enteroCastigo(d['periodo_castigo']);
+    const grupoScore = this.grupoScore(e);
     const nuevoLtd = this.numeroCastigo(d['nuevo_ltd']) !== null ? d['nuevo_ltd'] : d['nuevo_monto_ltd'];
     const propuesta = `S/${Number(e.montoPromesa || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const usuario = this.auth.getCurrentUser();
@@ -942,7 +953,9 @@ export class ExcepcionesComponent implements OnInit {
     const html = `<div style="${estilo}">`
       + `<p style="margin:0 0 12px">${this.esc(saludo)}</p>`
       + `<p style="margin:0 0 12px">Favor tu apoyo con la evaluación de la propuesta adjunta:</p>`
-      + `<p style="margin:0 0 12px">Cliente: ${this.esc(e.nombreCliente)}<br>DNI: ${this.esc(e.documentoCliente)}<br>Propuesta: ${this.esc(propuesta)}`
+      + `<p style="margin:0 0 12px">Cliente: ${this.esc(e.nombreCliente)}<br>DNI: ${this.esc(e.documentoCliente)}`
+      + (grupoScore ? `<br>Grupo Score: ${this.esc(grupoScore)}` : '')
+      + `<br>Propuesta: ${this.esc(propuesta)}`
       + (fechaCastigo ? `<br>Fecha Castigo ${this.esc(fechaCastigo)}` : '') + `</p>`
       + (motivo ? `<p style="margin:0 0 12px">Motivo excepción: ${this.esc(motivo)}<br>${this.esc(aviso)}</p>` : `<p style="margin:0 0 12px">${this.esc(aviso)}</p>`)
       + tabla
@@ -951,7 +964,8 @@ export class ExcepcionesComponent implements OnInit {
       + (remitente ? `<p style="margin:0">${this.esc(remitente)}</p>` : '')
       + `</div>`;
     const texto = [saludo, '', 'Favor tu apoyo con la evaluación de la propuesta adjunta:', '',
-      `Cliente: ${e.nombreCliente}`, `DNI: ${e.documentoCliente}`, `Propuesta: ${propuesta}`,
+      `Cliente: ${e.nombreCliente}`, `DNI: ${e.documentoCliente}`,
+      ...(grupoScore ? [`Grupo Score: ${grupoScore}`] : []), `Propuesta: ${propuesta}`,
       ...(fechaCastigo ? [`Fecha Castigo ${fechaCastigo}`] : []), '',
       ...(motivo ? [`Motivo excepción: ${motivo}`] : []), aviso, '',
       ...filas.map(f => `${f.etiqueta}: ${f.valor}`), `MOTIVO: ${motivo ? motivo + ' ' : ''}${aviso}`, '',

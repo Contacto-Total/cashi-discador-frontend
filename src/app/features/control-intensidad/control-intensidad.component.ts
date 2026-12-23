@@ -7,6 +7,7 @@ import { BotonDirective } from '../../shared/ui/boton.directive';
 import { LogoClienteComponent } from '../../shared/ui/logo-cliente.component';
 import { ToastService } from '../../shared/services/toast.service';
 import { TUI, tuiPerilla, tuiSwitch } from '../../maintenance/components/typification-ui';
+import { TABLA, TD, TH, THEAD, TR } from '../asistencia/ui/clases';
 import {
   ControlIntensidadService, EstadoControl, Proveedor, ProveedorCambio, Tramo, TramoCambio, UltimoMinuto
 } from './control-intensidad.service';
@@ -262,30 +263,30 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
                       <details class="rounded-lg border border-border">
                         <summary class="cursor-pointer px-3 py-2.5 text-[.8125rem] font-semibold">Ver minuto a minuto ({{ historial().length }} decisiones)</summary>
                         <div class="max-h-96 overflow-auto px-3 pb-3">
-                          <table class="w-full border-collapse text-left text-[.8125rem] tabular-nums">
-                            <thead class="sticky top-0 bg-background">
-                              <tr [class]="TUI.label">
-                                <th class="py-2 pr-3">Hora</th>
-                                <th class="py-2 pr-3">Decisión</th>
-                                <th class="py-2 pr-3">Puntaje</th>
-                                <th class="py-2 pr-3">Libres</th>
-                                <th class="py-2 pr-3">Abandono</th>
-                                <th class="py-2 pr-3">Espera</th>
-                                <th class="py-2 pr-3">Marcadas 5 min</th>
-                                <th class="py-2">Por qué</th>
+                          <table [class]="TABLA + ' tabular-nums'">
+                            <thead class="sticky top-0 bg-background!">
+                              <tr [class]="TR">
+                                <th [class]="TH">Hora</th>
+                                <th [class]="TH">Decisión</th>
+                                <th [class]="TH">Puntaje</th>
+                                <th [class]="TH">Libres</th>
+                                <th [class]="TH">Abandono</th>
+                                <th [class]="TH">Espera</th>
+                                <th [class]="TH">Marcadas 5 min</th>
+                                <th [class]="TH">Por qué</th>
                               </tr>
                             </thead>
                             <tbody>
                               @for (h of historialReciente(); track h.fecha) {
-                                <tr class="border-t border-border">
-                                  <td class="py-1.5 pr-3 text-muted-foreground">{{ h.fecha | date:'HH:mm' }}</td>
-                                  <td class="py-1.5 pr-3 font-bold whitespace-nowrap" [ngClass]="decisionClase(h)">{{ decision(h) }} {{ h.intensidadAnterior }} → {{ h.intensidadNueva }}</td>
-                                  <td class="py-1.5 pr-3">{{ h.puntaje ?? '-' }}</td>
-                                  <td class="py-1.5 pr-3">{{ h.asesoresLibresLargo }}</td>
-                                  <td class="py-1.5 pr-3 whitespace-nowrap" [ngClass]="h.abandonoPct !== null && h.abandonoPct > ABANDONO_MAXIMO_PCT ? 'font-bold text-(--ro)' : ''">{{ h.abandonoPct === null ? '-' : (h.abandonoPct | number:'1.0-0') + '%' }} <span class="text-muted-foreground">({{ h.colgaronCola }}/{{ h.entraronCola }})</span></td>
-                                  <td class="py-1.5 pr-3">{{ h.esperaMaximaSeg }} s</td>
-                                  <td class="py-1.5 pr-3">{{ h.marcadas5Min ?? '-' }}</td>
-                                  <td class="py-1.5 text-[.75rem] text-muted-foreground">{{ h.motivo }}</td>
+                                <tr [class]="TR">
+                                  <td [class]="TD + ' text-muted-foreground!'">{{ h.fecha | date:'HH:mm' }}</td>
+                                  <td [class]="TD + ' font-bold!'" [ngClass]="decisionClase(h)">{{ decision(h) }} {{ h.intensidadAnterior }} → {{ h.intensidadNueva }}</td>
+                                  <td [class]="TD">{{ h.puntaje ?? '-' }}</td>
+                                  <td [class]="TD">{{ h.asesoresLibresLargo }}</td>
+                                  <td [class]="TD" [ngClass]="h.abandonoPct !== null && h.abandonoPct > ABANDONO_MAXIMO_PCT ? 'font-bold! text-(--ro)!' : ''">{{ h.abandonoPct === null ? '-' : (h.abandonoPct | number:'1.0-0') + '%' }} <span class="text-muted-foreground">({{ h.colgaronCola }}/{{ h.entraronCola }})</span></td>
+                                  <td [class]="TD">{{ h.esperaMaximaSeg }} s</td>
+                                  <td [class]="TD">{{ h.marcadas5Min ?? '-' }}</td>
+                                  <td [class]="TD + ' text-[.75rem]! text-muted-foreground! whitespace-normal!'">{{ h.motivo }}</td>
                                 </tr>
                               }
                             </tbody>
@@ -302,54 +303,54 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
           } @else if (pestana() === 'proveedores') {
           <div class="flex flex-col gap-3">
             <div class="overflow-x-auto rounded-xl border border-border bg-background">
-              <table class="w-full border-collapse text-left">
-                <thead>
-                  <tr [class]="TUI.label">
-                    <th class="px-3 py-2">Nombre</th>
-                    <th class="px-3 py-2">Gateway</th>
-                    <th class="px-3 py-2">Prefijo</th>
-                    <th class="px-3 py-2">Canales</th>
-                    <th class="px-3 py-2">Prioridad</th>
-                    <th class="px-3 py-2">Habilitado</th>
-                    <th class="px-3 py-2"></th>
-                    <th class="px-3 py-2"></th>
+              <table [class]="TABLA">
+                <thead [class]="THEAD">
+                  <tr [class]="TR">
+                    <th [class]="TH">Nombre</th>
+                    <th [class]="TH">Gateway</th>
+                    <th [class]="TH">Prefijo</th>
+                    <th [class]="TH">Canales</th>
+                    <th [class]="TH">Prioridad</th>
+                    <th [class]="TH">Habilitado</th>
+                    <th [class]="TH"></th>
+                    <th [class]="TH"></th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (p of e.proveedores; track p.id) {
                     @let b = borradorProveedor(p);
-                    <tr class="border-t border-border">
-                      <td class="px-3 py-2"><input [class]="TUI.inputSm + ' w-28'" [value]="b.nombre" (input)="b.nombre = $any($event.target).value"></td>
-                      <td class="px-3 py-2"><input [class]="TUI.inputSm + ' w-28'" [value]="b.gateway" (input)="b.gateway = $any($event.target).value"></td>
-                      <td class="px-3 py-2"><input [class]="TUI.inputSm + ' w-24'" [value]="b.prefijo" (input)="b.prefijo = $any($event.target).value"></td>
-                      <td class="px-3 py-2"><input type="number" min="1" [class]="TUI.inputSm + ' w-20'" [value]="b.canales ?? ''" placeholder="Sin dato" (input)="b.canales = numONulo($event)"></td>
-                      <td class="px-3 py-2"><input type="number" min="1" [class]="TUI.inputSm + ' w-16'" [value]="b.prioridad" (input)="b.prioridad = num($event)"></td>
-                      <td class="px-3 py-2">
+                    <tr [class]="TR">
+                      <td [class]="TD"><input [class]="TUI.inputSm + ' w-28'" [value]="b.nombre" (input)="b.nombre = $any($event.target).value"></td>
+                      <td [class]="TD"><input [class]="TUI.inputSm + ' w-28'" [value]="b.gateway" (input)="b.gateway = $any($event.target).value"></td>
+                      <td [class]="TD"><input [class]="TUI.inputSm + ' w-24'" [value]="b.prefijo" (input)="b.prefijo = $any($event.target).value"></td>
+                      <td [class]="TD"><input type="number" min="1" [class]="TUI.inputSm + ' w-20'" [value]="b.canales ?? ''" placeholder="Sin dato" (input)="b.canales = numONulo($event)"></td>
+                      <td [class]="TD"><input type="number" min="1" [class]="TUI.inputSm + ' w-16'" [value]="b.prioridad" (input)="b.prioridad = num($event)"></td>
+                      <td [class]="TD">
                         <button type="button" role="switch" [class]="switchClase(b.habilitado)" [attr.aria-checked]="b.habilitado"
                                 [attr.aria-label]="'Habilitar ' + p.nombre" (click)="b.habilitado = !b.habilitado">
                           <span [class]="perillaClase(b.habilitado)"></span>
                         </button>
                       </td>
-                      <td class="px-3 py-2">
+                      <td [class]="TD">
                         @if (p.enUso) {
                           <span [class]="CHIP_OK">En uso</span>
                         } @else {
                           <button type="button" appBoton="secundario" appBotonAlto="chico" [disabled]="guardando() || !p.habilitado" (click)="usar(p)">Usar este</button>
                         }
                       </td>
-                      <td class="px-3 py-2 text-right">
+                      <td [class]="TD + ' text-right!'">
                         <button type="button" appBoton="secundario" appBotonAlto="chico" [disabled]="guardando()" (click)="guardarProveedor(p.id, b)">Guardar</button>
                       </td>
                     </tr>
                   }
-                  <tr class="border-t border-border">
-                    <td class="px-3 py-2"><input [class]="TUI.inputSm + ' w-28'" placeholder="Nombre" [value]="nuevoProveedor.nombre" (input)="nuevoProveedor.nombre = $any($event.target).value"></td>
-                    <td class="px-3 py-2"><input [class]="TUI.inputSm + ' w-28'" placeholder="Gateway" [value]="nuevoProveedor.gateway" (input)="nuevoProveedor.gateway = $any($event.target).value"></td>
-                    <td class="px-3 py-2"><input [class]="TUI.inputSm + ' w-24'" placeholder="Prefijo" [value]="nuevoProveedor.prefijo" (input)="nuevoProveedor.prefijo = $any($event.target).value"></td>
-                    <td class="px-3 py-2"><input type="number" min="1" [class]="TUI.inputSm + ' w-20'" placeholder="Sin dato" [value]="nuevoProveedor.canales ?? ''" (input)="nuevoProveedor.canales = numONulo($event)"></td>
-                    <td class="px-3 py-2"><input type="number" min="1" [class]="TUI.inputSm + ' w-16'" [value]="nuevoProveedor.prioridad" (input)="nuevoProveedor.prioridad = num($event)"></td>
-                    <td class="px-3 py-2" colspan="2"></td>
-                    <td class="px-3 py-2 text-right">
+                  <tr [class]="TR">
+                    <td [class]="TD"><input [class]="TUI.inputSm + ' w-28'" placeholder="Nombre" [value]="nuevoProveedor.nombre" (input)="nuevoProveedor.nombre = $any($event.target).value"></td>
+                    <td [class]="TD"><input [class]="TUI.inputSm + ' w-28'" placeholder="Gateway" [value]="nuevoProveedor.gateway" (input)="nuevoProveedor.gateway = $any($event.target).value"></td>
+                    <td [class]="TD"><input [class]="TUI.inputSm + ' w-24'" placeholder="Prefijo" [value]="nuevoProveedor.prefijo" (input)="nuevoProveedor.prefijo = $any($event.target).value"></td>
+                    <td [class]="TD"><input type="number" min="1" [class]="TUI.inputSm + ' w-20'" placeholder="Sin dato" [value]="nuevoProveedor.canales ?? ''" (input)="nuevoProveedor.canales = numONulo($event)"></td>
+                    <td [class]="TD"><input type="number" min="1" [class]="TUI.inputSm + ' w-16'" [value]="nuevoProveedor.prioridad" (input)="nuevoProveedor.prioridad = num($event)"></td>
+                    <td [class]="TD" colspan="2"></td>
+                    <td [class]="TD + ' text-right!'">
                       <button type="button" appBoton="secundario" appBotonAlto="chico" [disabled]="guardando()" (click)="agregarProveedor()">Agregar</button>
                     </td>
                   </tr>
@@ -370,26 +371,26 @@ const CHIP_GRIS = CHIP + ' border-border bg-muted text-muted-foreground';
               <details class="rounded-xl border border-border bg-background">
                 <summary class="cursor-pointer px-4 py-3 font-semibold">Últimos cambios de proveedor ({{ e.cambios.length }})</summary>
                 <div class="overflow-x-auto px-4 pb-3">
-                  <table class="w-full border-collapse text-left">
-                    <thead>
-                      <tr [class]="TUI.label">
-                        <th class="py-2 pr-3">Fecha</th>
-                        <th class="py-2 pr-3">De</th>
-                        <th class="py-2 pr-3">A</th>
-                        <th class="py-2 pr-3">Tipo</th>
-                        <th class="py-2 pr-3">Detalle</th>
-                        <th class="py-2">Usuario</th>
+                  <table [class]="TABLA">
+                    <thead [class]="THEAD">
+                      <tr [class]="TR">
+                        <th [class]="TH">Fecha</th>
+                        <th [class]="TH">De</th>
+                        <th [class]="TH">A</th>
+                        <th [class]="TH">Tipo</th>
+                        <th [class]="TH">Detalle</th>
+                        <th [class]="TH">Usuario</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (c of e.cambios; track c.fecha) {
-                        <tr class="border-t border-border">
-                          <td class="py-2 pr-3 text-muted-foreground">{{ c.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</td>
-                          <td class="py-2 pr-3">{{ c.gatewayAnterior }}</td>
-                          <td class="py-2 pr-3 font-semibold">{{ c.gatewayNuevo }}</td>
-                          <td class="py-2 pr-3">{{ motivoCambio(c.motivo) }}</td>
-                          <td class="py-2 pr-3 text-[.75rem] text-muted-foreground">{{ c.detalle }}</td>
-                          <td class="py-2">{{ c.usuario ?? '' }}</td>
+                        <tr [class]="TR">
+                          <td [class]="TD + ' text-muted-foreground!'">{{ c.fecha | date:'dd/MM/yyyy HH:mm:ss' }}</td>
+                          <td [class]="TD">{{ c.gatewayAnterior }}</td>
+                          <td [class]="TD + ' font-semibold!'">{{ c.gatewayNuevo }}</td>
+                          <td [class]="TD">{{ motivoCambio(c.motivo) }}</td>
+                          <td [class]="TD + ' text-[.75rem]! text-muted-foreground! whitespace-normal!'">{{ c.detalle }}</td>
+                          <td [class]="TD">{{ c.usuario ?? '' }}</td>
                         </tr>
                       }
                     </tbody>
@@ -440,6 +441,7 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
   private refresco?: ReturnType<typeof setInterval>;
 
   readonly TUI = TUI;
+  readonly TABLA = TABLA; readonly THEAD = THEAD; readonly TR = TR; readonly TH = TH; readonly TD = TD;
   readonly ABANDONO_MAXIMO_PCT = ABANDONO_MAXIMO_PCT;
   readonly CHIP_OK = CHIP_OK;
   readonly CHIP_RO = CHIP_RO;
@@ -612,8 +614,8 @@ export class ControlIntensidadComponent implements OnInit, OnDestroy {
   }
 
   decisionClase(m: UltimoMinuto): string {
-    if (m.decision === 'SUBE') return 'text-(--ok)';
-    if (m.decision === 'BAJA' || m.decision === 'CANALES_LLENOS') return 'text-(--ro)';
+    if (m.decision === 'SUBE') return 'text-(--ok)!';
+    if (m.decision === 'BAJA' || m.decision === 'CANALES_LLENOS') return 'text-(--ro)!';
     return '';
   }
 

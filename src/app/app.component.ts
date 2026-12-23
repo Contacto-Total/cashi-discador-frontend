@@ -149,12 +149,12 @@ export class AppComponent implements OnInit, OnDestroy {
     if (u !== this.cuentaDe) {
       this.cuentaDe = u;
       const letras = `${u?.firstName?.trim()?.[0] ?? ''}${u?.lastName?.trim()?.[0] ?? ''}` || (u?.username ?? '').slice(0, 2);
-      // El rol se muestra con el nombre con que está asignado; con varios roles va el tipo
-      // que los agrupa, porque la lista no cabe en el pie del menú.
-      const roles = u?.roles ?? [];
+      // Del rol asignado solo va la primera palabra, sin tramo ni cartera ("SUPERVISOR TRAMO 5"
+      // → "SUPERVISOR"), en mayúsculas; con varios roles, el primero que llega del inicio de sesión.
+      const rol = (u?.roles?.[0] ?? '').trim().split(/\s+/)[0].toUpperCase();
       this.cuentaCalculada = u ? {
         usuario: u.username,
-        rol: roles.length === 1 ? roles[0] : (u.role === 'AGENT' ? 'ASESOR' : u.role),
+        rol,
         anexo: u.sipExtension || null,
         iniciales: letras.toUpperCase()
       } : null;
@@ -1020,11 +1020,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   isDarkMode(): boolean {
     return this.themeService.isDarkMode();
-  }
-
-  isAdminOrSupervisor(): boolean {
-    const currentUser = this.authService.getCurrentUser();
-    return currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPERVISOR';
   }
 
   isAgent(): boolean {

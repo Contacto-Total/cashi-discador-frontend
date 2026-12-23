@@ -9,6 +9,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../core/services/auth.service';
 import { AVATARES_PERSONAL } from '../asistencia/avatares-personal';
 import { AsesorAgenda, BotAgendaService, CasoAgendaBot, RepartoSubcartera } from './bot-agenda.service';
+import { ToastService } from '../../shared/services/toast.service';
 
 /** Qué necesita el cliente, dicho para el asesor. */
 const INFOS: Record<string, string> = {
@@ -108,6 +109,7 @@ interface RepartoAsesor {
 export class BotAgendaComponent implements OnInit, OnDestroy {
 
   private readonly menusAcc = inject(MenuPermissionService);
+  private readonly toast = inject(ToastService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
   puede(accion: 'RECORDAR' | 'REPARTIR'): boolean {
@@ -131,7 +133,6 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   error = false;
   errorMotivo = '';
   guardando = false;
-  aviso = '';
 
   /** Si quien mira reparte trabajo. Se descubre probando el catálogo de asesores. */
   esSupervision = false;
@@ -156,7 +157,6 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   private readonly REFRESCO_MS = 30000;
   private refresco?: ReturnType<typeof setInterval>;
   private reloj?: ReturnType<typeof setInterval>;
-  private temporizadorAviso?: ReturnType<typeof setTimeout>;
   ahora = Date.now();
 
   /** Las 48 figuras, saneadas una vez: con el tamaño inyectado o Safari las encoge a cero. */
@@ -242,7 +242,6 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.refresco);
     clearInterval(this.reloj);
-    clearTimeout(this.temporizadorAviso);
   }
 
   cargar(silencioso = false): void {
@@ -652,18 +651,23 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
   reasignar(c: CasoAgendaBot): void {
     if (this.guardando || !this.asesorNuevo || !c.referencia) return;
     const nuevo = this.asesores.find((a) => a.id === this.asesorNuevo);
+    const esPromesa = c.tipo === 'PROMESA';
+    const peticion = esPromesa
+      ? this.svc.reasignar(c.referencia, this.asesorNuevo)
+      : this.svc.asignarCaso(c.tipo, c.referencia, this.asesorNuevo);
     this.guardando = true;
-    this.svc.reasignar(c.referencia, this.asesorNuevo).subscribe({
+    peticion.subscribe({
       next: () => {
         this.guardando = false;
         this.asesorNuevo = null;
-        this.flash(`Promesa asignada a ${nuevo?.nombre ?? 'el asesor'}`);
+        this.flash(`${esPromesa ? 'Promesa asignada' : 'Caso asignado'} a ${nuevo?.nombre ?? 'el asesor'}`);
         this.cerrarFicha();
         this.cargar(true);
       },
       error: (e) => {
         this.guardando = false;
-        this.flash(e?.error?.message || e?.error?.error || 'No se pudo reasignar la promesa');
+        this.flash(e?.error?.message || e?.error?.error
+          || (esPromesa ? 'No se pudo reasignar la promesa' : 'No se pudo asignar el caso'), 'error');
       },
     });
   }
@@ -676,11 +680,11 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
         this.guardando = false;
         // El aviso viaja por WebSocket: si no tiene Cashi abierto no le llega, y decir
         // "avisado" sin más haría creer que sí.
-        this.flash(res?.enviado ? `Aviso enviado a ${r.nombre}` : `${r.nombre} no está conectado`);
+        if (res?.enviado) this.flash(`Aviso enviado a ${r.nombre}`); else this.flash(`${r.nombre} no está conectado`, 'warning');
       },
       error: () => {
         this.guardando = false;
-        this.flash('No se pudo enviar el aviso');
+        this.flash('No se pudo enviar el aviso', 'error');
       },
     });
   }
@@ -793,14 +797,13 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
 
   /** El título dice qué se está mirando, incluido el día cuando hay uno elegido. */
   get tituloLista(): string {
-    const base = this.esSupervision ? 'Por gestionar' : 'Mis promesas';
+    const base = this.esSupervision ? 'Por gestionar' : 'Mis casos';
     return this.filtroDia ? `${base} · ${this.diaLegible(this.filtroDia)}` : base;
   }
 
-  private flash(m: string): void {
-    this.aviso = m;
-    clearTimeout(this.temporizadorAviso);
-    this.temporizadorAviso = setTimeout(() => (this.aviso = ''), 2600);
+  /** Aviso emergente compartido, arriba a la derecha. */
+  private flash(m: string, tipo: 'success' | 'warning' | 'error' = 'success'): void {
+    this.toast.show(m, tipo, 3500);
   }
 
   private static iso(d: Date): string {

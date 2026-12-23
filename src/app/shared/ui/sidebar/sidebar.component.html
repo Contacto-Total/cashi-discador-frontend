@@ -18,7 +18,7 @@
   <!-- Buscador. Campo y lupa ocupan el mismo sitio y se relevan con un fundido: nada se mueve.
        Plegado, la raya de la primera sección va aquí, fija bajo la lupa, y no dentro de la lista: así no
        desaparece al desplazar el menú. Lo que gana este bloque lo cede el primer rótulo. -->
-  <div *ngIf="conBuscador" class="relative px-3.5 pt-3.5 pb-[.75rem] group-data-[plegado]/sb:pb-[1.375rem] after:absolute after:inset-x-3.5 after:bottom-0 after:border-t after:border-transparent after:content-[''] group-data-[plegado]/sb:after:border-sidebar-border">
+  <div class="relative px-3.5 pt-3.5 pb-[.75rem] group-data-[plegado]/sb:pb-[1.375rem] after:absolute after:inset-x-3.5 after:bottom-0 after:border-t after:border-transparent after:content-[''] group-data-[plegado]/sb:after:border-sidebar-border">
     <div class="relative transition-opacity delay-[120ms] duration-[140ms] group-data-[plegado]/sb:opacity-0 group-data-[plegado]/sb:delay-0" [attr.inert]="plegado ? '' : null">
       <lucide-angular [ngClass]="'pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground'" name="search" [size]="14"></lucide-angular>
       <input #campoBuscar type="search" [(ngModel)]="filtro" placeholder="Buscar…" aria-label="Buscar pantalla"
@@ -33,7 +33,7 @@
   </div>
 
   <!-- Menú -->
-  <nav class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 pb-[.75rem]" [class.pt-3.5]="!conBuscador">
+  <nav class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3.5 pb-[.75rem]">
     <!-- Resultado de la búsqueda -->
     <ng-container *ngIf="resultados as hallados; else menuCompleto">
       <ul *ngIf="hallados.length; else sinResultados" class="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -50,7 +50,7 @@
          y nada cambia de alto. -->
     <ng-template #menuCompleto>
       <ng-container *ngFor="let seccion of secciones">
-      <p [class]="SECCION" [ngClass]="conBuscador ? SECCION_BAJO_LUPA : ''"><span [class]="TEXTO">{{ seccion.nombre }}</span></p>
+      <p [class]="SECCION" [ngClass]="SECCION_BAJO_LUPA"><span [class]="TEXTO">{{ seccion.nombre }}</span></p>
       <ul class="m-0 flex list-none flex-col gap-0.5 p-0">
         <li *ngFor="let item of seccion.items" #fila>
           <ng-container *ngIf="!esGrupo(item)">
