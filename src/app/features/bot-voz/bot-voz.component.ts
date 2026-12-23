@@ -798,7 +798,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     { clave: 'error',      familia: 'como', etiqueta: 'Falló',       tono: 'malo',
       estados: ['ERROR'], ayuda: 'La llamada se cortó por un error del sistema.' },
     { clave: 'promesa',    familia: 'que', etiqueta: 'Con promesa',       tono: 'ok',    hablo: true,
-      resultados: ['ACUERDA_PAGO', 'CONFIRMA_PAGO'], ayuda: 'Cerró una promesa de pago.' },
+      resultados: ['ACUERDA_PAGO', 'ACUERDA_PAGO_CUOTAS', 'ACUERDA_PAGO_CUOTAS_DESCUENTO', 'CONFIRMA_PAGO'],
+      ayuda: 'Cerró una promesa de pago, en un pago o en cuotas (las excepciones quedan en aprobación).' },
     { clave: 'sincerrar',  familia: 'que', etiqueta: 'Aceptó sin cerrar', tono: 'aviso', hablo: true,
       resultados: ['ACEPTA_SIN_CERRAR'], ayuda: 'Dijo que sí, pero colgó antes de confirmar el cronograma.' },
     { clave: 'yapago',     familia: 'que', etiqueta: 'Ya pagó',           tono: 'ok',    hablo: true,
@@ -1258,7 +1259,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   private promesasDe(r: ResumenLlamadas | null): number {
     const res = r?.porResultadoConversacion ?? r?.porResultado ?? {};
-    return (res['ACUERDA_PAGO'] ?? 0) + (res['CONFIRMA_PAGO'] ?? 0);
+    return ['ACUERDA_PAGO', 'ACUERDA_PAGO_CUOTAS', 'ACUERDA_PAGO_CUOTAS_DESCUENTO', 'CONFIRMA_PAGO']
+      .reduce((n, k) => n + (res[k] ?? 0), 0);
   }
 
   private calcularKpis(r: ResumenLlamadas | null): Kpi[] {

@@ -791,6 +791,7 @@ export class BotAgendaComponent implements OnInit, OnDestroy {
       NO_PUEDE: 'No podía atender',
       ACEPTA_SIN_CERRAR: 'Aceptó sin cerrar',
       ACUERDA_PAGO: 'Acordó pagar',
+      ACUERDA_PAGO_CUOTAS_DESCUENTO: 'Excepción',
       CON_INTENCION: 'Con intención',
     } as Record<string, string>)[motivo] ?? motivo;
   }
