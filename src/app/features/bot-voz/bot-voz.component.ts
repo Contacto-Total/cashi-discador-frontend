@@ -904,7 +904,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
   }
 
-  /** Celdas de la tabla de llamadas: anulan el estilo global de tablas del tema antiguo. */
+  /** Celdas de las tablas de esta pantalla (llamadas y cola): anulan el estilo global de tablas del tema antiguo. */
   readonly TABLA_LL = 'w-full border-collapse bg-transparent! text-foreground!';
   readonly TH_LL = 'border-0! border-b! border-solid! border-border! bg-transparent! px-2! py-[.625rem]! text-left text-[.75rem]! leading-[1.5]! font-medium! tracking-normal! whitespace-nowrap normal-case! text-muted-foreground! '
     + 'first:pl-[calc(.625rem+1px)]! last:pr-0!';
@@ -1954,14 +1954,26 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  /** Las colas que se pintan. NO ordena: el orden llega hecho de `GET /colas`. */
+  /** Las colas que se pintan. Sobre el orden de `GET /colas` sube primero las que marcan y
+   *  luego las activas que esperan su horario; el resto conserva el orden del backend. */
   get colasVisibles(): BotCola[] {
     const q = this.busquedaCola.trim().toLowerCase();
+    const peso = (c: BotCola) => this.estadoCola(c).clase === 'st-discando' ? 0 : this.esperaHorario(c) ? 1 : 2;
     return this.colas.filter((c) => {
       if (!this.enCartera(c)) return false;
       if (!q) return true;
       return (c.nombre || '').toLowerCase().includes(q);
-    });
+    }).map((c) => ({ c, p: peso(c) })).sort((a, b) => a.p - b.p).map((x) => x.c);
+  }
+
+  /** Activa pero fuera de su horario o en día no laborable: no marca, pero arrancará sola. */
+  esperaHorario(c: BotCola): boolean {
+    return !!c.estaDiscando && !this.dentroDeHorario(c);
+  }
+
+  /** Las luces de la tarjeta: verdes si marca, azules si espera su horario. */
+  lucesCola(c: BotCola): Record<string, boolean> {
+    return { 'cola-viva': this.estadoCola(c).clase === 'st-discando', 'cola-espera': this.esperaHorario(c) };
   }
 
   /** Rehace los tres desplegables. Solo cambia el array si cambió lo que ofrece: las
@@ -2486,6 +2498,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.armandoCola = undefined;
         this.cargarColas();
+        // La lista de la cola abierta solo se carga al abrirla: sin esto seguía vacía tras armar.
+        if (this.detalleDe === c.id) this.cargarCola();
         this.flash(`Encolados ${r?.encolados ?? 0}`
           + (r?.primerContacto ? `, ${r.primerContacto} sin promesa previa` : ''));
       },
@@ -2950,13 +2964,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return this.campos.filter((c) => !this.agregados.some((a) => a.codigo === c.codigo));
   }
 
-  /**
-   * Los campos del desplegable por grupos, en el orden en que los manda el backend.
-   *
-   * El estado del cliente no es una columna de la cartera —sale de
-   * `estado_cliente_calculado`, igual que el tipo de contacto de una campaña— y
-   * mezclarlo con las columnas haría creer que el fichero del cliente lo trae.
-   */
+  /** Los campos del desplegable por grupos, en el orden en que los manda el backend. */
   gruposDeCampos(): { nombre: string; campos: any[] }[] {
     const grupos: { nombre: string; campos: any[] }[] = [];
     for (const c of this.camposDisponibles()) {

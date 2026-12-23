@@ -74,8 +74,47 @@
 @keyframes deriva-y { from { transform: translateY(-12%); } to { transform: translateY(12%); } }
 @keyframes respira { from { opacity: .6; } to { opacity: 1; } }
 
+/* Activa pero fuera de su horario o en día no laborable: las mismas luces, en azul. */
+.cola-espera {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cola-espera::before,
+.cola-espera::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform, translate;
+}
+.cola-espera::before {
+  background: radial-gradient(30% 40% at 25% 45%,rgb(59 130 246 / .15),transparent 70%),
+              radial-gradient(26% 36% at 70% 35%,rgb(96 165 250 / .14),transparent 70%),
+              radial-gradient(22% 30% at 55% 75%,rgb(37 99 235 / .09),transparent 70%);
+  animation: deriva-x 14s ease-in-out infinite alternate, deriva-y 9.5s ease-in-out infinite alternate;
+}
+.cola-espera::after {
+  background: radial-gradient(26% 34% at 35% 65%,rgb(147 197 253 / .16),transparent 70%),
+              radial-gradient(22% 30% at 78% 55%,rgb(56 189 248 / .10),transparent 70%);
+  animation: deriva-x 10s ease-in-out infinite alternate-reverse, deriva-y 12.5s ease-in-out infinite alternate-reverse,
+             respira 7s ease-in-out infinite alternate;
+}
+:host-context(.dark) .cola-espera::before {
+  background: radial-gradient(30% 40% at 25% 45%,rgb(96 165 250 / .14),transparent 70%),
+              radial-gradient(26% 36% at 70% 35%,rgb(59 130 246 / .12),transparent 70%),
+              radial-gradient(22% 30% at 55% 75%,rgb(191 219 254 / .06),transparent 70%);
+}
+:host-context(.dark) .cola-espera::after {
+  background: radial-gradient(26% 34% at 35% 65%,rgb(96 165 250 / .11),transparent 70%),
+              radial-gradient(22% 30% at 78% 55%,rgb(56 189 248 / .07),transparent 70%);
+}
+.cola-espera > * { position: relative; z-index: 1; }
+
 @media (prefers-reduced-motion: reduce) {
-  .aparecer, .deslizar, .fundir, .barra-viva, .cola-viva::before, .cola-viva::after { animation: none; }
+  .aparecer, .deslizar, .fundir, .barra-viva, .cola-viva::before, .cola-viva::after,
+  .cola-espera::before, .cola-espera::after { animation: none; }
 }
 
 @keyframes barrido { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
@@ -95,6 +134,8 @@
 .cola { padding: .875rem 1rem; }
 .cola:hover, .mini:hover { border-color: #06825E; box-shadow: 0 10px 22px -14px rgb(15 23 42 / .4); }
 :host-context(.dark) .cola:hover, :host-context(.dark) .mini:hover { border-color: #34d399; }
+.cola.cola-espera:hover, .mini.cola-espera:hover { border-color: #2563eb; }
+:host-context(.dark) .cola.cola-espera:hover, :host-context(.dark) .mini.cola-espera:hover { border-color: #60a5fa; }
 .cola-cab { display: flex; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
 .cola-id { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .cola-id > b { font-size: .9375rem; font-weight: 700; }
@@ -107,6 +148,7 @@
 .cola-datos { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem .75rem; }
 .cola-datos > div { display: flex; align-items: baseline; gap: .375rem; min-width: 0; }
 .cola-datos dt { flex: none; color: var(--muted-foreground); font-size: .75rem; }
+.cola-datos.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cola-datos dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 600; }
 .cola-avance { display: flex; flex-direction: column; justify-content: center; gap: .5rem; }
 .cola-cifra { display: flex; align-items: baseline; gap: .375rem; }
@@ -151,6 +193,10 @@
 }
 .aro::after { content: ''; position: absolute; inset: .4375rem; border-radius: 50%; background: var(--card); }
 .cola-viva .aro::after { background: color-mix(in srgb, #06825E 3%, var(--card)); }
+.cola-espera .aro { background: conic-gradient(#2563eb calc(var(--v) * 1%), var(--muted) 0); }
+:host-context(.dark) .cola-espera .aro { background: conic-gradient(#60a5fa calc(var(--v) * 1%), var(--muted) 0); }
+.cola-espera .aro::after { background: color-mix(in srgb, #2563eb 3%, var(--card)); }
+:host-context(.dark) .cola-espera .aro::after { background: color-mix(in srgb, #60a5fa 5%, var(--card)); }
 .aro-txt { position: absolute; left: 0; width: 3.5rem; text-align: center; pointer-events: none; font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .aro-datos { margin: 0; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
 .aro-datos > div { display: flex; justify-content: space-between; gap: .5rem; }
@@ -175,7 +221,12 @@
 .ficha-cola dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { .cola-viva .prog > i { animation: none; } }
+.cola-espera .prog { background: color-mix(in srgb, #2563eb 12%, var(--muted)); }
+.cola-espera .prog > i { background: color-mix(in srgb, #2563eb 70%, transparent); }
+:host-context(.dark) .cola-espera .prog > i { background: color-mix(in srgb, #60a5fa 75%, transparent); }
 
 /* `.cola` y `.mini` pintan el fondo de tarjeta; la viva lo tiñe por encima. */
 .cola.cola-viva, .mini.cola-viva { background: color-mix(in srgb, #06825E 3%, var(--card)); }
 :host-context(.dark) .cola.cola-viva, :host-context(.dark) .mini.cola-viva { background: color-mix(in srgb, #34d399 5%, var(--card)); }
+.cola.cola-espera, .mini.cola-espera { background: color-mix(in srgb, #2563eb 3%, var(--card)); }
+:host-context(.dark) .cola.cola-espera, :host-context(.dark) .mini.cola-espera { background: color-mix(in srgb, #60a5fa 5%, var(--card)); }

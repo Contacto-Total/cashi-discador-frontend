@@ -79,7 +79,7 @@
               @if (f.ofrece && porDias(f)) {
                 <input type="text" inputmode="numeric" maxlength="5" placeholder="Todo el mes" [value]="f.dias"
                        (input)="cambiarDias(f, $any($event.target).value)"
-                       [class]="'h-8 w-[6rem] rounded-md border bg-background px-2 text-[.8125rem] text-foreground ' + (diasBien(f.dias) ? 'border-input' : 'border-(--ro)')"
+                       [class]="'h-9 w-[6rem] rounded-md border bg-background! px-2 text-center text-[.875rem] text-foreground outline-none focus:border-ring! focus:ring-[3px]! focus:ring-ring/30 ' + (diasBien(f.dias) ? 'border-input!' : 'border-(--ro)!')"
                        [attr.aria-label]="'Días del mes de ' + f.etiqueta">
               } @else if (f.ofrece) {
                 <span class="text-[.8125rem] text-muted-foreground">Todo el mes</span>
@@ -87,9 +87,9 @@
             </span>
             <span class="flex items-center gap-[.4375rem]">
               @if (f.ofrece) {
-                <input type="text" inputmode="numeric" maxlength="2" placeholder="Sin tope" [value]="f.cuotas"
+                <input type="text" inputmode="numeric" maxlength="2" placeholder="—" [value]="f.cuotas"
                        (input)="cambiarCuotas(f, $any($event.target).value)"
-                       [class]="'h-8 w-[4.75rem] rounded-md border bg-background px-2 text-[.8125rem] text-foreground ' + (cuotasBien(f.cuotas) ? 'border-input' : 'border-(--ro)')"
+                       [class]="'h-9 w-[4.75rem] rounded-md border bg-background! px-2 text-center text-[.875rem] text-foreground outline-none focus:border-ring! focus:ring-[3px]! focus:ring-ring/30 ' + (cuotasBien(f.cuotas) ? 'border-input!' : 'border-(--ro)!')"
                        [attr.aria-label]="'Cuotas de ' + f.etiqueta">
                 <span class="text-[.75rem] whitespace-nowrap text-muted-foreground tabular-nums">{{ reparto(f) }}</span>
               }
@@ -133,34 +133,36 @@
         </div>
 
         <!-- Cómo se fracciona lo que se pacte. Cada cartera enseña solo lo suyo. -->
-        <section class="mt-[1.125rem] border-t border-border pt-[1.125rem]">
-          <div class="mb-[.875rem] flex flex-wrap items-center gap-x-5 gap-y-2">
-            <h2 class="m-0 text-[1rem] font-bold">Cuota de entrada</h2>
-            <label class="inline-flex cursor-pointer items-center gap-[.625rem] text-[.8125rem] font-medium">
-              <input type="checkbox" class="sr-only" [checked]="conEntrada()" (change)="veces.set($any($event.target).checked ? '1.5' : '')">
-              <i class="relative inline-block h-5 w-9 rounded-full transition-colors" [ngClass]="conEntrada() ? 'bg-(--ok)' : 'bg-border'">
-                <em class="absolute top-[.1875rem] left-[.1875rem] block size-3.5 rounded-full bg-card shadow-sm transition-transform" [ngClass]="conEntrada() ? 'translate-x-4' : ''"></em>
-              </i>
-              <span>La primera cuota es mayor que las demás</span>
-            </label>
-          </div>
-          @if (conEntrada()) {
-            <label class="flex flex-col gap-[.3125rem]">
-              <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Veces cada cuota siguiente</span>
-              <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">×</i>
-                <input type="text" inputmode="decimal" [value]="veces()" (input)="veces.set($any($event.target).value)"
-                       [style.width.ch]="(veces().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Veces cada cuota siguiente"></span>
-            </label>
-            @if (ejemplo(); as e) {
-              <p class="m-0 max-w-[40rem] pt-[.875rem] text-[.75rem] leading-[1.5] text-muted-foreground">
-                Una deuda de {{ moneda(10000) }} en {{ e.n }} cuotas entra con <b class="font-bold text-foreground/80">{{ moneda(e.primera) }}</b>
-                y sigue con once de {{ moneda(e.resto) }}. Se usa solo cuando el cliente no dice cuánto puede dar: si él da una cifra, se registra la suya.
-              </p>
+        @if (usaEntrada()) {
+          <section class="mt-[1.125rem] border-t border-border pt-[1.125rem]">
+            <div class="mb-[.875rem] flex flex-wrap items-center gap-x-5 gap-y-2">
+              <h2 class="m-0 text-[1rem] font-bold">Cuota de entrada</h2>
+              <label class="inline-flex cursor-pointer items-center gap-[.625rem] text-[.8125rem] font-medium">
+                <input type="checkbox" class="sr-only" [checked]="conEntrada()" (change)="veces.set($any($event.target).checked ? '1.5' : '')">
+                <i class="relative inline-block h-5 w-9 rounded-full transition-colors" [ngClass]="conEntrada() ? 'bg-brand' : 'bg-(--campo-ln)'">
+                  <em class="absolute top-[.1875rem] left-[.1875rem] block size-3.5 rounded-full bg-white shadow-sm transition-transform" [ngClass]="conEntrada() ? 'translate-x-4' : ''"></em>
+                </i>
+                <span>La primera cuota es mayor que las demás</span>
+              </label>
+            </div>
+            @if (conEntrada()) {
+              <label class="flex flex-col gap-[.3125rem]">
+                <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Veces cada cuota siguiente</span>
+                <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">×</i>
+                  <input type="text" inputmode="decimal" [value]="veces()" (input)="veces.set($any($event.target).value)"
+                         [style.width.ch]="(veces().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Veces cada cuota siguiente"></span>
+              </label>
+              @if (ejemplo(); as e) {
+                <p class="m-0 max-w-[40rem] pt-[.875rem] text-[.75rem] leading-[1.5] text-muted-foreground">
+                  Una deuda de {{ moneda(10000) }} en {{ e.n }} cuotas entra con <b class="font-bold text-foreground/80">{{ moneda(e.primera) }}</b>
+                  y sigue con once de {{ moneda(e.resto) }}. Se usa solo cuando el cliente no dice cuánto puede dar: si él da una cifra, se registra la suya.
+                </p>
+              }
+            } @else {
+              <p class="m-0 text-[.875rem] leading-[1.5] text-muted-foreground">El importe se reparte en partes iguales; la primera solo carga los céntimos del redondeo.</p>
             }
-          } @else {
-            <p class="m-0 text-[.875rem] leading-[1.5] text-muted-foreground">El importe se reparte en partes iguales; la primera solo carga los céntimos del redondeo.</p>
-          }
-        </section>
+          </section>
+        }
 
         <section class="mt-[1.125rem] border-t border-border pt-[1.125rem]">
           <h2 class="m-0 mb-[.875rem] text-[1rem] font-bold">Fechas</h2>
@@ -172,22 +174,6 @@
                        [style.width.ch]="(dias().length || 2)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Plazo de la primera cuota">
                 <i class="not-italic text-muted-foreground">días</i></span>
             </label>
-            @if (conCalendario()) {
-              <label class="flex flex-col gap-[.3125rem]">
-                <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Si cae día no hábil</span>
-                <select [class]="LISTA + ' w-[14rem]'" [value]="calendario()" (change)="calendario.set($any($event.target).value)">
-                  <option value="">Pasa al siguiente</option>
-                  <option value="ANTERIOR_HABIL">Se adelanta al anterior</option>
-                </select>
-              </label>
-              <label class="flex flex-col gap-[.3125rem]">
-                <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Redondeo de las cuotas</span>
-                <select [class]="LISTA + ' w-[14rem]'" [value]="redondeo()" (change)="redondeo.set($any($event.target).value)">
-                  <option value="">A la decena</option>
-                  <option value="SOL">Al sol, céntimos en la primera</option>
-                </select>
-              </label>
-            }
           </div>
           <p class="m-0 max-w-[40rem] pt-[.875rem] text-[.75rem] leading-[1.5] text-muted-foreground">La segunda cuota vence de 8 a 10 días después de la primera. No se configura.</p>
         </section>
