@@ -179,7 +179,8 @@
           <div class="grid grid-cols-2 gap-2 @max-[40rem]/bot-tarjeta:grid-cols-1" role="radiogroup" aria-label="Qué hace">
             @for (o of objetivosForm; track o.valor) {
               <button type="button" role="radio" [attr.aria-checked]="objetivo === o.valor" (click)="objetivo = o.valor; recalcular()"
-                      class="flex cursor-pointer flex-col gap-0.5 rounded-[.625rem] border border-border bg-card px-[.875rem] py-[.625rem] text-left transition-colors hover:border-(--campo-ln) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      [disabled]="!objetivoDisponible(o.valor)" [attr.title]="objetivoDisponible(o.valor) ? null : 'No disponible por ahora'"
+                      class="flex cursor-pointer flex-col gap-0.5 rounded-[.625rem] border border-border bg-card px-[.875rem] py-[.625rem] text-left transition-colors hover:border-(--campo-ln) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border"
                       [ngClass]="objetivo === o.valor ? 'border-[#06825E]! bg-[color-mix(in_srgb,#06825E_7%,var(--card))]! shadow-[inset_0_0_0_1px_#06825E]' : ''">
                 <b class="text-[.8125rem] font-semibold text-foreground">{{ o.titulo }}</b>
                 <small class="text-[.75rem] leading-[1.4] text-muted-foreground">{{ o.ayuda }}</small>
@@ -238,12 +239,16 @@
                   </div>
                   <div role="radiogroup" aria-label="Productos del cliente" class="inline-flex max-w-full items-center gap-[.1875rem] justify-self-start overflow-x-auto rounded-lg bg-muted p-[3px]">
                     @for (p of OPCIONES_PRODUCTO; track p.valor) {
+                      <!-- Por ahora solo «Con un producto»: con varios no se sabe qué deuda negocia el bot. -->
                       <button type="button" role="radio" [attr.aria-checked]="(nuevaCola.filtroProductos ?? null) === p.valor" (click)="nuevaCola.filtroProductos = p.valor; recalcular()"
+                              [disabled]="p.valor !== 'UNO'" [attr.title]="p.valor !== 'UNO' ? 'No disponible por ahora' : null"
                               class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border-0! px-3.5 py-[.4375rem] text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              [ngClass]="(nuevaCola.filtroProductos ?? null) === p.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]' : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">
+                              [ngClass]="(nuevaCola.filtroProductos ?? null) === p.valor ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.08)]'
+                                : p.valor !== 'UNO' ? 'cursor-not-allowed bg-transparent text-muted-foreground opacity-50'
+                                : 'cursor-pointer bg-transparent text-muted-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground'">
                         {{ p.texto }}
                         @if (conteoProductos) {
-                          <span class="text-[11.5px] font-medium text-muted-foreground tabular-nums">{{ miles(conteoProductos[p.clave]) }}</span>
+                          <span class="text-[11.5px] font-medium text-muted-foreground tabular-nums transition-opacity duration-150" [class.opacity-35]="contandoValores">{{ miles(conteoProductos[p.clave]) }}</span>
                         }
                       </button>
                     }
@@ -287,7 +292,7 @@
                              (input)="cambiarRango(campo.codigo, 'hasta', $any($event.target).value)"
                              [class]="INP_FORM + ' w-[9rem] text-center'" [attr.aria-label]="campo.etiqueta + ', hasta'">
                       @if (conteoRango[campo.codigo] != null) {
-                        <span class="ml-2 text-[.75rem] text-muted-foreground"><b class="font-semibold text-foreground tabular-nums">{{ miles(conteoRango[campo.codigo]) }}</b> clientes</span>
+                        <span class="ml-2 text-[.75rem] text-muted-foreground"><b class="font-semibold text-foreground tabular-nums transition-opacity duration-150" [class.opacity-35]="contandoValores">{{ miles(conteoRango[campo.codigo]) }}</b> clientes</span>
                       }
                     </span>
                   } @else {
@@ -297,7 +302,7 @@
                                 [attr.aria-pressed]="estaMarcado(campo.codigo, v.valor)" (click)="alternarValor(campo.codigo, v.valor)">
                           {{ v.etiqueta || v.valor }}
                           @if (v.n != null) {
-                            <i class="font-medium text-muted-foreground not-italic tabular-nums">{{ miles(v.n) }}</i>
+                            <i class="font-medium text-muted-foreground not-italic tabular-nums transition-opacity duration-150" [class.opacity-35]="contandoValores">{{ miles(v.n) }}</i>
                           }
                         </button>
                       }
@@ -1173,7 +1178,10 @@
         <div class="flex min-w-0 flex-col items-start gap-1.5"><dt class="text-[.75rem] leading-[1.2] text-muted-foreground">Duración</dt><dd class="m-0! text-[.8125rem] leading-[1.35] font-bold tabular-nums">{{ mmss(s.duracionSeg ?? 0) }}</dd></div>
         <div class="flex min-w-0 flex-col items-start gap-1.5"><dt class="text-[.75rem] leading-[1.2] text-muted-foreground">Cliente</dt><dd class="m-0! text-[.8125rem] leading-[1.35] font-bold [overflow-wrap:anywhere]">{{ s.nombreCliente || ('Cliente ' + s.idCliente) }}</dd></div>
         <div class="flex min-w-0 flex-col items-start gap-1.5"><dt class="text-[.75rem] leading-[1.2] text-muted-foreground">DNI</dt><dd class="m-0! text-[.8125rem] leading-[1.35] font-bold tabular-nums">{{ s.documento || '—' }}</dd></div>
-        <div class="col-span-2 flex min-w-0 flex-col items-start gap-1.5"><dt class="text-[.75rem] leading-[1.2] text-muted-foreground">Cola</dt><dd class="m-0! text-[.8125rem] leading-[1.35] font-bold [overflow-wrap:anywhere]">{{ nombreDeCola(s) }}</dd></div>
+        <div class="flex min-w-0 flex-col items-start gap-1.5" [class.col-span-2]="!s.cuenta"><dt class="text-[.75rem] leading-[1.2] text-muted-foreground">Cola</dt><dd class="m-0! text-[.8125rem] leading-[1.35] font-bold [overflow-wrap:anywhere]">{{ nombreDeCola(s) }}</dd></div>
+        @if (s.cuenta) {
+          <div class="flex min-w-0 flex-col items-start gap-1.5"><dt class="text-[.75rem] leading-[1.2] text-muted-foreground">CJ</dt><dd class="m-0! text-[.8125rem] leading-[1.35] font-bold tabular-nums">{{ s.cuenta }}</dd></div>
+        }
       </dl>
 
       @if (completada(s)) {
@@ -1250,12 +1258,12 @@
   <span class="mr-auto flex min-w-0 items-baseline gap-4">
     @if (!nuevaCola.esPlantilla && nuevaCola.idSubcartera && (calculando || entran !== undefined || errorPreview)) {
       <span class="border-r border-border pr-4 text-[.8125rem] whitespace-nowrap text-muted-foreground" aria-live="polite">
-        @if (calculando) {
-          Contando…
-        } @else if (errorPreview) {
+        @if (errorPreview && !calculando) {
           {{ errorPreview }}
+        } @else if (entran !== undefined) {
+          <b class="text-[.9375rem] font-bold text-foreground tabular-nums transition-opacity duration-150" [class.opacity-35]="calculando">{{ miles(entran) }}</b> {{ entran === 1 ? 'cliente entra' : 'clientes entran' }}
         } @else {
-          <b class="text-[.9375rem] font-bold text-foreground tabular-nums">{{ miles(entran) }}</b> {{ entran === 1 ? 'cliente entra' : 'clientes entran' }}
+          Contando…
         }
       </span>
     }

@@ -174,6 +174,15 @@ export const CLASES = {
   fondo: 'fundir fixed inset-0 z-40 bg-[#0f172a]/45 backdrop-blur-[2px]',
 } as const;
 
+/**
+ * Los objetivos que el bot tiene programados en cada subcartera (cashi-voicebot-service,
+ * app/carteras). Interbank todavía no tiene seguimiento de cuotas: solo abre la primera promesa.
+ */
+const OBJETIVOS_DEL_BOT: Record<number, readonly string[]> = (() => {
+  const todos = ['RECORDATORIO', 'CREACION', 'PRIMER_CONTACTO', 'LEVANTAMIENTO'];
+  return { 21: todos, 27: todos, 34: todos, 35: todos, 36: ['PRIMER_CONTACTO'] };
+})();
+
 @Component({
   selector: 'app-bot-voz',
   standalone: true,
@@ -229,6 +238,12 @@ export class BotVozComponent implements OnInit, OnDestroy {
   ] as const;
 
   // ----- Formulario de cola y de plantilla -----
+
+  /** Sin subcartera elegida todavía no se sabe: se dejan todos. */
+  objetivoDisponible(valor: string): boolean {
+    const sub = this.nuevaCola.idSubcartera;
+    return !sub || (OBJETIVOS_DEL_BOT[sub] ?? []).includes(valor);
+  }
 
   readonly INP_FORM = 'h-[2.375rem] min-w-0 rounded-md border border-input bg-background px-[.625rem] text-[.875rem] text-foreground outline-none '
     + 'focus:border-ring focus:ring-[3px] focus:ring-ring/30 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
@@ -2287,13 +2302,27 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.nuevaCola.filtroProductos = null;
     this.conteoProductos = undefined;
     this.svc.getPorProducto(idSubcartera).subscribe({
-      next: (r) => (this.porProducto = !!r?.porProducto),
+      next: (r) => this.alSaberPorProducto(!!r?.porProducto),
       error: () => (this.porProducto = false),
     });
   }
 
+  /**
+   * Por ahora el bot solo llama a clientes con un producto: con varios no se sabe qué
+   * deuda negocia. Una cola guardada con otro alcance se pasa a «Con un producto» y se
+   * corrige al guardarla.
+   */
+  private alSaberPorProducto(porProducto: boolean): void {
+    this.porProducto = porProducto;
+    if (porProducto && this.nuevaCola.filtroProductos !== 'UNO') {
+      this.nuevaCola.filtroProductos = 'UNO';
+      this.recalcular();
+    }
+  }
+
   alElegirSubcartera(): void {
     if (!this.nuevaCola.idSubcartera) return;
+    if (this.objetivo && !this.objetivoDisponible(this.objetivo)) this.objetivo = '';
     this.verEfectivas(this.nuevaCola.idSubcartera);
     this.cargarPorProducto(this.nuevaCola.idSubcartera);
     this.cargarCampos(this.nuevaCola.idSubcartera);
@@ -2369,7 +2398,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.conteoProductos = undefined;
     if (c.idSubcartera) {
       this.svc.getPorProducto(c.idSubcartera).subscribe({
-        next: (r) => (this.porProducto = !!r?.porProducto),
+        next: (r) => this.alSaberPorProducto(!!r?.porProducto),
         error: () => (this.porProducto = false),
       });
     }
@@ -3054,7 +3083,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
         this.cargandoValores = this.enCurso.size > 0;
         if (this.camposDe !== sub) return;                   // llegó tarde: otra subcartera
         if (this.agregados.some((a) => a.codigo === campo.codigo)) return;
-        this.agregados.push({ ...campo, valores: vs || [] });
+        // Este conteo es sobre toda la subcartera, sin el objetivo; el bueno llega con
+        // la cascada medio segundo después. Mostrarlo hacía saltar el número.
+        this.agregados.push({ ...campo, valores: (vs || []).map((v: any) => ({ ...v, n: null })) });
         this.recontarValores();
       },
       error: () => {
@@ -3104,12 +3135,16 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   recalcular(): void {
     this.recontarValores();
-    this.entran = undefined;
     this.errorPreview = '';
     clearTimeout(this.timerPreview);
     const sub = this.nuevaCola.idSubcartera;
     const objetivos = this.objetivosMarcados();
-    if (!sub || !objetivos || !this.idInquilinoSel || !this.idCarteraSel) return;
+    if (!sub || !objetivos || !this.idInquilinoSel || !this.idCarteraSel) {
+      this.entran = undefined;
+      this.calculando = false;
+      return;
+    }
+    // El número anterior se queda, atenuado, hasta que llega el nuevo.
     this.calculando = true;
     this.timerPreview = setTimeout(() => {
       this.svc.preview(sub, {
@@ -3154,6 +3189,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   /** Clientes que deja pasar cada filtro por rango, en cascada como los valores. */
   conteoRango: Record<string, number> = {};
+  /** Mientras la cascada está pedida, los conteos que se ven son los anteriores. */
+  contandoValores = false;
 
   private recontarValores(): void {
     clearTimeout(this.timerValores);
@@ -3161,7 +3198,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (!sub || !this.idInquilinoSel || !this.idCarteraSel) return;
     const contar = this.agregados.filter((a) => a.valores?.length).map((a) => a.codigo);
     const rangos = this.agregados.filter((a) => this.esRango(a)).map((a) => a.codigo);
-    if (!contar.length && !rangos.length && !this.porProducto) return;
+    if (!contar.length && !rangos.length && !this.porProducto) { this.contandoValores = false; return; }
+    this.contandoValores = true;
     this.timerValores = setTimeout(() => {
       this.svc.getValoresEnCascada(sub, {
         idCola: this.editandoCola ?? null,
@@ -3178,6 +3216,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       }).subscribe({
         next: (r) => {
           if (this.camposDe !== sub) return;                     // llegó tarde: otra subcartera
+          this.contandoValores = false;
           this.conteoProductos = r?.productos;
           this.conteoRango = r?.rangos || {};
           for (const [codigo, vs] of Object.entries(r?.campos || {})) {
@@ -3186,6 +3225,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
             if (actual) actual.valores = actual.valores.map((v: any) => ({ ...v, n: n.get(String(v.valor)) ?? 0 }));
           }
         },
+        error: () => { if (this.camposDe === sub) this.contandoValores = false; },
       });
     }, 500);
   }
