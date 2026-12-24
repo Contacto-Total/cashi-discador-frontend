@@ -744,8 +744,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
   paginaColas = 1;
   paginaSesiones = 1;
   paginaDescartes = 1;
-  readonly TAMANIOS_LLAMADAS = [10, 25, 50, 100];
-  tamLlamadas = 25;
+  readonly TAMANIOS_LLAMADAS = [5, 10, 25, 50, 100];
+  tamLlamadas = 5;
   cargandoLlamadas = false;
   primeraCargaLlamadas = true;
   errorResumen = false;
