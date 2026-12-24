@@ -3521,6 +3521,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   @ViewChild('zonaTrLl') private zonaTrLl?: ElementRef<HTMLElement>;
   @ViewChild('zonaPrincipal') private zonaPrincipal?: ElementRef<HTMLElement>;
   @ViewChild('filasLl') private filasLl?: ElementRef<HTMLTableSectionElement>;
+  @ViewChild('listaLl') private listaLl?: ElementRef<HTMLElement>;
 
   @HostListener('window:resize')
   alCambiarTamanio(): void {
@@ -3533,23 +3534,23 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /**
    * Monitoreo pide tantas llamadas como caben en la zona sin hacer scroll, con un
-   * mínimo de cinco. No se mide con el panel de la llamada abierto: estrecha la lista,
-   * y cambiar la página en ese momento movería la fila que se está viendo.
+   * mínimo de cinco. El hueco se mide bajo la lista y no bajo la sección que la
+   * contiene, que ocupa siempre todo el alto. No se mide con el panel de la llamada
+   * abierto: estrecha la lista, y cambiar la página movería la fila que se está viendo.
    */
   private ajustarFilasLlamadas(): void {
     const zona = this.zonaPrincipal?.nativeElement;
     const cuerpo = this.filasLl?.nativeElement;
+    const lista = this.listaLl?.nativeElement;
     if (!this.medirFilasLl || this.vista !== 'llamadas' || this.sesionAbierta
-        || this.cargandoLlamadas || !zona || !cuerpo || !zona.lastElementChild) return;
+        || this.cargandoLlamadas || !zona || !cuerpo || !lista) return;
     const filas = Array.from(cuerpo.rows);
-    const alto = filas.length ? filas[0].getBoundingClientRect().height : 0;
+    const alto = filas.length ? cuerpo.getBoundingClientRect().height / filas.length : 0;
     if (!alto) return;
     this.medirFilasLl = false;
-    const z = zona.getBoundingClientRect();
-    const fin = zona.lastElementChild.getBoundingClientRect().bottom - z.top + zona.scrollTop
+    const fin = lista.getBoundingClientRect().bottom - zona.getBoundingClientRect().top + zona.scrollTop
       + parseFloat(getComputedStyle(zona).paddingBottom || '0');
-    const resto = fin - cuerpo.getBoundingClientRect().height;
-    const caben = Math.max(5, Math.floor((zona.clientHeight - resto) / alto));
+    const caben = Math.max(5, filas.length + Math.floor((zona.clientHeight - fin) / alto));
     if (caben === this.tamLlamadas) return;
     const primera = (this.paginaSesiones - 1) * this.tamLlamadas;
     this.tamLlamadas = caben;

@@ -918,7 +918,7 @@
               }
             </div>
           } @else {
-            <div class="flex flex-col gap-3 transition-opacity duration-150" [class.atenuado]="cargandoLlamadas && !primeraCargaLlamadas">
+            <div #listaLl class="flex flex-col gap-3 transition-opacity duration-150" [class.atenuado]="cargandoLlamadas && !primeraCargaLlamadas">
               @if (resumenLlamadas) {
                 <div class="flex flex-wrap gap-1.5" role="group" aria-label="Cómo acabó">
                   <button type="button" [class]="CHIP_LL" [ngClass]="pillLlamadas == null ? CHIP_LL_ON : ''" [attr.aria-pressed]="pillLlamadas == null" (click)="elegirChipLl(null)">
