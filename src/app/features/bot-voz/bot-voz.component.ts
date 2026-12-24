@@ -656,6 +656,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.temporizadorTamanio);
     clearInterval(this.refresco);
     this.subCola?.unsubscribe();
     this.subSesiones?.unsubscribe();
@@ -744,8 +745,12 @@ export class BotVozComponent implements OnInit, OnDestroy {
   paginaColas = 1;
   paginaSesiones = 1;
   paginaDescartes = 1;
-  readonly TAMANIOS_LLAMADAS = [5, 10, 25, 50, 100];
+  readonly TAMANIOS_LLAMADAS = [10, 25, 50, 100];
+  /** Lo ajusta `ajustarFilasLlamadas` a las filas que caben; cinco como mínimo. */
   tamLlamadas = 5;
+  /** Se mide al entrar en Monitoreo y al cambiar el tamaño de la ventana, no en cada carga. */
+  private medirFilasLl = true;
+  private temporizadorTamanio?: ReturnType<typeof setTimeout>;
   cargandoLlamadas = false;
   primeraCargaLlamadas = true;
   errorResumen = false;
@@ -3514,6 +3519,43 @@ export class BotVozComponent implements OnInit, OnDestroy {
   // derecha (`--k`) y la transcripción la sigue hasta que el usuario la desplaza a mano.
 
   @ViewChild('zonaTrLl') private zonaTrLl?: ElementRef<HTMLElement>;
+  @ViewChild('zonaPrincipal') private zonaPrincipal?: ElementRef<HTMLElement>;
+  @ViewChild('filasLl') private filasLl?: ElementRef<HTMLTableSectionElement>;
+
+  @HostListener('window:resize')
+  alCambiarTamanio(): void {
+    clearTimeout(this.temporizadorTamanio);
+    this.temporizadorTamanio = setTimeout(() => {
+      this.medirFilasLl = true;
+      this.ajustarFilasLlamadas();
+    }, 200);
+  }
+
+  /**
+   * Monitoreo pide tantas llamadas como caben en la zona sin hacer scroll, con un
+   * mínimo de cinco. No se mide con el panel de la llamada abierto: estrecha la lista,
+   * y cambiar la página en ese momento movería la fila que se está viendo.
+   */
+  private ajustarFilasLlamadas(): void {
+    const zona = this.zonaPrincipal?.nativeElement;
+    const cuerpo = this.filasLl?.nativeElement;
+    if (!this.medirFilasLl || this.vista !== 'llamadas' || this.sesionAbierta
+        || this.cargandoLlamadas || !zona || !cuerpo || !zona.lastElementChild) return;
+    const filas = Array.from(cuerpo.rows);
+    const alto = filas.length ? filas[0].getBoundingClientRect().height : 0;
+    if (!alto) return;
+    this.medirFilasLl = false;
+    const z = zona.getBoundingClientRect();
+    const fin = zona.lastElementChild.getBoundingClientRect().bottom - z.top + zona.scrollTop
+      + parseFloat(getComputedStyle(zona).paddingBottom || '0');
+    const resto = fin - cuerpo.getBoundingClientRect().height;
+    const caben = Math.max(5, Math.floor((zona.clientHeight - resto) / alto));
+    if (caben === this.tamLlamadas) return;
+    const primera = (this.paginaSesiones - 1) * this.tamLlamadas;
+    this.tamLlamadas = caben;
+    this.paginaSesiones = Math.floor(primera / caben) + 1;
+    if (this.totalSesiones > filas.length || filas.length > caben) this.cargarSesiones();
+  }
   @ViewChild('rielLl') private rielLl?: ElementRef<HTMLElement>;
   private readonly zona = inject(NgZone);
   private subTurnos?: Subscription;
@@ -3819,6 +3861,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
           return;
         }
         this.componerColasFiltro();
+        requestAnimationFrame(() => this.ajustarFilasLlamadas());
       },
       error: () => {
         if (seq !== this.seqLlamadas) return;
