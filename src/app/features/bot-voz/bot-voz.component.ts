@@ -198,7 +198,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
-  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR'): boolean {
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR' | 'VOZ'): boolean {
     return this.menusAcc.puede('BOT_VOZ', accion);
   }
   /**

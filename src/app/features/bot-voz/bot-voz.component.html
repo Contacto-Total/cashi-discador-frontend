@@ -1032,11 +1032,11 @@
               <div class="flex flex-wrap items-end gap-x-5 gap-y-3">
                 <label class="flex w-[14rem] flex-col gap-[.3125rem]">
                   <span class="text-[.75rem] font-medium text-foreground/80">Nombre de la configuración</span>
-                  <input type="text" [(ngModel)]="t.nombre" [class]="LISTA">
+                  <input type="text" [(ngModel)]="t.nombre" [disabled]="!puedeTecnico" [class]="LISTA">
                 </label>
                 <label class="flex w-[14rem] flex-col gap-[.3125rem]">
                   <span class="text-[.75rem] font-medium text-foreground/80">Se presenta como</span>
-                  <input type="text" [(ngModel)]="t.nombreBot" [class]="LISTA">
+                  <input type="text" [(ngModel)]="t.nombreBot" [disabled]="!puedeTecnico" [class]="LISTA">
                 </label>
                 @if (puedeTecnico) {
                   <label class="flex w-[14rem] flex-col gap-[.3125rem]">
@@ -1056,7 +1056,7 @@
                 <h3 class="m-0! text-[1rem] font-bold">Cómo habla</h3>
                 <p class="m-0 text-[.8125rem] text-muted-foreground">Elige cómo quieres que hable con el cliente.</p>
               </div>
-              <select [(ngModel)]="t.estiloTono" [class]="LISTA + ' max-w-[20rem]'" aria-label="Cómo habla">
+              <select [(ngModel)]="t.estiloTono" [disabled]="!puede('VOZ')" [class]="LISTA + ' max-w-[20rem]'" aria-label="Cómo habla">
                 @for (e of ESTILOS; track $index) {
                   <option [ngValue]="e.texto">{{ e.nombre }}</option>
                 }
@@ -1245,7 +1245,7 @@
 
 <!-- Barra de acciones: lo que se configura de vez en cuando y el alta de la vista. Al editar
      una voz, la de guardar, como en Reglas. -->
-@if (vista === 'tonos' && tonoEditando) {
+@if (vista === 'tonos' && tonoEditando && puede('VOZ')) {
 <div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium" [ngClass]="tonoConCambios ? 'text-foreground' : 'text-muted-foreground'">{{ tonoConCambios ? 'Cambios sin guardar' : 'Sin cambios' }}</span>
   <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!tonoConCambios || guardandoTono" (click)="descartarTono()">Descartar</button>

@@ -77,7 +77,7 @@
             </span>
             <span>
               @if (f.ofrece && porDias(f)) {
-                <input type="text" inputmode="numeric" maxlength="5" placeholder="Todo el mes" [value]="f.dias"
+                <input type="text" [disabled]="!puede()" inputmode="numeric" maxlength="5" placeholder="Todo el mes" [value]="f.dias"
                        (input)="cambiarDias(f, $any($event.target).value)"
                        [class]="'h-9 w-[6rem] rounded-md border bg-background! px-2 text-center text-[.875rem] text-foreground outline-none focus:border-ring! focus:ring-[3px]! focus:ring-ring/30 ' + (diasBien(f.dias) ? 'border-input!' : 'border-(--ro)!')"
                        [attr.aria-label]="'Días del mes de ' + f.etiqueta">
@@ -87,7 +87,7 @@
             </span>
             <span class="flex items-center gap-[.4375rem]">
               @if (f.ofrece) {
-                <input type="text" inputmode="numeric" maxlength="2" placeholder="—" [value]="f.cuotas"
+                <input type="text" [disabled]="!puede()" inputmode="numeric" maxlength="2" placeholder="—" [value]="f.cuotas"
                        (input)="cambiarCuotas(f, $any($event.target).value)"
                        [class]="'h-9 w-[4.75rem] rounded-md border bg-background! px-2 text-center text-[.875rem] text-foreground outline-none focus:border-ring! focus:ring-[3px]! focus:ring-ring/30 ' + (cuotasBien(f.cuotas) ? 'border-input!' : 'border-(--ro)!')"
                        [attr.aria-label]="'Cuotas de ' + f.etiqueta">
@@ -95,7 +95,7 @@
               }
             </span>
             <span class="text-right">
-              @if (puede('EDITAR')) {
+              @if (puede()) {
                 @if (f.ofrece) {
                   <button type="button" appBoton="secundario" appBotonAlto="icono" (click)="ofrecer(f, false)"
                           [attr.aria-label]="'Dejar de ofrecer ' + f.etiqueta" title="Dejar de ofrecer">
@@ -119,14 +119,14 @@
           <label class="flex flex-col gap-[.3125rem]">
             <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Cuota mínima en soles</span>
             <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">S/.</i>
-              <input type="text" inputmode="numeric" [value]="minSoles()" (input)="minSoles.set($any($event.target).value)"
+              <input type="text" [disabled]="!puede()" inputmode="numeric" [value]="minSoles()" (input)="minSoles.set($any($event.target).value)"
                      [style.width.ch]="(minSoles().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Cuota mínima en soles"></span>
           </label>
           @if (conDolares()) {
             <label class="flex flex-col gap-[.3125rem]">
               <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Cuota mínima en dólares</span>
               <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">US$</i>
-                <input type="text" inputmode="numeric" [value]="minDolares()" (input)="minDolares.set($any($event.target).value)"
+                <input type="text" [disabled]="!puede()" inputmode="numeric" [value]="minDolares()" (input)="minDolares.set($any($event.target).value)"
                        [style.width.ch]="(minDolares().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Cuota mínima en dólares"></span>
             </label>
           }
@@ -137,7 +137,7 @@
           <div class="mb-[.875rem] flex flex-wrap items-center gap-x-5 gap-y-2">
             <h2 class="m-0 text-[1rem] font-bold">Cuota de entrada</h2>
             <label class="inline-flex cursor-pointer items-center gap-[.625rem] text-[.8125rem] font-medium">
-              <input type="checkbox" class="sr-only" [checked]="conEntrada()" (change)="veces.set($any($event.target).checked ? '1.5' : '')">
+              <input type="checkbox" [disabled]="!puede()" class="sr-only" [checked]="conEntrada()" (change)="veces.set($any($event.target).checked ? '1.5' : '')">
               <i class="relative inline-block h-5 w-9 rounded-full transition-colors" [ngClass]="conEntrada() ? 'bg-brand' : 'bg-(--campo-ln)'">
                 <em class="absolute top-[.1875rem] left-[.1875rem] block size-3.5 rounded-full bg-white shadow-sm transition-transform" [ngClass]="conEntrada() ? 'translate-x-4' : ''"></em>
               </i>
@@ -148,7 +148,7 @@
             <label class="flex flex-col gap-[.3125rem]">
               <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Veces cada cuota siguiente</span>
               <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30"><i class="not-italic text-muted-foreground">×</i>
-                <input type="text" inputmode="decimal" [value]="veces()" (input)="veces.set($any($event.target).value)"
+                <input type="text" [disabled]="!puede()" inputmode="decimal" [value]="veces()" (input)="veces.set($any($event.target).value)"
                        [style.width.ch]="(veces().length || 3)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Veces cada cuota siguiente"></span>
             </label>
             @if (ejemplo(); as e) {
@@ -168,7 +168,7 @@
             <label class="flex flex-col gap-[.3125rem]">
               <span class="text-[.75rem] font-medium whitespace-nowrap text-foreground/80">Plazo de la primera cuota</span>
               <span class="inline-flex h-9 w-[6.5rem] items-center justify-center gap-[.3125rem] rounded-md border border-input bg-background px-2 text-[.875rem] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
-                <input type="text" inputmode="numeric" [value]="dias()" [placeholder]="diasPorDefecto()" (input)="dias.set($any($event.target).value)"
+                <input type="text" [disabled]="!puede()" inputmode="numeric" [value]="dias()" [placeholder]="diasPorDefecto()" (input)="dias.set($any($event.target).value)"
                        [style.width.ch]="(dias().length || 2)" class="min-w-[1ch] border-0 bg-transparent! p-0 shadow-none! text-[.875rem] text-foreground outline-none" aria-label="Plazo de la primera cuota">
                 <i class="not-italic text-muted-foreground">días</i></span>
             </label>
@@ -187,7 +187,7 @@
 <!-- Barra de cambios: una tarjeta aparte, siempre abajo. -->
 <div appTarjeta class="font-cashi flex flex-none items-center gap-2 py-3 pr-3 pl-5 text-[.875rem] leading-[1.5] text-foreground antialiased">
   <span class="mr-auto text-[.875rem] font-medium" [ngClass]="invalido() ? 'text-(--ro)' : cambios() ? 'text-foreground' : 'text-muted-foreground'">{{ resumen() }}</span>
-  @if (puede('EDITAR')) {
+  @if (puede()) {
     <button type="button" appBoton="secundario" class="flex-none px-4!" [disabled]="!cambios() || guardando()" (click)="descartar()">Descartar</button>
     <button type="button" appBoton class="flex-none px-4!" [disabled]="!cambios() || invalido() || guardando()" (click)="guardar()">
       <lucide-angular name="check" [size]="16"></lucide-angular>Guardar cambios

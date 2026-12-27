@@ -102,8 +102,9 @@ export class ReglasNegociacionComponent implements OnInit {
     return 'Cambios sin guardar';
   });
 
-  puede(accion: 'VER' | 'EDITAR'): boolean {
-    return this.menusAcc.puede('BOT_VOZ', accion);
+  /** Sin la acción REGLAS de Bot de voz la vista queda de solo lectura. */
+  puede(): boolean {
+    return this.menusAcc.puede('BOT_VOZ', 'REGLAS');
   }
 
   ngOnInit(): void {
