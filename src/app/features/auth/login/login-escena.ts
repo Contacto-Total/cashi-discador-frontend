@@ -5,7 +5,7 @@ import { Temporada } from '../../../shared/ui/temporada';
  * Escena del login, a pantalla completa detrás del formulario:
  * - Normal: un campo de puntos verdes que ondula, como una señal de voz.
  * - Navidad: árbol de partículas con cinta, estrella y nieve, en el hueco `.nv-arbol`.
- * - Año Nuevo: el año en luces doradas, centrado en ese hueco, con fuegos arriba y abajo.
+ * - Año Nuevo: el año en luces doradas, centrado en ese hueco, con fuegos al azar en toda la pantalla.
  * Sigue el tema (clase `dark` de <html>) y respeta «reducir movimiento». Copia del artifact del login por temporada.
  */
 export interface EscenaLogin {
@@ -319,13 +319,15 @@ export function creaEscena(cv: HTMLCanvasElement, hueco: HTMLElement, modo: Temp
     colA.needsUpdate = tipA.needsUpdate = tamA.needsUpdate = true;
   }
 
-  // Fuegos: cada cohete sube con su estela y estalla en chispas con estela; posiciones en CPU
-  const NF = 5, PF = 72, KE = 4, NR = 7, POR = NR + PF * KE, NFP = NF * POR, TL = .75;
+  // Fuegos: cada cohete sube con su estela y estalla en chispas con estela; posiciones en CPU.
+  type TipoF = 'peonia' | 'sauce' | 'palmera' | 'crepita' | 'doble';
+  const TIPOS: TipoF[] = ['peonia', 'sauce', 'palmera', 'crepita', 'doble'];
+  const NF = 26, PF = 110, KE = 5, NR = 8, POR = NR + 1 + PF * KE, NFP = NF * POR;
   const fPos = new Float32Array(NFP * 3), fCol = new Float32Array(NFP * 3), fAlfa = new Float32Array(NFP), fTam = new Float32Array(NFP);
-  const fDir = new Float32Array(NF * PF * 3), fVel = new Float32Array(NF * PF);
+  const fDir = new Float32Array(NF * PF * 3), fVel = new Float32Array(NF * PF), fFase = new Float32Array(NF * PF);
   for (let i = 0; i < NF * PF; i++) {
     const u = rnd() * 2 - 1, a = rnd() * TAU, r = Math.sqrt(1 - u * u);
-    fDir.set([r * Math.cos(a), u, r * Math.sin(a)], i * 3); fVel[i] = .9 + rnd() * .12;
+    fDir.set([r * Math.cos(a), u, r * Math.sin(a)], i * 3); fVel[i] = .9 + rnd() * .12; fFase[i] = rnd() * 100;
   }
   const gFuegos = new T.BufferGeometry();
   const atrFuegos = [atributo(gFuegos, 'position', fPos, 3), atributo(gFuegos, 'aColor', fCol, 3), atributo(gFuegos, 'aAlfa', fAlfa, 1), atributo(gFuegos, 'aSize', fTam, 1)];
@@ -344,33 +346,41 @@ export function creaEscena(cv: HTMLCanvasElement, hueco: HTMLElement, modo: Temp
   const fuegos = new T.Points(gFuegos, matFuegos);
   fuegos.frustumCulled = false;
   scene.add(fuegos);
-  const zonasF: Zona[] = [];
-  const cohetes = Array.from({ length: NF }, () => ({ x0: 0, y0: 0, c: [0, 0, 0], t0: -10, r: 1, sauce: false, col: new T.Color(), col2: new T.Color() }));
-  let proximo = 0, turno = 0;
+  let zonaF: Zona | null = null;
+  const blanco = new T.Color('#ffffff');
+  const cohetes = Array.from({ length: NF }, () => ({ x0: 0, y0: 0, c: [0, 0, 0], t0: -10, r: 1, tl: .75, tipo: 'peonia' as TipoF, col: new T.Color(), col2: new T.Color() }));
+  let proximo = 0, turno = 0, salva = 5;
+  const lanza = (t: number, z: Zona) => {
+    const e = cohetes[turno]; turno = (turno + 1) % NF;
+    const ancho = z.x1 - z.x0, alto = z.y1 - z.y0, x = z.x0 + ancho * rnd();
+    e.c = [x, z.y0 + alto * rnd(), (rnd() - .5) * .8];
+    e.x0 = x + (rnd() - .5) * Math.min(ancho, 3) * .15; e.y0 = z.piso; e.t0 = t;
+    e.tipo = TIPOS[Math.floor(rnd() * TIPOS.length)];
+    // La subida dura según lo que recorre: corta en el cielo, más larga desde abajo
+    e.tl = Math.min(.85, .4 + (e.c[1] - e.y0) * .12);
+    const lento = e.tipo === 'sauce' || e.tipo === 'palmera';
+    e.r = Math.min(ancho * .42, alto * .32, z.maxR) * (lento ? .85 + rnd() * .2 : .75 + rnd() * .3);
+    if (lento) { e.col.set(colFuegos[0]); e.col2.set(colFuegos[1]); }
+    else { e.col.set(colFuegos[1 + Math.floor(rnd() * (colFuegos.length - 1))]); e.col2.set(colFuegos[Math.floor(rnd() * colFuegos.length)]); }
+  };
   const mueveFuegos = (t: number) => {
-    if (t > proximo && zonasF.length) {
-      const e = cohetes[turno]; turno = (turno + 1) % NF;
-      const z = zonasF[turno % zonasF.length], ancho = z.x1 - z.x0, alto = z.y1 - z.y0;
-      const x = z.x0 + ancho * (.3 + rnd() * .4);
-      e.c = [x, z.y0 + alto * (.3 + rnd() * .6), (rnd() - .5) * .8];
-      e.x0 = x + (rnd() - .5) * ancho * .15; e.y0 = z.piso; e.t0 = t;
-      e.sauce = rnd() < .35;
-      e.r = Math.min(ancho * .42, alto * .32, z.maxR) * (e.sauce ? .85 + rnd() * .2 : .75 + rnd() * .3);
-      if (e.sauce) { e.col.set(colFuegos[0]); e.col2.set(colFuegos[1]); }
-      else { e.col.set(colFuegos[1 + Math.floor(rnd() * (colFuegos.length - 1))]); e.col2.set(colFuegos[Math.floor(rnd() * colFuegos.length)]); }
-      proximo = t + .55 + rnd() * .7;
+    if (t > proximo && zonaF) {
+      lanza(t, zonaF);
+      proximo = t + .12 + rnd() * .2;
+      // Cada tanto una ráfaga: cuatro cohetes casi juntos
+      if (t > salva) { salva = t + 9 + rnd() * 3; for (let k = 0; k < 4; k++) lanza(t + k * .12, zonaF); proximo = t + .9; }
     }
     for (let b = 0; b < NF; b++) {
-      const e = cohetes[b], base = b * POR, dt = t - e.t0, db = dt - TL;
+      const e = cohetes[b], base = b * POR, dt = t - e.t0, db = dt - e.tl, tipo = e.tipo;
       // Subida: cabeza y estela; al estallar, la cabeza deja un destello breve
       for (let j = 0; j < NR; j++) {
         const i = base + j, s = dt - j * .035;
         if (j === 0 && db >= 0 && db < .2) {
-          fPos.set(e.c, i * 3); fAlfa[i] = (1 - db / .2) * .9 * kFuegos; fTam[i] = 3.2 * (1 - db / .2) + .5;
+          fPos.set(e.c, i * 3); fAlfa[i] = (1 - db / .2) * .9 * kFuegos; fTam[i] = 5 * (1 - db / .2) + .5;
           fCol.set([e.col2.r, e.col2.g, e.col2.b], i * 3); continue;
         }
-        if (s < 0 || s > TL || dt > TL) { fAlfa[i] = 0; continue; }
-        const q = 1 - Math.pow(1 - s / TL, 2.2);
+        if (s < 0 || s > e.tl || dt > e.tl) { fAlfa[i] = 0; continue; }
+        const q = 1 - Math.pow(1 - s / e.tl, 2.2);
         fPos[i * 3] = e.x0 + (e.c[0] - e.x0) * q + Math.sin(s * 30) * .012 * e.r;
         fPos[i * 3 + 1] = e.y0 + (e.c[1] - e.y0) * q;
         fPos[i * 3 + 2] = e.c[2];
@@ -378,22 +388,40 @@ export function creaEscena(cv: HTMLCanvasElement, hueco: HTMLElement, modo: Temp
         fTam[i] = j ? .3 + .9 * (1 - j / NR) : 1.3;
         fCol.set([e.col.r, e.col.g, e.col.b], i * 3);
       }
-      // Estallido: chispas en una esfera, frenadas por el aire y con caída; al final chisporrotean
-      const vida = e.sauce ? 2.6 : 1.8, enVida = db >= 0 && db < vida, f = 1 - db / vida;
+      // Resplandor del estallido: una luz grande y tenue que se apaga en 0,35 s (solo en oscuro)
+      const ih = base + NR;
+      if (oscuroAct && db >= 0 && db < .35) {
+        fPos.set(e.c, ih * 3); fAlfa[ih] = .22 * (1 - db / .35); fTam[ih] = 26 * e.r * (.6 + .4 * db / .35);
+        fCol.set([e.col.r, e.col.g, e.col.b], ih * 3);
+      } else fAlfa[ih] = 0;
+      // Estallido: chispas frenadas por el aire y con caída; al final chisporrotean
+      const vida = tipo === 'sauce' ? 2.8 : tipo === 'palmera' ? 2.4 : tipo === 'crepita' ? 2.3 : 1.8;
+      const enVida = db >= 0 && db < vida, f = 1 - db / vida;
+      const freno = tipo === 'sauce' ? 2.4 : tipo === 'palmera' ? 2 : 3.4, caida = tipo === 'sauce' ? .3 : tipo === 'palmera' ? .45 : .2;
+      const paso = tipo === 'sauce' ? .07 : tipo === 'palmera' ? .08 : .045;
+      // La palmera son pocas ramas gruesas
+      const usadas = tipo === 'palmera' ? 26 : PF;
       for (let k = 0; k < PF; k++) {
-        const d = b * PF + k, v2 = fVel[d] * e.r, cl = k % 3 ? e.col : e.col2;
+        const d = b * PF + k;
+        let v2 = fVel[d] * e.r;
+        if (tipo === 'palmera') v2 = e.r * 1.05;
+        else if (tipo === 'doble' && k % 2) v2 *= .5;
+        const cl = tipo === 'doble' ? (k % 2 ? e.col2 : e.col) : k % 3 ? e.col : e.col2;
         for (let j = 0; j < KE; j++) {
-          const i = base + NR + k * KE + j, s = db - j * (e.sauce ? .07 : .045);
-          if (!enVida || s < 0) { fAlfa[i] = 0; continue; }
-          const ex = (1 - Math.exp(-s * (e.sauce ? 2.4 : 3.4))) * v2, g = (e.sauce ? .3 : .2) * e.r * s * s;
+          const i = base + NR + 1 + k * KE + j, s = db - j * paso;
+          if (!enVida || s < 0 || k >= usadas) { fAlfa[i] = 0; continue; }
+          const ex = (1 - Math.exp(-s * freno)) * v2, g = caida * e.r * s * s;
           fPos[i * 3] = e.c[0] + fDir[d * 3] * ex;
           fPos[i * 3 + 1] = e.c[1] + fDir[d * 3 + 1] * ex - g;
           fPos[i * 3 + 2] = e.c[2] + fDir[d * 3 + 2] * ex;
-          let al = Math.min(1, db / .08) * Math.pow(f, 1.3) * (1 - j / KE);
-          if (db > vida * .55) al *= .55 + .45 * Math.sin(t * 40 + k * 7.1);
+          let al = Math.min(1, db / .08) * Math.pow(f, 1.3) * (1 - j / KE), c2 = cl;
+          if (tipo === 'crepita' && db > vida * .4) {
+            // Crepitante: al final cada chispa parpadea en blanco, como escarcha
+            al = Math.min(1, f * 1.8) * (Math.sin(t * 55 + fFase[d]) > .2 ? 1 : .08) * (j ? .3 : 1); c2 = blanco;
+          } else if (db > vida * .55) al *= .55 + .45 * Math.sin(t * 40 + k * 7.1);
           fAlfa[i] = Math.max(0, al) * kFuegos;
-          fTam[i] = (j ? 1 - j * .2 : 1.25) * (.75 + .5 * f);
-          fCol.set([cl.r, cl.g, cl.b], i * 3);
+          fTam[i] = (j ? 1 - j * (.8 / KE) : 1.25) * (.75 + .5 * f) * (tipo === 'palmera' ? 1.4 : 1);
+          fCol.set([c2.r, c2.g, c2.b], i * 3);
         }
       }
     }
@@ -481,16 +509,10 @@ export function creaEscena(cv: HTMLCanvasElement, hueco: HTMLElement, modo: Temp
     anio.scale.setScalar(Math.max(sa, .01));
     const yAnio = aY(rh.top + rh.height * .5);
     anio.position.set((aX(rh.left) + aX(rh.right)) / 2, yAnio, 0);
-    zonasF.length = 0;
+    // Año Nuevo: los fuegos estallan al azar en toda la pantalla y suben desde el borde de abajo
     fuegos.visible = modo === 'anio';
-    if (anio.visible) {
-      const medio = ANCHO_A * sa / 2, alto2027 = ALTO_A * sa;
-      const x0 = anio.position.x - medio, x1 = anio.position.x + medio, maxR = aX(rc.left + 120) - aX(rc.left);
-      // Arriba y abajo del año, alternando, para que quede al medio del espectáculo
-      const zonas = [{ y0: yAnio + alto2027 * .9, y1: Math.min(aY(rh.top) - .3, yAnio + alto2027 * 3.4), piso: yAnio + alto2027 * .2 },
-                     { y0: aY(rh.bottom) + .3, y1: yAnio - alto2027 * .9, piso: aY(rh.bottom) }];
-      zonas.forEach(z => { if (z.y1 - z.y0 > alto2027 * .6) zonasF.push({ x0, x1, maxR, ...z }); });
-    }
+    zonaF = modo === 'anio' ? { x0: aX(rc.left + 30), x1: aX(rc.right - 30), y0: aY(rc.top + h * .82), y1: aY(rc.top + h * .06), piso: aY(rc.bottom),
+      maxR: aX(rc.left + Math.min(150, h * .2)) - aX(rc.left) } : null;
     nieve.visible = copos.visible = modo === 'navidad'; onda.visible = modo === 'normal';
     dibuja();
   };
