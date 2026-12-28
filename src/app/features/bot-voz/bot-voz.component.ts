@@ -174,6 +174,15 @@ export const CLASES = {
   fondo: 'fundir fixed inset-0 z-40 bg-[#0f172a]/45 backdrop-blur-[2px]',
 } as const;
 
+/**
+ * Los objetivos que el bot tiene programados en cada subcartera (cashi-voicebot-service,
+ * app/carteras). Interbank todavía no tiene seguimiento de cuotas: solo abre la primera promesa.
+ */
+const OBJETIVOS_DEL_BOT: Record<number, readonly string[]> = (() => {
+  const todos = ['RECORDATORIO', 'CREACION', 'PRIMER_CONTACTO', 'LEVANTAMIENTO'];
+  return { 21: todos, 27: todos, 34: todos, 35: todos, 36: ['PRIMER_CONTACTO'] };
+})();
+
 @Component({
   selector: 'app-bot-voz',
   standalone: true,
@@ -189,7 +198,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private readonly toast = inject(ToastService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
-  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR'): boolean {
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR' | 'VOZ'): boolean {
     return this.menusAcc.puede('BOT_VOZ', accion);
   }
   /**
@@ -229,6 +238,12 @@ export class BotVozComponent implements OnInit, OnDestroy {
   ] as const;
 
   // ----- Formulario de cola y de plantilla -----
+
+  /** Sin subcartera elegida todavía no se sabe: se dejan todos. */
+  objetivoDisponible(valor: string): boolean {
+    const sub = this.nuevaCola.idSubcartera;
+    return !sub || (OBJETIVOS_DEL_BOT[sub] ?? []).includes(valor);
+  }
 
   readonly INP_FORM = 'h-[2.375rem] min-w-0 rounded-md border border-input bg-background px-[.625rem] text-[.875rem] text-foreground outline-none '
     + 'focus:border-ring focus:ring-[3px] focus:ring-ring/30 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
@@ -641,6 +656,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.temporizadorTamanio);
     clearInterval(this.refresco);
     this.subCola?.unsubscribe();
     this.subSesiones?.unsubscribe();
@@ -730,7 +746,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
   paginaSesiones = 1;
   paginaDescartes = 1;
   readonly TAMANIOS_LLAMADAS = [10, 25, 50, 100];
-  tamLlamadas = 25;
+  /** Lo ajusta `ajustarFilasLlamadas` a las filas que caben; cinco como mínimo. */
+  tamLlamadas = 5;
+  /** Se mide al entrar en Monitoreo y al cambiar el tamaño de la ventana, no en cada carga. */
+  private medirFilasLl = true;
+  private temporizadorTamanio?: ReturnType<typeof setTimeout>;
   cargandoLlamadas = false;
   primeraCargaLlamadas = true;
   errorResumen = false;
@@ -798,7 +818,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     { clave: 'error',      familia: 'como', etiqueta: 'Falló',       tono: 'malo',
       estados: ['ERROR'], ayuda: 'La llamada se cortó por un error del sistema.' },
     { clave: 'promesa',    familia: 'que', etiqueta: 'Con promesa',       tono: 'ok',    hablo: true,
-      resultados: ['ACUERDA_PAGO', 'CONFIRMA_PAGO'], ayuda: 'Cerró una promesa de pago.' },
+      resultados: ['ACUERDA_PAGO', 'ACUERDA_PAGO_CUOTAS', 'ACUERDA_PAGO_CUOTAS_DESCUENTO', 'CONFIRMA_PAGO'],
+      ayuda: 'Cerró una promesa de pago, en un pago o en cuotas (las excepciones quedan en aprobación).' },
     { clave: 'sincerrar',  familia: 'que', etiqueta: 'Aceptó sin cerrar', tono: 'aviso', hablo: true,
       resultados: ['ACEPTA_SIN_CERRAR'], ayuda: 'Dijo que sí, pero colgó antes de confirmar el cronograma.' },
     { clave: 'yapago',     familia: 'que', etiqueta: 'Ya pagó',           tono: 'ok',    hablo: true,
@@ -1258,7 +1279,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   private promesasDe(r: ResumenLlamadas | null): number {
     const res = r?.porResultadoConversacion ?? r?.porResultado ?? {};
-    return (res['ACUERDA_PAGO'] ?? 0) + (res['CONFIRMA_PAGO'] ?? 0);
+    return ['ACUERDA_PAGO', 'ACUERDA_PAGO_CUOTAS', 'ACUERDA_PAGO_CUOTAS_DESCUENTO', 'CONFIRMA_PAGO']
+      .reduce((n, k) => n + (res[k] ?? 0), 0);
   }
 
   private calcularKpis(r: ResumenLlamadas | null): Kpi[] {
@@ -1633,35 +1655,43 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return this.pagina(this.colasVisibles, this.paginaColas, (n) => (this.paginaColas = n), this.tamColas);
   }
 
-  // ----- Descartes: por que una cuota no entro en la cola -----
+  // ----- Descartes: por que un cliente no entro en la cola -----
   //
-  // Antes esto era una fila de pastillas con el codigo crudo ("G13 · cuota 2334 —
-  // el cliente ya tiene una promesa nueva vigente"). El codigo no dice nada a quien
-  // no se sepa las reglas de memoria, y con veinte pastillas seguidas no habia forma
-  // de ver que se descarto por que. Ahora cada regla lleva titulo, explicacion en
-  // castellano y si es un problema que haya que arreglar o el sistema haciendo bien
-  // su trabajo -- que es la pregunta que uno se hace al mirar esta lista.
+  // Cada regla lleva titulo, explicacion y si es un dato que hay que corregir
+  // (`ok: false`) o el sistema filtrando bien. El codigo de la regla no se muestra.
   private readonly REGLAS: Record<string, { titulo: string; porque: string; ok: boolean }> = {
-    G3:  { titulo: 'En lista negra',        ok: true,
-           porque: 'El documento está en la blacklist: no se puede contactar a este cliente.' },
-    G4:  { titulo: 'Datos incompletos',     ok: false,
-           porque: 'La cuota no tiene gestión o cliente asociado. Es un problema de datos, no una regla de negocio.' },
-    G6:  { titulo: 'Ya se llamó hoy',       ok: true,
-           porque: 'El bot o un asesor ya contactó esta cuota hoy. No se llama dos veces el mismo día.' },
-    G8:  { titulo: 'Sin teléfono válido',   ok: false,
-           porque: 'El cliente no tiene ningún celular activo de 9 dígitos. Sin número no hay a dónde marcar.' },
-    G11: { titulo: 'Tope diario alcanzado', ok: true,
-           porque: 'Se llegó al máximo de llamadas que permite la cola. Estas cuotas entran mañana.' },
-    G12: { titulo: 'Tiene cita agendada',   ok: true,
-           porque: 'Hay una llamada agendada con un asesor. Llamar antes pisaría esa cita.' },
-    G13: { titulo: 'Ya tiene promesa nueva', ok: true,
-           porque: 'El cliente se comprometió hace poco. Cobrarle la deuda vieja teniendo un acuerdo fresco sería un error.' },
-    DUP: { titulo: 'Teléfono repetido',     ok: true,
-           porque: 'Otra cuota del mismo cliente ya usa ese número hoy. Se llama una vez y se hablan todas.' },
+    G6:  { titulo: 'Ya se habló hoy',              ok: true,
+           porque: 'El bot o un asesor ya tuvo contacto directo con el cliente hoy.' },
+    G12: { titulo: 'Tiene cita con un asesor',     ok: true,
+           porque: 'Tiene una llamada agendada pendiente; llamarlo antes pisaría esa cita.' },
+    DUP: { titulo: 'Teléfono repetido',            ok: true,
+           porque: 'Otra cuota del mismo cliente ya usa ese número en este armado: se llama una vez.' },
+    G3:  { titulo: 'En lista negra',               ok: true,
+           porque: 'Su documento está en la lista negra: no se le puede llamar.' },
+    G13: { titulo: 'Ya tiene una promesa nueva',   ok: true,
+           porque: 'Su promesa vencida ya fue reemplazada por otra vigente.' },
+    G7:  { titulo: 'En gracia del asesor',         ok: true,
+           porque: 'Su promesa rota sigue en los días de gracia del asesor que la pactó.' },
+    FIL: { titulo: 'Fuera del filtro de la cola',  ok: true,
+           porque: 'No cumple los filtros que se le pusieron a la cola.' },
+    CAR: { titulo: 'Ya no está en la cartera',     ok: true,
+           porque: 'No figura en la carga vigente de la cartera.' },
+    G8:  { titulo: 'Sin celular válido',           ok: false,
+           porque: 'No tiene un celular activo de 9 dígitos, o todos están bloqueados o son inválidos.' },
+    G4:  { titulo: 'Datos incompletos',            ok: false,
+           porque: 'La cuota no tiene gestión ni cliente asociado: hay que revisar la carga.' },
   };
+  /**
+   * Descartes que no son clientes que se quedaron fuera: el teléfono que ya estaba en la
+   * cola al rearmarla y la cuota de otra subcartera. No se listan.
+   */
+  private readonly REGLAS_OCULTAS = new Set(['EN_COLA', 'G2']);
 
   reglaTitulo(regla: string): string {
     return this.REGLAS[regla]?.titulo ?? regla;
+  }
+  reglaPorque(regla: string): string {
+    return this.REGLAS[regla]?.porque ?? '';
   }
   /** Falso = hay algo que revisar (datos malos), no el sistema filtrando bien. */
   reglaEsNormal(regla: string): boolean {
@@ -1676,14 +1706,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * los de todas las colas juntos, debajo de la lista; ahora cuelgan de la cola que
    * los generó, que es donde se buscan.
    */
-  descartesDe(c: BotCola): { regla: string; titulo: string; n: number; ok: boolean }[] {
+  descartesDe(c: BotCola): { regla: string; titulo: string; porque: string; n: number; ok: boolean }[] {
     const cuenta = new Map<string, number>();
     for (const d of this.descartes) {
-      if (d.idCola !== c.id) continue;
+      if (d.idCola !== c.id || this.REGLAS_OCULTAS.has(d.regla)) continue;
       cuenta.set(d.regla, (cuenta.get(d.regla) ?? 0) + 1);
     }
     return [...cuenta.entries()]
-      .map(([regla, n]) => ({ regla, n, titulo: this.reglaTitulo(regla), ok: this.reglaEsNormal(regla) }))
+      .map(([regla, n]) => ({ regla, n, titulo: this.reglaTitulo(regla), porque: this.reglaPorque(regla), ok: this.reglaEsNormal(regla) }))
       .sort((a, b) => b.n - a.n);
   }
 
@@ -2195,7 +2225,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
       return `${activas} de ${this.plantillasVisibles.length} plantillas activas`;
     }
     if (this.vista === 'llamadas') {
-      const n = this.ovFilas.reduce((a, f) => a + f.total, 0);
+      // Con una cola elegida, sus llamadas del día elegido; sin cola, las de todas.
+      const n = this.colaLlamadas != null
+        ? (this.ovFilas.find((x) => x.idCola === this.colaLlamadas)?.total ?? 0)
+        : this.ovFilas.reduce((a, x) => a + x.total, 0);
       const f = this.fechaLlamadas;
       const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
       return `${this.miles(n)} ${n === 1 ? 'llamada' : 'llamadas'}${f ? ` el ${+f.slice(8)} de ${meses[+f.slice(5, 7) - 1]}` : ''}`;
@@ -2277,13 +2310,27 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.nuevaCola.filtroProductos = null;
     this.conteoProductos = undefined;
     this.svc.getPorProducto(idSubcartera).subscribe({
-      next: (r) => (this.porProducto = !!r?.porProducto),
+      next: (r) => this.alSaberPorProducto(!!r?.porProducto),
       error: () => (this.porProducto = false),
     });
   }
 
+  /**
+   * Por ahora el bot solo llama a clientes con un producto: con varios no se sabe qué
+   * deuda negocia. Una cola guardada con otro alcance se pasa a «Con un producto» y se
+   * corrige al guardarla.
+   */
+  private alSaberPorProducto(porProducto: boolean): void {
+    this.porProducto = porProducto;
+    if (porProducto && this.nuevaCola.filtroProductos !== 'UNO') {
+      this.nuevaCola.filtroProductos = 'UNO';
+      this.recalcular();
+    }
+  }
+
   alElegirSubcartera(): void {
     if (!this.nuevaCola.idSubcartera) return;
+    if (this.objetivo && !this.objetivoDisponible(this.objetivo)) this.objetivo = '';
     this.verEfectivas(this.nuevaCola.idSubcartera);
     this.cargarPorProducto(this.nuevaCola.idSubcartera);
     this.cargarCampos(this.nuevaCola.idSubcartera);
@@ -2359,7 +2406,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.conteoProductos = undefined;
     if (c.idSubcartera) {
       this.svc.getPorProducto(c.idSubcartera).subscribe({
-        next: (r) => (this.porProducto = !!r?.porProducto),
+        next: (r) => this.alSaberPorProducto(!!r?.porProducto),
         error: () => (this.porProducto = false),
       });
     }
@@ -3044,7 +3091,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
         this.cargandoValores = this.enCurso.size > 0;
         if (this.camposDe !== sub) return;                   // llegó tarde: otra subcartera
         if (this.agregados.some((a) => a.codigo === campo.codigo)) return;
-        this.agregados.push({ ...campo, valores: vs || [] });
+        // Este conteo es sobre toda la subcartera, sin el objetivo; el bueno llega con
+        // la cascada medio segundo después. Mostrarlo hacía saltar el número.
+        this.agregados.push({ ...campo, valores: (vs || []).map((v: any) => ({ ...v, n: null })) });
         this.recontarValores();
       },
       error: () => {
@@ -3094,12 +3143,16 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   recalcular(): void {
     this.recontarValores();
-    this.entran = undefined;
     this.errorPreview = '';
     clearTimeout(this.timerPreview);
     const sub = this.nuevaCola.idSubcartera;
     const objetivos = this.objetivosMarcados();
-    if (!sub || !objetivos || !this.idInquilinoSel || !this.idCarteraSel) return;
+    if (!sub || !objetivos || !this.idInquilinoSel || !this.idCarteraSel) {
+      this.entran = undefined;
+      this.calculando = false;
+      return;
+    }
+    // El número anterior se queda, atenuado, hasta que llega el nuevo.
     this.calculando = true;
     this.timerPreview = setTimeout(() => {
       this.svc.preview(sub, {
@@ -3144,6 +3197,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   /** Clientes que deja pasar cada filtro por rango, en cascada como los valores. */
   conteoRango: Record<string, number> = {};
+  /** Mientras la cascada está pedida, los conteos que se ven son los anteriores. */
+  contandoValores = false;
 
   private recontarValores(): void {
     clearTimeout(this.timerValores);
@@ -3151,7 +3206,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (!sub || !this.idInquilinoSel || !this.idCarteraSel) return;
     const contar = this.agregados.filter((a) => a.valores?.length).map((a) => a.codigo);
     const rangos = this.agregados.filter((a) => this.esRango(a)).map((a) => a.codigo);
-    if (!contar.length && !rangos.length && !this.porProducto) return;
+    if (!contar.length && !rangos.length && !this.porProducto) { this.contandoValores = false; return; }
+    this.contandoValores = true;
     this.timerValores = setTimeout(() => {
       this.svc.getValoresEnCascada(sub, {
         idCola: this.editandoCola ?? null,
@@ -3168,6 +3224,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       }).subscribe({
         next: (r) => {
           if (this.camposDe !== sub) return;                     // llegó tarde: otra subcartera
+          this.contandoValores = false;
           this.conteoProductos = r?.productos;
           this.conteoRango = r?.rangos || {};
           for (const [codigo, vs] of Object.entries(r?.campos || {})) {
@@ -3176,6 +3233,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
             if (actual) actual.valores = actual.valores.map((v: any) => ({ ...v, n: n.get(String(v.valor)) ?? 0 }));
           }
         },
+        error: () => { if (this.camposDe === sub) this.contandoValores = false; },
       });
     }, 500);
   }
@@ -3343,20 +3401,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * ¿Puede crear una cola? Un admin siempre. Un supervisor solo si le queda alguna
-   * subcartera suya sin cola — porque es una por subcartera.
+   * ¿Puede crear una cola? Un admin siempre; un supervisor si tiene alguna subcartera.
+   * Una subcartera admite varias colas, y el backend limita al supervisor a las suyas.
    */
   get puedeCrearCola(): boolean {
-    if (this.esAdmin) return true;
-    const conCola = new Set(this.colas.map((c) => c.idSubcartera));
-    return this.misSubcarteras.some((id) => !conCola.has(id));
+    return this.esAdmin || this.misSubcarteras.length > 0;
   }
 
   get motivoNoCrear(): string {
-    if (!this.misSubcarteras.length) {
-      return 'No tienes ninguna subcartera asignada, así que no hay cola que crear.';
-    }
-    return 'Ya existe la cola de tu subcartera. Edítala en vez de crear otra.';
+    return 'No tienes ninguna subcartera asignada, así que no hay cola que crear.';
   }
 
   cargarConfig(): void {
@@ -3464,6 +3517,44 @@ export class BotVozComponent implements OnInit, OnDestroy {
   // derecha (`--k`) y la transcripción la sigue hasta que el usuario la desplaza a mano.
 
   @ViewChild('zonaTrLl') private zonaTrLl?: ElementRef<HTMLElement>;
+  @ViewChild('zonaPrincipal') private zonaPrincipal?: ElementRef<HTMLElement>;
+  @ViewChild('filasLl') private filasLl?: ElementRef<HTMLTableSectionElement>;
+  @ViewChild('listaLl') private listaLl?: ElementRef<HTMLElement>;
+
+  @HostListener('window:resize')
+  alCambiarTamanio(): void {
+    clearTimeout(this.temporizadorTamanio);
+    this.temporizadorTamanio = setTimeout(() => {
+      this.medirFilasLl = true;
+      this.ajustarFilasLlamadas();
+    }, 200);
+  }
+
+  /**
+   * Monitoreo pide tantas llamadas como caben en la zona sin hacer scroll, con un
+   * mínimo de cinco. El hueco se mide bajo la lista y no bajo la sección que la
+   * contiene, que ocupa siempre todo el alto. No se mide con el panel de la llamada
+   * abierto: estrecha la lista, y cambiar la página movería la fila que se está viendo.
+   */
+  private ajustarFilasLlamadas(): void {
+    const zona = this.zonaPrincipal?.nativeElement;
+    const cuerpo = this.filasLl?.nativeElement;
+    const lista = this.listaLl?.nativeElement;
+    if (!this.medirFilasLl || this.vista !== 'llamadas' || this.sesionAbierta
+        || this.cargandoLlamadas || !zona || !cuerpo || !lista) return;
+    const filas = Array.from(cuerpo.rows);
+    const alto = filas.length ? cuerpo.getBoundingClientRect().height / filas.length : 0;
+    if (!alto) return;
+    this.medirFilasLl = false;
+    const fin = lista.getBoundingClientRect().bottom - zona.getBoundingClientRect().top + zona.scrollTop
+      + parseFloat(getComputedStyle(zona).paddingBottom || '0');
+    const caben = Math.max(5, filas.length + Math.floor((zona.clientHeight - fin) / alto));
+    if (caben === this.tamLlamadas) return;
+    const primera = (this.paginaSesiones - 1) * this.tamLlamadas;
+    this.tamLlamadas = caben;
+    this.paginaSesiones = Math.floor(primera / caben) + 1;
+    if (this.totalSesiones > filas.length || filas.length > caben) this.cargarSesiones();
+  }
   @ViewChild('rielLl') private rielLl?: ElementRef<HTMLElement>;
   private readonly zona = inject(NgZone);
   private subTurnos?: Subscription;
@@ -3769,6 +3860,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
           return;
         }
         this.componerColasFiltro();
+        requestAnimationFrame(() => this.ajustarFilasLlamadas());
       },
       error: () => {
         if (seq !== this.seqLlamadas) return;

@@ -203,6 +203,26 @@ export class SeguimientoService {
   // ==================== LISTA DEL ASESOR ====================
 
   /**
+   * Si este asesor recibiria clientes de su subcartera.
+   *
+   * El reparto sale de Personal, no del permiso de la subcartera: tener el rol no
+   * alcanza para que te toque un cliente. La tarjeta de Seguimiento del tablero
+   * mira esto ademas de la ventana horaria, porque antes solo miraba la hora y
+   * quien tenia el permiso pero no ficha la veia vacia todo el mes.
+   *
+   * Ante cualquier fallo devuelve false: sin confirmacion de que recibe clientes,
+   * la tarjeta no se muestra. Es el lado seguro.
+   */
+  miFicha(idAsesor: number, idSubcartera: number): Observable<boolean> {
+    return this.http.get<{ idSubcartera: number | null; enPersonal: boolean }>(
+      `${this.baseUrl}/mi-ficha/${idAsesor}?idSubcartera=${idSubcartera}`
+    ).pipe(
+      map(r => r?.enPersonal === true),
+      catchError(() => of(false))
+    );
+  }
+
+  /**
    * Lo que le toca hoy al asesor. Devuelve null si su subcartera no tiene
    * periodo activo (204) o si falla la consulta: en los dos casos el dashboard
    * tiene que esconder el boton, no mostrar un error.

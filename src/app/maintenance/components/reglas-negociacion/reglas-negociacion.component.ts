@@ -102,8 +102,9 @@ export class ReglasNegociacionComponent implements OnInit {
     return 'Cambios sin guardar';
   });
 
-  puede(accion: 'VER' | 'EDITAR'): boolean {
-    return this.menusAcc.puede('BOT_VOZ', accion);
+  /** Sin la acción REGLAS de Bot de voz la vista queda de solo lectura. */
+  puede(): boolean {
+    return this.menusAcc.puede('BOT_VOZ', 'REGLAS');
   }
 
   ngOnInit(): void {
@@ -239,8 +240,6 @@ export class ReglasNegociacionComponent implements OnInit {
 
   /** La cartera cobra cuota de entrada: la primera vale más que las siguientes. */
   readonly conEntrada = computed(() => (this.cifra(this.veces()) ?? 0) > 0);
-  /** La cuota de entrada es de las carteras de la financiera; el banco reparte en partes iguales. */
-  readonly usaEntrada = computed(() => !this.conDolares());
 
   /** Con una deuda de ejemplo, qué entrada saldría y cuánto cada cuota siguiente. */
   readonly ejemplo = computed(() => {

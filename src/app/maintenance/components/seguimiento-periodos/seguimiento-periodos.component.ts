@@ -728,9 +728,42 @@ export class SeguimientoPeriodosComponent implements OnInit {
         this.aviso = encabezado
           ? encabezado + ' ' + resumen.replace(/^Período activado[,:]?\s*/, '')
           : resumen;
+        this.avisarDeLosSinFicha(idPeriodo);
       },
       // Que no se pueda contar no es un fallo de la activación, que ya salió bien:
       // se deja el aviso que puso quien llamó y Cobertura dirá el resto.
+      error: () => {}
+    });
+  }
+
+  /**
+   * LOS QUE TIENEN EL PERMISO PERO NO LA FICHA (23/12).
+   *
+   * Hasta hoy esto IMPEDÍA activar el período: el backend lanzaba
+   * "No se puede activar: N asesor(es) con rol en la subcartera no tienen ficha
+   * vigente en Personal". El daño que evitaba era real —esa persona veía la
+   * tarjeta de Seguimiento y su lista vacía todo el mes— pero el remedio era
+   * desproporcionado: cinco permisos viejos dejaban sin trabajar a todos los demás
+   * asesores durante el mes entero.
+   *
+   * Ahora el período se activa y el dato se dice aquí. El daño se corrigió donde
+   * estaba: a quien no tiene ficha ya no se le muestra la tarjeta (ver
+   * conSeguimiento en agent-status-dashboard).
+   *
+   * Si el diagnóstico falla no se dice nada: la activación ya salió bien y esto es
+   * un aviso, no parte del resultado.
+   */
+  private avisarDeLosSinFicha(idPeriodo: number): void {
+    this.seguimientoService.diagnosticoReparto(idPeriodo).subscribe({
+      next: d => {
+        const sin = d?.sinFichaEnPersonal ?? [];
+        if (!sin.length) return;
+        this.aviso = (this.aviso ? this.aviso + ' ' : '')
+          + `Ojo: ${sin.length} asesor(es) tienen el rol de esta subcartera pero no ficha `
+          + 'vigente en Personal, así que no recibirán ningún cliente ni verán la tarjeta de '
+          + `Seguimiento (id de usuario: ${sin.join(', ')}). Que RR.HH. los registre en `
+          + 'Personal, o quítales el rol de la subcartera.';
+      },
       error: () => {}
     });
   }

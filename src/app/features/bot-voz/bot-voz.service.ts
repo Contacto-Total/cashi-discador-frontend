@@ -259,6 +259,8 @@ export interface BotSesion {
   idGestion?: number;
   /** Si el cliente llegó a decir algo. El estado y el resultado no lo dicen. */
   hablo?: boolean | null;
+  /** El CJ de la llamada. Solo lo manda el backend en Interbank. */
+  cuenta?: string | null;
 }
 
 /** Los totales de un día de llamadas, tal y como los cuenta la base. */
