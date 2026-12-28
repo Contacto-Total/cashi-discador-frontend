@@ -31,9 +31,8 @@ export const CARTA_NO_ADEUDO_CUERPO = `<!DOCTYPE html>
     </p>
     <p style="margin:0 0 12px;">Atentamente,</p>
     <p style="margin:0;line-height:20px;">
-      <strong>Emily Saenz Martinez</strong><br>
+      <strong>Rodrigo Matos Miranda</strong><br>
       NSOLUCIONES CONSULTING S.A.C.<br>
-      +51 915 257 493<br>
       contactototal.com.pe
     </p>
   </div>
