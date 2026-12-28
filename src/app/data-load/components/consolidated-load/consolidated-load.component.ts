@@ -2691,6 +2691,95 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
   }
 
   /**
+   * REQ-2026-0049: guarda en Cashi la copia completa de la cartera recién cargada. La carga ya quedó
+   * hecha: si la copia falla, solo se avisa.
+   */
+  private async guardarCopiaCartera(archivo: FileToProcess, tipo: 'INICIAL' | 'ACTUALIZACION'): Promise<void> {
+    try {
+      const { columnas, filas } = await this.leerCopiaTextual(archivo.file, archivo.selectedSheet);
+      await firstValueFrom(this.headerConfigService.guardarCopiaCartera(
+        this.selectedSubPortfolioId, tipo, archivo.file.name, columnas, filas));
+    } catch (error: any) {
+      console.error('[CopiaCartera] No se guardó la copia de la cartera:', error);
+      this.notificationService.warning(
+        'La cartera se cargó, pero no se guardó su copia',
+        'No se podrá descargar desde Reportes > Cartera actualizada. ' + (error?.error?.message || error?.message || ''));
+    }
+  }
+
+  /**
+   * Las celdas del archivo como texto, tal como se ven: sin convertir números ni fechas, para que la
+   * copia guarde los ceros a la izquierda y los códigos largos completos.
+   */
+  private leerCopiaTextual(file: File, sheetName?: string): Promise<{ columnas: string[]; filas: string[][] }> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e: any) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          // cellNF: sin el formato de cada celda no se distingue una fecha de un número
+          const workbook = this.detectCsvContent(data)
+            ? XLSX.read(this.decodificarTexto(data), { type: 'string', raw: true })
+            : XLSX.read(data, { type: 'array', cellNF: true });
+          const sheet = workbook.Sheets[sheetName || workbook.SheetNames[0]];
+          if (!sheet) {
+            reject(new Error(`Hoja "${sheetName}" no encontrada en el archivo`));
+            return;
+          }
+          // Las celdas numéricas del Excel se guardan por su valor y no por cómo se ven: el número
+          // completo (con formato General, Excel muestra 4.55E+15 y se perdería la cuenta) y la
+          // fecha como yyyy-mm-dd. Solo se respeta el formato que rellena con ceros (00012345).
+          const date1904 = !!workbook.Workbook?.WBProps?.date1904;
+          for (const address of Object.keys(sheet)) {
+            if (address.startsWith('!')) continue;
+            const cell = sheet[address] as XLSX.CellObject;
+            if (cell.t !== 'n' || typeof cell.v !== 'number') continue;
+            const formato = typeof cell.z === 'string' ? cell.z : 'General';
+            if (/^0+$/.test(formato)) continue;
+            if (formato !== 'General' && XLSX.SSF.is_date(formato)) {
+              const f = XLSX.SSF.parse_date_code(cell.v, { date1904 });
+              const dos = (n: number) => String(n).padStart(2, '0');
+              const dia = `${f.y}-${dos(f.m)}-${dos(f.d)}`;
+              cell.w = (f.H || f.M || f.S) ? `${dia} ${dos(f.H)}:${dos(f.M)}:${dos(Math.floor(f.S))}` : dia;
+            } else {
+              cell.w = Number.isInteger(cell.v) ? BigInt(cell.v).toString() : String(cell.v);
+            }
+          }
+          const matriz = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: '', blankrows: false });
+          const columnas = (matriz[0] || []).map(c => String(c ?? ''));
+          while (columnas.length && columnas[columnas.length - 1].trim() === '') {
+            columnas.pop();
+          }
+          const filas: string[][] = [];
+          for (const fila of matriz.slice(1)) {
+            const celdas = columnas.map((_, i) => String(fila[i] ?? ''));
+            if (celdas.some(c => c.trim() !== '')) {
+              filas.push(celdas);
+            }
+          }
+          resolve({ columnas, filas });
+        } catch (error) {
+          reject(error);
+        }
+      };
+      reader.onerror = () => reject(new Error('Error al leer el archivo'));
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  /**
+   * Texto del archivo en su codificación: UTF-8 si lo es; si no, Windows-1252 (las carteras de
+   * Financiera Oh), para no perder la Ñ ni las tildes.
+   */
+  private decodificarTexto(data: Uint8Array): string {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(data);
+    } catch {
+      return new TextDecoder('windows-1252').decode(data);
+    }
+  }
+
+  /**
    * Lee un archivo de texto (CSV o .xls que por dentro es texto/HTML).
    * Con cellDates, SheetJS toma "05/11/2026" como MM/dd (11 de mayo): las celdas
    * que convirtió en fecha se reemplazan por el texto original, que el servidor
@@ -3016,6 +3105,11 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
       this.notificationService.warning('Revise la fecha del archivo', result.advertenciaFechaProceso);
     }
 
+    // REQ-2026-0049: copia completa del archivo para Reportes > Cartera actualizada
+    if (!result.actualizacionError) {
+      await this.guardarCopiaCartera(file, 'ACTUALIZACION');
+    }
+
     // Calcular totales de ambas tablas
     const actualizacionResult = result.actualizacion || {};
     const inicialResult = result.inicial || {};
@@ -3099,6 +3193,9 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
       LOAD_TYPES.INICIAL,
       mainFile.data
     ));
+
+    // REQ-2026-0049: copia completa del archivo para Reportes > Cartera actualizada
+    await this.guardarCopiaCartera(mainFile, 'INICIAL');
 
     let totalProcessed = mainResult.insertedRows || 0;
     let totalErrors = mainResult.failedRows || 0;

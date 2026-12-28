@@ -142,6 +142,12 @@ export const routes: Routes = [
     canActivate: [authGuard, menuAccesoGuard]
   },
   {
+    // REQ-2026-0049: la cartera que se subió cada día, con las columnas de gestión
+    path: 'reports/cartera-actualizada',
+    loadComponent: () => import('./features/reports/cartera-actualizada-report/cartera-actualizada-report.component').then(m => m.CarteraActualizadaReportComponent),
+    canActivate: [authGuard, menuAccesoGuard]
+  },
+  {
     path: 'reports/historial-llamadas',
     loadComponent: () => import('./features/reports/historial-llamadas-report/historial-llamadas-report.component').then(m => m.HistorialLlamadasReportComponent),
     canActivate: [authGuard, menuAccesoGuard]

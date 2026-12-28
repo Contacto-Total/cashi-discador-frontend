@@ -140,6 +140,18 @@ export class HeaderConfigurationService {
     }).pipe(timeout(600000));
   }
 
+  /**
+   * REQ-2026-0049: guarda la copia completa de la cartera subida (todas sus columnas, con el texto
+   * de cada celda tal como vino), para descargarla desde Reportes > Cartera actualizada.
+   */
+  guardarCopiaCartera(subPortfolioId: number, loadType: 'INICIAL' | 'ACTUALIZACION', fileName: string,
+                      columnas: string[], filas: string[][]): Observable<{ fechaCartera: string; registros: number }> {
+    return this.http.post<{ fechaCartera: string; registros: number }>(
+      `${this.baseUrl}/subportfolio/${subPortfolioId}/load-copy`,
+      { loadType, fileName, columnas, filas }
+    ).pipe(timeout(600000));
+  }
+
   // ==================== Resolución de cabeceras ====================
 
   /**
