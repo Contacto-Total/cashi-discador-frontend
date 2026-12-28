@@ -493,6 +493,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (s.hablo === false) return '—';
     const r = (s.resultadoNegocio || '').toUpperCase();
     if (!r) return '—';
+    // La excepción cuenta como promesa en los totales, pero va a aprobación: se nombra
+    // igual que en Bot agenda.
+    if (r === 'ACUERDA_PAGO_CUOTAS_DESCUENTO') return 'Excepción solicitada';
     const g = BotVozComponent.GRUPOS.find((x) => x.familia === 'que' && x.resultados?.includes(r));
     return g ? g.etiqueta : r.replace(/_/g, ' ').toLowerCase();
   }
