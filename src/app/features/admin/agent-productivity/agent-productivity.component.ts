@@ -737,7 +737,7 @@ export class AgentProductivityComponent implements OnInit, OnDestroy, AfterViewI
             callbacks: {
               label: (ctx) => {
                 const agent = data[ctx.dataIndex];
-                return [`Promesas: ${agent.cantidad}`, `Monto: S/ ${agent.monto.toLocaleString()}`];
+                return [`Promesas: ${agent.cantidad}`, `Monto: S/ ${agent.monto.toLocaleString('es-PE')}`];
               }
             }
           }
@@ -799,7 +799,7 @@ export class AgentProductivityComponent implements OnInit, OnDestroy, AfterViewI
             callbacks: {
               label: (ctx) => {
                 const item = data[ctx.dataIndex];
-                return [`Promesas: ${item.cantidad}`, `Monto: S/ ${item.monto.toLocaleString()}`];
+                return [`Promesas: ${item.cantidad}`, `Monto: S/ ${item.monto.toLocaleString('es-PE')}`];
               }
             }
           }

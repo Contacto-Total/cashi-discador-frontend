@@ -128,12 +128,12 @@ export function tokenDe(etiqueta: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
-/** Número entero con espacio fino entre miles (1 340); raya si no hay valor. */
+/** Número entero con coma entre miles, como en el resto del CRM (1,340); raya si no hay valor. */
 export function miles(valor: number | null | undefined): string {
   if (valor === null || valor === undefined) {
     return '—';
   }
-  return Math.round(valor).toLocaleString('en-US').replace(/,/g, ' ');
+  return Math.round(valor).toLocaleString('es-PE');
 }
 
 export const MAX_NOMBRE_ARCHIVO = 80;
