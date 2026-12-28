@@ -2225,7 +2225,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
       return `${activas} de ${this.plantillasVisibles.length} plantillas activas`;
     }
     if (this.vista === 'llamadas') {
-      const n = this.ovFilas.reduce((a, f) => a + f.total, 0);
+      // Con una cola elegida, sus llamadas del día elegido; sin cola, las de todas.
+      const n = this.colaLlamadas != null
+        ? (this.ovFilas.find((x) => x.idCola === this.colaLlamadas)?.total ?? 0)
+        : this.ovFilas.reduce((a, x) => a + x.total, 0);
       const f = this.fechaLlamadas;
       const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
       return `${this.miles(n)} ${n === 1 ? 'llamada' : 'llamadas'}${f ? ` el ${+f.slice(8)} de ${meses[+f.slice(5, 7) - 1]}` : ''}`;
@@ -3398,20 +3401,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * ¿Puede crear una cola? Un admin siempre. Un supervisor solo si le queda alguna
-   * subcartera suya sin cola — porque es una por subcartera.
+   * ¿Puede crear una cola? Un admin siempre; un supervisor si tiene alguna subcartera.
+   * Una subcartera admite varias colas, y el backend limita al supervisor a las suyas.
    */
   get puedeCrearCola(): boolean {
-    if (this.esAdmin) return true;
-    const conCola = new Set(this.colas.map((c) => c.idSubcartera));
-    return this.misSubcarteras.some((id) => !conCola.has(id));
+    return this.esAdmin || this.misSubcarteras.length > 0;
   }
 
   get motivoNoCrear(): string {
-    if (!this.misSubcarteras.length) {
-      return 'No tienes ninguna subcartera asignada, así que no hay cola que crear.';
-    }
-    return 'Ya existe la cola de tu subcartera. Edítala en vez de crear otra.';
+    return 'No tienes ninguna subcartera asignada, así que no hay cola que crear.';
   }
 
   cargarConfig(): void {
