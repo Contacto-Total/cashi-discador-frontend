@@ -45,6 +45,15 @@ function conCartera(p: HttpParams, f?: FiltroCartera): HttpParams {
   return p;
 }
 
+export interface ResultadoPlantilla {
+  idPlantilla: number;
+  creada: boolean;
+  motivo?: string;
+  idCola?: number;
+  cola?: string;
+  encolados?: number;
+}
+
 export interface BotCola {
   id?: number;
   nombre: string;
@@ -82,6 +91,20 @@ export interface BotCola {
   intentosMaximos?: number | null;
   diasAnticipacion?: number | null;
   maxDiasVencida?: number | null;
+  /** Teléfonos de cada cliente que entran en la cola; 0 = todos. */
+  maxTelefonosPorCliente?: number | null;
+  /**
+   * A cuántos productos llama: vacío = a todos, UNO = solo al cliente con una deuda en
+   * la cartera, VARIOS = solo al que tiene dos o más.
+   *
+   * Es alcance de la cola, no una regla del guion: la primera promesa de Castigo
+   * Interbank empieza solo con el de un producto, porque con dos códigos judiciales
+   * hace falta un acuerdo por cada uno.
+   */
+  filtroProductos?: 'UNO' | 'VARIOS' | null;
+  esPlantilla?: boolean;
+  plantillaActiva?: boolean;
+  idPlantilla?: number | null;
   /**
    * Cuando se armo por PRIMERA vez, y el criterio con el que el backend ordena la
    * lista. Puede venir null: una cola creada y nunca armada no ha empezado a trabajar.
@@ -152,14 +175,6 @@ export interface BotTono {
 export interface BotRegla {
   id?: number;
   idSubcartera?: number | null;
-  /**
-   * La cola a la que pertenece la regla, o null si es de la subcartera entera.
-   *
-   * El backend siempre lo ha devuelto; era el front el que no lo miraba, y por eso
-   * la pantalla de Reglas dibujaba las cuatro reglas de campaña de propia como si
-   * fueran cuatro reglas de la subcartera 21, todas con el mismo titulo.
-   */
-  idCola?: number | null;
   nombre?: string;
   /**
    * El nombre de la subcartera, que lo rellena el backend.
@@ -178,32 +193,6 @@ export interface BotRegla {
   activo?: boolean;
   actualizadoPor?: string | null;
   fechaActualizacion?: string | null;
-}
-
-/**
- * Las condiciones con las que Clara negocia en UNA cola concreta.
- *
- * No es lo mismo que `BotRegla`: aquella va por subcartera y habla de enganche y
- * cuotas —el trato de castigo—, y esta es el trato de cartera propia, un pago con
- * descuento. Si la cola tiene su fila, manda sobre la de su subcartera; si no la
- * tiene, hereda (y el GET responde 204, no 404: no tenerla es lo normal).
- *
- * Hasta hoy solo se podían poner por SQL, y son justo lo que se retoca cada semana.
- */
-export interface BotColaRegla {
-  /** Columna sobre la que se calcula el descuento: capital o deuda total. */
-  campoBase: string;
-  /** PROPIA: los descuentos que ofrece, en orden y separados por comas: "70,80,90". */
-  curvaDescuento: string;
-  /** CASTIGO: las columnas con el importe ya calculado, de más caro a más barato
-   *  ("ltd,ltd_especial_feria,ltd_plus"). Campo aparte de `curvaDescuento` a propósito:
-   *  son dos cosas distintas, y compartirlo hacía que el formulario de propia vaciara
-   *  los escalones de castigo al editar la cola. */
-  escalonesCastigo?: string | null;
-  pagoMinimo: number | null;
-  diasMaxPago: number | null;
-  ultimoTramoSoloHoy: boolean;
-  maxCuotasBot: number | null;
 }
 
 /** Una condición sobre una columna de la tabla de la subcartera. Igual que en campañas. */
@@ -270,6 +259,8 @@ export interface BotSesion {
   idGestion?: number;
   /** Si el cliente llegó a decir algo. El estado y el resultado no lo dicen. */
   hablo?: boolean | null;
+  /** El CJ de la llamada. Solo lo manda el backend en Interbank. */
+  cuenta?: string | null;
 }
 
 /** Los totales de un día de llamadas, tal y como los cuenta la base. */
@@ -310,6 +301,9 @@ export interface BotTurno {
   texto: string;
   latenciaMs?: number;
   ts?: string;
+  /** Inicio y fin del turno en la grabación, en segundos; vacíos en turnos anteriores a que se midieran. */
+  iniSeg?: number | null;
+  finSeg?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -356,6 +350,13 @@ export class BotVozService {
    *  reordenan: dos criterios de orden es como se acaba viendo una lista distinta
    *  segun por donde entres. Lo unico que hace el navegador es filtrar. */
   getColas(): Observable<BotCola[]> { return this.http.get<BotCola[]>(`${this.apiUrl}/colas`); }
+  getPlantillas(): Observable<BotCola[]> { return this.http.get<BotCola[]>(`${this.apiUrl}/plantillas`); }
+  activarPlantilla(id: number, activa: boolean): Observable<BotCola> {
+    return this.http.put<BotCola>(`${this.apiUrl}/plantillas/${id}/activa`, { activa });
+  }
+  generarDesdePlantilla(id: number): Observable<ResultadoPlantilla> {
+    return this.http.post<ResultadoPlantilla>(`${this.apiUrl}/plantillas/${id}/generar`, {});
+  }
   /** 400 con `{error}` si `objetivos` no trae exactamente uno de los tres valores:
    *  una cola con dos no sabria cuantos intentos aplicarle a cada tarea. */
   crearCola(c: BotCola): Observable<BotCola> { return this.http.post<BotCola>(`${this.apiUrl}/colas`, c); }
@@ -400,22 +401,6 @@ export class BotVozService {
     return this.http.get<Array<{ idCola: number; pendientes: number; enLlamada: number;
                                  completadas: number; descartadas: number; total: number }>>(
       `${this.apiUrl}/colas/contadores`);
-  }
-
-  /**
-   * Las condiciones de negociación de esta cola, o null si no tiene propias.
-   *
-   * El backend contesta 204 SIN CUERPO cuando la cola hereda las de su subcartera, y
-   * un 204 llega aquí como `null`. No es un fallo: es el caso normal de una cola
-   * recién creada, así que quien lo consuma no debe tratarlo como error.
-   */
-  getReglaDeCola(id: number): Observable<BotColaRegla | null> {
-    return this.http.get<BotColaRegla | null>(`${this.apiUrl}/colas/${id}/regla`);
-  }
-
-  /** Devuelve 400 si `curvaDescuento` no es una lista de números de 0 a 100. */
-  guardarReglaDeCola(id: number, r: BotColaRegla): Observable<BotColaRegla> {
-    return this.http.put<BotColaRegla>(`${this.apiUrl}/colas/${id}/regla`, r);
   }
 
   // ---- Tonos: el catalogo que elige el supervisor y edita el administrador ----
@@ -476,6 +461,12 @@ export class BotVozService {
   // todavía no existe. Colgarlos de `/colas/{id}` obligaba a guardar primero y volver
   // después por otro formulario.
 
+  /** Si la carga de esta subcartera trae una fila por deuda (Interbank, por CJ). */
+  getPorProducto(idSubcartera: number): Observable<{ porProducto: boolean }> {
+    return this.http.get<{ porProducto: boolean }>(
+      `${this.apiUrl}/subcarteras/${idSubcartera}/por-producto`);
+  }
+
   /** Por qué campos se puede segmentar esta subcartera. */
   getCampos(idInquilino: number, idCartera: number, idSubcartera: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/subcarteras/${idSubcartera}/campos`,
@@ -508,12 +499,32 @@ export class BotVozService {
       { params: { idInquilino, idCartera, campo } });
   }
 
-  /** Los valores de un campo. Se piden al añadir ese filtro, no al abrir la pantalla. */
+  /**
+   * Los valores de un campo, contados con los demás filtros puestos, como la lista de
+   * un filtro de Excel. El backend ignora el filtro del propio campo.
+   */
   getValoresDeCampo(idInquilino: number, idCartera: number, idSubcartera: number,
-                    campo: string): Observable<any[]> {
-    return this.http.get<any[]>(
+                    campo: string, filtros: BotColaFiltro[] = [],
+                    filtroProductos: string | null = null): Observable<any[]> {
+    return this.http.post<any[]>(
       `${this.apiUrl}/subcarteras/${idSubcartera}/campos/${encodeURIComponent(campo)}/valores`,
-      { params: { idInquilino, idCartera } });
+      { idInquilino, idCartera, filtroProductos, filtros });
+  }
+
+  /**
+   * Los conteos de los filtros en cascada: objetivo, alcance de productos y cada filtro
+   * en el orden de `orden`, contando con los que tiene encima. `contar` son los campos
+   * de los que hacen falta los valores (los de rango no tienen lista).
+   */
+  getValoresEnCascada(idSubcartera: number, req: {
+    idCola?: number | null; idInquilino: number; idCartera: number;
+    objetivos: string; diasAnticipacion?: number | null; maxDiasVencida?: number | null;
+    filtroProductos?: 'UNO' | 'VARIOS' | null;
+    orden: string[]; contar: string[]; rangos: string[]; filtros: BotColaFiltro[];
+  }): Observable<{ productos?: { TODOS: number; UNO: number; VARIOS: number };
+                   campos?: Record<string, { valor: string; n: number }[]>;
+                   rangos?: Record<string, number> }> {
+    return this.http.post<any>(`${this.apiUrl}/subcarteras/${idSubcartera}/valores-cascada`, req);
   }
 
   /**
@@ -528,6 +539,7 @@ export class BotVozService {
     objetivos: string;
     intentosMaximos?: number | null; diasAnticipacion?: number | null;
     maxDiasVencida?: number | null;
+    filtroProductos?: 'UNO' | 'VARIOS' | null;
     filtros: BotColaFiltro[];
   }): Observable<{ entran?: number; candidatos?: number; error?: string }> {
     return this.http.post<any>(`${this.apiUrl}/subcarteras/${idSubcartera}/preview`, req);

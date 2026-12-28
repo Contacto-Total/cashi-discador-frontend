@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { LucideAngularModule } from 'lucide-angular';
@@ -65,7 +65,7 @@ const normalizar = (s: string | undefined) => (s ?? '').normalize('NFD').replace
 
     <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origen()" [cdkConnectedOverlayOpen]="abierto()"
                  [cdkConnectedOverlayPositions]="boton() ? POSICIONES_BOTON : POSICIONES" [cdkConnectedOverlayWidth]="ancho()"
-                 (overlayOutsideClick)="clicFuera($event)" (detach)="cerrar()" (attach)="alAbrir()">
+                 (overlayOutsideClick)="clicFuera($event)" (detach)="alSoltar()" (attach)="alAbrir()">
       <div role="dialog" [attr.aria-label]="etiquetaAria() || boton() || marcador()" (keydown)="tecla($event)"
            class="font-cashi cashi-pantalla flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-(--campo-ln) bg-card text-foreground antialiased shadow-lg">
         <div class="flex h-11 flex-none items-center gap-2 border-b border-border px-3.5">
@@ -87,7 +87,8 @@ const normalizar = (s: string | undefined) => (s ?? '').normalize('NFD').replace
                 <span class="grid size-6 flex-none place-items-center rounded-md text-muted-foreground" [ngClass]="f.indice === foco() ? 'bg-card' : 'bg-muted'">
                   <lucide-angular [name]="f.opcion.icono" [size]="14" class="flex"></lucide-angular>
                 </span>
-              } @else {
+              } @else if (!boton()) {
+                <!-- Con botón no hay opción elegida: sin ✓, el texto no lleva sangría. -->
                 <lucide-angular name="check" [size]="16" class="flex flex-none text-(--ok)" [ngClass]="f.opcion.valor === (valor() ?? '') ? 'opacity-100' : 'opacity-0'"></lucide-angular>
               }
               <span class="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{{ f.opcion.etiqueta }}</span>
@@ -161,6 +162,7 @@ export class ComboboxComponent {
   private readonly botonRef = viewChild.required('boton', { read: ElementRef<HTMLButtonElement> });
   readonly origen = viewChild.required('origen', { read: CdkOverlayOrigin });
   private readonly busqueda = viewChild<ElementRef<HTMLInputElement>>('busqueda');
+  private readonly overlay = viewChild(CdkConnectedOverlay);
 
   readonly abierto = signal(false);
   readonly consulta = signal('');
@@ -212,8 +214,23 @@ export class ComboboxComponent {
     this.abierto.set(true);
   }
 
+  // CDK solo recoloca la lista al desplazar la ventana o un `cdkScrollable`. Las pantallas
+  // se desplazan dentro de su propio contenedor, y sin esto la lista se queda quieta y se
+  // separa del botón. En captura, porque `scroll` no burbujea.
+  private readonly recolocar = () => this.overlay()?.overlayRef?.updatePosition();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('scroll', this.recolocar, true));
+  }
+
   alAbrir(): void {
+    document.addEventListener('scroll', this.recolocar, { capture: true, passive: true });
     setTimeout(() => this.busqueda()?.nativeElement.focus());
+  }
+
+  alSoltar(): void {
+    document.removeEventListener('scroll', this.recolocar, true);
+    this.cerrar();
   }
 
   cerrar(volverAlBoton = false): void {
@@ -255,7 +272,9 @@ export class ComboboxComponent {
   /** ↑↓ recorren las opciones y pasan de página en el borde; RePág/AvPág cambian de página; Enter elige. */
   tecla(ev: KeyboardEvent): void {
     if (ev.key === 'Escape') {
+      // Que no llegue a la pantalla: allí Escape cierra el formulario entero.
       ev.preventDefault();
+      ev.stopPropagation();
       return this.cerrar(true);
     }
     if (ev.key === 'PageDown' || ev.key === 'PageUp') {

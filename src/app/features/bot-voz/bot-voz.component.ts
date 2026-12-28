@@ -1,16 +1,23 @@
-import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { MenuPermissionService } from '../../core/services/menu-permission.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { A11yModule } from '@angular/cdk/a11y';
 import { LucideAngularModule } from 'lucide-angular';
+import { ReglasNegociacionComponent } from '../../maintenance/components/reglas-negociacion/reglas-negociacion.component';
+import { BotonDirective } from '../../shared/ui/boton.directive';
+import { ComboboxComponent, OpcionCombobox } from '../../shared/ui/combobox.component';
+import { NombrePropioPipe } from '../../shared/ui/nombre-propio.pipe';
+import { PageHeaderComponent } from '../../shared/ui/page-header.component';
+import { EtiquetaSubcartera, PanelSubcarterasComponent, SubcarteraPanel } from '../../shared/ui/panel-subcarteras.component';
+import { TarjetaDirective } from '../../shared/ui/tarjeta.directive';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, forkJoin, from, of } from 'rxjs';
 import { catchError, concatMap, toArray } from 'rxjs/operators';
 import { Workbook } from 'exceljs';
+import { ToastService } from '../../shared/services/toast.service';
 import {
   BotVozService, BotConfig, BotContacto, BotSesion, BotTurno,
-  BotCola, BotTono, BotRegla, BotColaRegla, BotColaFiltro, ResumenLlamadas, ResumenCola, FiltroCartera,
+  BotCola, BotTono, BotRegla, BotColaFiltro, ResumenLlamadas, ResumenCola, FiltroCartera,
 } from './bot-voz.service';
 
 /** Una pastilla de la pantalla de Llamadas, ya con su cuenta. */
@@ -109,9 +116,11 @@ interface TramoReparto {
 
 interface Vueltas {
   total: number;
-  filas: { clave: string; etiqueta: string; sub: string; n: number; pct: string; muestra: string }[];
+  filas: { clave: string; etiqueta: string; n: number; pct: string; muestra: string }[];
   segmentos: { clave: string; dash: string; offset: number; trazo: string }[];
   resumen: string;
+  /** Los que ya recibieron al menos una llamada, sobre el total de la cola. */
+  pctLlamados: string;
 }
 
 /**
@@ -136,10 +145,12 @@ export const CLASES = {
   botonSecundarioAlto: 'inline-flex h-[38px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#8491a3] bg-white px-3.5 text-[13px] font-semibold !text-[#334155] transition-colors hover:bg-[#f4f6f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:!text-slate-200 dark:hover:bg-slate-700',
   // Encima de `botonSecundarioAlto`, para el boton de la seccion en la que se esta.
   botonMarcado: '!border-[#0f172a] !bg-[#eef2f7] dark:!border-white dark:!bg-slate-700',
-  botonIcono: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[#d5dbe3] bg-white !text-[#334155] transition-colors hover:bg-[#f4f6f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:!text-slate-200 dark:hover:bg-slate-700',
+  botonIcono: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-border bg-card !text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
   // Como `botonIcono` pero con texto: "Primera" y "Última" en el paginador de llamadas.
   botonPagina: 'flex h-8 shrink-0 items-center justify-center rounded-[7px] border border-[#d5dbe3] bg-white px-2.5 text-[12px] font-semibold !text-[#334155] transition-colors hover:bg-[#f4f6f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:!text-slate-200 dark:hover:bg-slate-700',
-  botonIconoPeligro: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[#d5dbe3] bg-white !text-[#b91c1c] transition-colors hover:bg-[#fdecec] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:!text-red-400 dark:hover:bg-red-950/40',
+  /** Iniciar una cola: blanco como los demás, con el play en verde y sin relleno. */
+  botonIconoArranca: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-border bg-card !text-(--ok) transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+  botonIconoPeligro: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-border bg-card !text-(--ro) transition-colors hover:border-(--ro-ln) hover:bg-(--ro-bg) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
   botonIniciar: 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[7px] bg-[#15803d] px-3 text-[12.5px] font-semibold !text-white transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2',
   botonPausar: 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-[#e9c46a] bg-[#fdf2dc] px-3 text-[12.5px] font-semibold !text-[#92400e] transition-colors hover:bg-[#fbe7bd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] dark:border-amber-800 dark:bg-amber-950/50 dark:!text-amber-300 dark:hover:bg-amber-950',
   enlace: 'inline-flex items-center gap-1 text-[12.5px] font-semibold !text-[#2563eb] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40 dark:!text-blue-400',
@@ -163,19 +174,31 @@ export const CLASES = {
   fondo: 'fundir fixed inset-0 z-40 bg-[#0f172a]/45 backdrop-blur-[2px]',
 } as const;
 
+/**
+ * Los objetivos que el bot tiene programados en cada subcartera (cashi-voicebot-service,
+ * app/carteras). Interbank todavía no tiene seguimiento de cuotas: solo abre la primera promesa.
+ */
+const OBJETIVOS_DEL_BOT: Record<number, readonly string[]> = (() => {
+  const todos = ['RECORDATORIO', 'CREACION', 'PRIMER_CONTACTO', 'LEVANTAMIENTO'];
+  return { 21: todos, 27: todos, 34: todos, 35: todos, 36: ['PRIMER_CONTACTO'] };
+})();
+
 @Component({
   selector: 'app-bot-voz',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, A11yModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, ReglasNegociacionComponent,
+            BotonDirective, ComboboxComponent, NombrePropioPipe, PageHeaderComponent, PanelSubcarterasComponent, TarjetaDirective],
+  host: { class: 'cashi-pantalla @container/bot flex min-h-0 flex-1 flex-col gap-3' },
   templateUrl: './bot-voz.component.html',
   styleUrls: ['./bot-voz.component.css'],
 })
 export class BotVozComponent implements OnInit, OnDestroy {
 
   private readonly menusAcc = inject(MenuPermissionService);
+  private readonly toast = inject(ToastService);
 
   /** REQ-058: estas acciones se dan por rol en Configuración Menú › Acciones. */
-  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR'): boolean {
+  puede(accion: 'CREAR' | 'EDITAR' | 'ELIMINAR' | 'INICIAR' | 'VOZ'): boolean {
     return this.menusAcc.puede('BOT_VOZ', accion);
   }
   /**
@@ -186,7 +209,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * para todas las carteras, asi que quien bajaba ahi los intentos se los bajaba a las
    * colas de los demas. Esos numeros se editan hoy dentro de cada cola.
    */
-  vista: 'colas' | 'tonos' | 'reglas' | 'llamadas' = 'colas';
+  vista: 'colas' | 'plantillas' | 'tonos' | 'reglas' | 'llamadas' = 'colas';
 
   /** Las clases compartidas, para la plantilla. */
   readonly ui = CLASES;
@@ -196,9 +219,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** El selector de la cabecera, como Activos/Archivados en Tenores: lo que se mira a
    *  diario. Voces y tonos y Reglas se configuran de vez en cuando y van como botones
    *  junto a "Nueva cola". */
-  readonly secciones: ReadonlyArray<{ valor: 'colas' | 'llamadas'; texto: string }> = [
+  readonly secciones: ReadonlyArray<{ valor: 'colas' | 'plantillas' | 'llamadas'; texto: string }> = [
     { valor: 'colas', texto: 'Colas' },
-    { valor: 'llamadas', texto: 'Llamadas' },
+    { valor: 'plantillas', texto: 'Plantillas' },
+    { valor: 'llamadas', texto: 'Monitoreo' },
   ];
 
   /** Los objetivos posibles de una cola, para las opciones del formulario. */
@@ -213,10 +237,106 @@ export class BotVozComponent implements OnInit, OnDestroy {
       ayuda: 'Ofrece revivir la promesa pagando la cuota vencida; no negocia el monto.' },
   ] as const;
 
+  // ----- Formulario de cola y de plantilla -----
+
+  /** Sin subcartera elegida todavía no se sabe: se dejan todos. */
+  objetivoDisponible(valor: string): boolean {
+    const sub = this.nuevaCola.idSubcartera;
+    return !sub || (OBJETIVOS_DEL_BOT[sub] ?? []).includes(valor);
+  }
+
+  readonly INP_FORM = 'h-[2.375rem] min-w-0 rounded-md border border-input bg-background px-[.625rem] text-[.875rem] text-foreground outline-none '
+    + 'focus:border-ring focus:ring-[3px] focus:ring-ring/30 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
+  readonly ETQ_FORM = 'text-[.75rem] font-medium whitespace-nowrap text-foreground/80';
+  /** Como en las campañas: 0 = todos los teléfonos del cliente. */
+  readonly OPCIONES_TELEFONOS = [
+    { valor: 1, etiqueta: '1' }, { valor: 2, etiqueta: '2' }, { valor: 3, etiqueta: '3' }, { valor: 0, etiqueta: 'Todos' },
+  ];
+
+  get textoTelefonos(): string {
+    const n = this.nuevaCola.maxTelefonosPorCliente ?? 1;
+    return n === 0 ? 'Todos sus números' : n === 1 ? 'Solo el mejor número' : `Los ${n} mejores números`;
+  }
+  readonly FILA_FILTRO = 'grid grid-cols-[11rem_minmax(0,1fr)_auto] items-center gap-4 rounded-[.625rem] border border-border bg-card py-[.625rem] pr-2 pl-[.875rem]';
+  readonly OPCIONES_PRODUCTO: ReadonlyArray<{ valor: 'UNO' | 'VARIOS' | null; texto: string; clave: 'TODOS' | 'UNO' | 'VARIOS' }> = [
+    { valor: null, texto: 'Todos', clave: 'TODOS' },
+    { valor: 'UNO', texto: 'Con un producto', clave: 'UNO' },
+    { valor: 'VARIOS', texto: 'Con varios productos', clave: 'VARIOS' },
+  ];
+
+  /** Lo primero que falta para poder guardar; vacío si está completo. */
+  get faltaForm(): string {
+    if (!this.nuevaCola.nombre?.trim()) return 'Falta el nombre';
+    if (!this.nuevaCola.idSubcartera) return 'Falta la subcartera';
+    if (!this.objetivo) return 'Falta qué hace';
+    if (this.problemaFranjas()) return 'Revisa el horario';
+    return '';
+  }
+
+  estadoFiltro(campo: any): string {
+    if (this.esRango(campo)) {
+      const r = this.rangos[campo.codigo];
+      return r?.desde || r?.hasta ? 'Solo en el rango' : 'Entran todos';
+    }
+    const n = this.marcadosDe(campo.codigo);
+    return n ? `${n} de ${campo.valores?.length ?? 0} marcados` : 'Entran todos';
+  }
+
+  private static readonly DIA_LARGO: Record<string, string> = {
+    L: 'lunes', M: 'martes', X: 'miércoles', J: 'jueves', V: 'viernes', S: 'sábado', D: 'domingo',
+  };
+
+  /** «Ventana legal de lunes a viernes, 08:00 a 20:00», con los días de la configuración. */
+  get textoVentanaLegal(): string {
+    const d = this.diasPermitidos;
+    const dias = !d.length ? ''
+      : d.length === 1 ? ` el ${BotVozComponent.DIA_LARGO[d[0].letra]}`
+      : ` de ${BotVozComponent.DIA_LARGO[d[0].letra]} a ${BotVozComponent.DIA_LARGO[d[d.length - 1].letra]}`;
+    return `Ventana legal${dias}, ${this.topeHoraInicio} a ${this.topeHoraFin}`;
+  }
+
+  /**
+   * Fija cliente, cartera y subcartera del formulario. Se usa al abrirlo, con lo que esté
+   * elegido arriba, y al elegir en el panel. Las listas son las completas: una cola nueva
+   * puede ser de una subcartera que todavía no tiene ninguna.
+   */
+  private ambitoDelForm(idInquilino: number | null | undefined, idCartera: number | null | undefined,
+                        idSubcartera: number | null | undefined): void {
+    this.idInquilinoSel = idInquilino ?? 0;
+    this.idCarteraSel = 0;
+    this.carteras = [];
+    this.subcarteras = [];
+    this.nuevaCola.idSubcartera = undefined as any;
+    this.porProducto = false;
+    this.olvidarFiltros();
+    if (!idInquilino) return;
+    const pedido = this.nuevaCola;
+    this.svc.getCarteras(idInquilino).subscribe({
+      next: (c) => {
+        if (this.nuevaCola !== pedido || this.idInquilinoSel !== idInquilino) return;
+        this.carteras = c || [];
+        if (!idCartera || !this.carteras.some((x) => x.id === idCartera)) return;
+        this.idCarteraSel = idCartera;
+        this.svc.getSubcarteras(idCartera).subscribe({
+          next: (s) => {
+            if (this.nuevaCola !== pedido || this.idCarteraSel !== idCartera) return;
+            this.subcarteras = s || [];
+            if (!idSubcartera || !this.subcarteras.some((x) => x.id === idSubcartera)) return;
+            this.nuevaCola.idSubcartera = idSubcartera;
+            this.alElegirSubcartera();
+          },
+          error: () => this.flash('No se pudieron cargar las subcarteras', true),
+        });
+      },
+      error: () => this.flash('No se pudieron cargar las carteras', true),
+    });
+  }
+
   /** Pestaña: pulsar la que ya está abierta no hace nada. `abrir` la trataba como ida y vuelta.
    *  Con una cola abierta, cualquier pestaña (Colas incluida) cierra antes su vista. */
-  irAVista(v: 'colas' | 'tonos' | 'reglas' | 'llamadas'): void {
+  irAVista(v: 'colas' | 'plantillas' | 'tonos' | 'reglas' | 'llamadas'): void {
     if (this.detalleDe != null) this.cerrarDetalleCola();
+    this.tonoEditando = null;
     if (this.vista !== v) this.abrir(v);
   }
 
@@ -373,6 +493,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (s.hablo === false) return '—';
     const r = (s.resultadoNegocio || '').toUpperCase();
     if (!r) return '—';
+    // La excepción cuenta como promesa en los totales, pero va a aprobación: se nombra
+    // igual que en Bot agenda.
+    if (r === 'ACUERDA_PAGO_CUOTAS_DESCUENTO') return 'Excepción solicitada';
     const g = BotVozComponent.GRUPOS.find((x) => x.familia === 'que' && x.resultados?.includes(r));
     return g ? g.etiqueta : r.replace(/_/g, ' ').toLowerCase();
   }
@@ -391,6 +514,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
   inquilinos: any[] = [];
   carteras: any[] = [];
   subcarteras: any[] = [];
+  /** La subcartera elegida trae una fila por deuda: solo ahí se puede filtrar por
+   *  cuántos productos tiene el cliente. Lo dice el backend desde Config. Cabeceras. */
+  porProducto = false;
   idInquilinoSel = 0;
   idCarteraSel = 0;
   armandoCola?: number;
@@ -429,35 +555,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** El fallo al guardar, DENTRO del formulario. El aviso de arriba queda detrás del
    *  modal y no se ve: el error tiene que estar donde está el usuario. */
   errorModal = '';
-
-  // ----- Condiciones de negociación de la cola (bloque 5 del formulario) -----
-  //
-  // Van en el alta de la cola y no en la pantalla de reglas porque son de ESTA cola:
-  // las de la pantalla de reglas son de la subcartera entera. Hasta ahora solo se
-  // tocaban por SQL y son lo que cambia cada semana, así que un cambio de curva
-  // obligaba a pedirle a alguien que entrara a la base.
-
-  /** Sobre qué saldo se calcula el descuento. Es un desplegable y no un campo libre:
-   *  el nombre de la columna se lo inventa nadie, y una errata deja a Clara sin base
-   *  sobre la que descontar. */
-  readonly CAMPOS_BASE = [
-    { valor: 'sld_capital_asig', nombre: 'Capital' },
-    { valor: 'sld_total_asig', nombre: 'Deuda total' },
-  ];
-
-  reglaCola: BotColaRegla = this.reglaColaVacia();
-
-  /** La cola no tiene condiciones propias y usa las de su subcartera: el GET devolvió
-   *  204. Solo sirve para avisarlo; no bloquea nada. */
-  reglaHeredada = false;
-
-  /** El fallo de la curva, pegado a SU campo. Un error de formato en un texto que se
-   *  teclea a mano tiene que señalar dónde está, no salir en el pie del modal. */
-  errorCurva = '';
-
-  /** El mismo criterio que aplica el backend antes de devolver 400. */
-  static readonly ERROR_CURVA =
-    'Escribe porcentajes entre 0 y 100 separados por comas, por ejemplo 70,80,90';
 
   /**
    * Estilos que se pueden elegir. Es un selector y no un campo libre a proposito: este
@@ -525,8 +622,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   errorCola = false;
   errorSesiones = false;
   armando = false;
-  mensaje = '';
-  mensajeEsError = false;
 
   /** Copia de la config tal como esta en el servidor. Sirve para saber si el
    *  formulario tiene cambios sin guardar: en QAS se perdio un cambio del tope
@@ -564,11 +659,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.temporizadorTamanio);
     clearInterval(this.refresco);
     this.subCola?.unsubscribe();
     this.subSesiones?.unsubscribe();
     this.subOv?.unsubscribe();
     this.cerrarAudio();
+    this.pararAudioLl(true);
+    this.subTurnos?.unsubscribe();
     this.pararDemo();       // si no, la muestra sigue sonando al cambiar de pantalla
   }
 
@@ -594,17 +692,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * cuando la cola ya se termino, porque nada lo apaga solo. Sin mirar la cola,
    * la cabecera decia "discando" indefinidamente.
    */
-  get estadoBot(): string {
-    // Sale de las COLAS, no de `bot_config.activo`. Ese flag dejo de gobernar el
-    // discado y la cabecera decia "Detenido" con colas marcando.
-    const discando = this.colas.filter((c) => c.estaDiscando).length;
-    if (!this.colas.length) return 'Sin colas creadas';
-    if (!discando) return 'Ninguna cola discando';
-    const enLlamada = this.contar('EN_LLAMADA');
-    if (enLlamada > 0) return `${enLlamada} en llamada · ${discando} cola(s) activa(s)`;
-    const pendientes = this.contar('PENDIENTE');
-    if (pendientes > 0) return `${pendientes} por marcar · ${discando} cola(s) activa(s)`;
-    return `${discando} cola(s) activa(s) · sin filas pendientes`;
+  /** Colas a la vista que están marcando ahora; sale de las colas, no de `bot_config.activo`. */
+  get colasDiscando(): number {
+    return this.colasVisibles.filter((c) => c.estaDiscando).length;
+  }
+
+
+  /** Solo las llamadas completadas tienen reproductor y descarga en la ficha. */
+  completada(s: BotSesion): boolean {
+    return (s.estado || '').toUpperCase() === 'COMPLETADA';
   }
 
   /** El punto verde de la cabecera. */
@@ -653,7 +749,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
   paginaSesiones = 1;
   paginaDescartes = 1;
   readonly TAMANIOS_LLAMADAS = [10, 25, 50, 100];
-  tamLlamadas = 25;
+  /** Lo ajusta `ajustarFilasLlamadas` a las filas que caben; cinco como mínimo. */
+  tamLlamadas = 5;
+  /** Se mide al entrar en Monitoreo y al cambiar el tamaño de la ventana, no en cada carga. */
+  private medirFilasLl = true;
+  private temporizadorTamanio?: ReturnType<typeof setTimeout>;
   cargandoLlamadas = false;
   primeraCargaLlamadas = true;
   errorResumen = false;
@@ -670,11 +770,24 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** El refresco cada 5 s puede achicar la lista (filas que salen de la cola).
    *  Sin esto te quedarias en una pagina que ya no existe, viendo vacio. */
-  private pagina<T>(filas: T[], actual: number, fijar: (n: number) => void): T[] {
-    const total = Math.max(1, Math.ceil(filas.length / this.TAM_PAGINA));
+  private pagina<T>(filas: T[], actual: number, fijar: (n: number) => void, tam = this.TAM_PAGINA): T[] {
+    const total = Math.max(1, Math.ceil(filas.length / tam));
     if (actual > total) { actual = total; fijar(total); }
-    const desde = (actual - 1) * this.TAM_PAGINA;
-    return filas.slice(desde, desde + this.TAM_PAGINA);
+    const desde = (actual - 1) * tam;
+    return filas.slice(desde, desde + tam);
+  }
+
+  /** Cómo se ven las colas: en lista (todo el dato) o en rejilla (el avance de un vistazo). */
+  modoColas: 'lista' | 'rejilla' = 'lista';
+
+  /** En rejilla caben más por página. */
+  get tamColas(): number {
+    return this.modoColas === 'rejilla' ? 9 : 6;
+  }
+
+  cambiarModoColas(m: 'lista' | 'rejilla'): void {
+    this.modoColas = m;
+    this.paginaColas = 1;
   }
 
   /** Lo escrito en el buscador de llamadas. */
@@ -708,7 +821,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     { clave: 'error',      familia: 'como', etiqueta: 'Falló',       tono: 'malo',
       estados: ['ERROR'], ayuda: 'La llamada se cortó por un error del sistema.' },
     { clave: 'promesa',    familia: 'que', etiqueta: 'Con promesa',       tono: 'ok',    hablo: true,
-      resultados: ['ACUERDA_PAGO', 'CONFIRMA_PAGO'], ayuda: 'Cerró una promesa de pago.' },
+      resultados: ['ACUERDA_PAGO', 'ACUERDA_PAGO_CUOTAS', 'ACUERDA_PAGO_CUOTAS_DESCUENTO', 'CONFIRMA_PAGO'],
+      ayuda: 'Cerró una promesa de pago, en un pago o en cuotas (las excepciones quedan en aprobación).' },
     { clave: 'sincerrar',  familia: 'que', etiqueta: 'Aceptó sin cerrar', tono: 'aviso', hablo: true,
       resultados: ['ACEPTA_SIN_CERRAR'], ayuda: 'Dijo que sí, pero colgó antes de confirmar el cronograma.' },
     { clave: 'yapago',     familia: 'que', etiqueta: 'Ya pagó',           tono: 'ok',    hablo: true,
@@ -755,19 +869,104 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * acaba, asi que sus llamadas son suyas venga el dia que venga. Contadores y tabla
    * miran lo mismo —todo lo de la cola elegida— y siguen sin contradecirse.
    */
-  /**
-   * El dia que se mira, VACIO por defecto = todos.
-   *
-   * Ponerlo en hoy dejaba la pantalla en cero casi cada mañana: no hay una cola
-   * discando todos los dias, asi que lo normal era abrir Llamadas y no ver nada
-   * teniendo miles de llamadas dentro. Se abre con todo y se acota si hace falta.
-   */
-  fechaLlamadas: string = '';
+  /** El día que se mira; vacío = todos. Abre en hoy. */
+  fechaLlamadas: string = this.aIsoDe(0);
 
   cambiarColaLlamadas(id: number | null): void {
+    if (id === this.colaLlamadas) return;
+    this.cerrarDetalle();
     this.colaLlamadas = id;
+    this.pillLlamadas = null;
     this.paginaSesiones = 1;
+    this.primeraCargaLlamadas = true;
+    this.resumenLlamadas = null;
+    this.firmaResumen = '';
+    this.firmaFilas = '';
+    this.sesiones = [];
+    this.totalSesiones = 0;
     this.cargarSesiones();
+  }
+
+  // ----- Monitoreo: una cola a la vez -----
+
+  readonly diasLlamadas: ReadonlyArray<{ valor: string; texto: string }> = [
+    { valor: '', texto: 'Todos' },
+    { valor: this.aIsoDe(-1), texto: 'Ayer' },
+    { valor: this.aIsoDe(0), texto: 'Hoy' },
+  ];
+  readonly subLlamadasOpciones: ReadonlyArray<{ valor: 'llamadas' | 'indicadores'; texto: string }> = [
+    { valor: 'llamadas', texto: 'Llamadas' },
+    { valor: 'indicadores', texto: 'Indicadores' },
+  ];
+  subLlamadas: 'llamadas' | 'indicadores' = 'llamadas';
+  chipsLl: Pastilla[] = [];
+
+  /** Indicadores ocupa todo el ancho: la llamada abierta se cierra. */
+  cambiarSubLlamadas(v: 'llamadas' | 'indicadores'): void {
+    if (v === 'indicadores') this.cerrarDetalle();
+    this.subLlamadas = v;
+  }
+
+  elegirChipLl(clave: string | null): void {
+    if (clave === this.pillLlamadas) return;
+    this.alternarPill(clave ?? this.pillLlamadas ?? '');
+  }
+
+  /** «hoy», «ayer», «el 17/12» o «en total», para el aviso sin cola elegida. */
+  get cuandoLlamadas(): string {
+    const f = this.fechaLlamadas;
+    if (!f) return 'en total';
+    if (f === this.hoyIso) return 'hoy';
+    if (f === this.ayerIso) return 'ayer';
+    return `el ${f.slice(8)}/${f.slice(5, 7)}`;
+  }
+
+  private aIsoDe(dias: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() + dias);
+    const dos = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+  }
+
+  /** Celdas de la tabla de llamadas: anulan el estilo global de tablas del tema antiguo. */
+  readonly TABLA_LL = 'w-full border-collapse bg-transparent! text-foreground!';
+  readonly TH_LL = 'border-0! border-b! border-solid! border-border! bg-transparent! px-2! py-[.625rem]! text-left text-[.75rem]! leading-[1.5]! font-medium! tracking-normal! whitespace-nowrap normal-case! text-muted-foreground! '
+    + 'first:pl-[calc(.625rem+1px)]! last:pr-0!';
+  readonly TD_LL = 'border-0! border-b! border-solid! border-(--line2)! bg-transparent! px-2! py-[.5625rem]! text-left align-middle text-[.875rem]! leading-[1.5]! whitespace-nowrap text-foreground! '
+    + 'first:pl-[calc(.625rem+1px)]! last:pr-0! [tr:last-child>&]:border-b-0!';
+  readonly CAMPO_FECHA = 'font-cashi m-0! h-10! w-[9.5rem] rounded-[.625rem]! border! border-(--campo-ln)! bg-(--campo)! px-3! py-0! text-[.875rem]! text-foreground! outline-none focus:border-ring!';
+  readonly CHIP_LL = 'inline-flex h-[1.875rem] cursor-pointer items-center gap-1.5 rounded-full border border-border bg-transparent px-3 text-[.75rem] font-semibold text-(--ink2) hover:border-(--campo-ln) hover:text-foreground';
+  readonly CHIP_LL_ON = 'border-[#06825E]! bg-[color-mix(in_srgb,#06825E_8%,var(--card))]! text-foreground!';
+
+  /** La pastilla de cómo acabó, con su punto. */
+  pillLl(tono: string): string {
+    const tonos: Record<string, string> = {
+      ok: this.PILL_OK,
+      aviso: 'bg-(--am-bg) text-(--am) shadow-[inset_0_0_0_1px_var(--am-ln)]',
+      malo: 'bg-(--ro-bg) text-(--ro) shadow-[inset_0_0_0_1px_var(--ro-ln)]',
+    };
+    return `${this.PILL} ${tonos[tono] ?? this.PILL_NEUTRA}`;
+  }
+
+  /** Lo que dice la ficha cuando no hubo conversación. */
+  sinConversacion(s: BotSesion): string {
+    const e = (s.estado || '').toUpperCase();
+    if (e === 'BUZON') return 'Contestó el buzón: no hubo conversación.';
+    if (e === 'NO_CONTESTA' || e === 'OCUPADO') return 'No contestó nadie.';
+    if (e === 'ERROR') return 'La llamada falló antes de la conversación.';
+    if (s.hablo === false) return 'Contestó y colgó sin decir nada.';
+    return 'Esta llamada no tiene transcripción.';
+  }
+
+  /** El nombre con que se presenta el bot en la cola de la llamada. */
+  nombreBotDe(s: BotSesion): string {
+    const cola = [...this.colas, ...this.plantillas].find((c) => c.id === s.idCola);
+    return this.tonos.find((t) => t.id === cola?.idTono)?.nombreBot || 'Bot';
+  }
+
+  mmss(seg: number): string {
+    const t = Math.max(0, Math.floor(seg || 0));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   }
 
   cambiarFechaLlamadas(fecha: string): void {
@@ -896,7 +1095,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return `${base} ${tonos[tipo] ?? 'bg-[#eef2f7] text-[#475569] dark:bg-slate-800 dark:text-slate-300'}`;
   }
 
-  modoLlamadas: 'colas' | 'llamadas' = 'colas';
   ovFilas: FilaCola[] = [];
   ovFiltradas: FilaCola[] = [];
   ovPaginaFilas: FilaCola[] = [];
@@ -996,7 +1194,13 @@ export class BotVozComponent implements OnInit, OnDestroy {
       });
     if (this.ovPagina > this.ovPaginas) this.ovPagina = this.ovPaginas;
     this.ovPaginaFilas = this.ovFiltradas.slice((this.ovPagina - 1) * this.ovTam, this.ovPagina * this.ovTam);
+    this.opcionesColaLl = this.ovFiltradas.map((f) => ({
+      valor: String(f.idCola), etiqueta: f.nombre, ayuda: `${this.miles(f.total)} ${f.total === 1 ? 'llamada' : 'llamadas'}`,
+    }));
   }
+
+  /** Las colas que llamaron el día elegido, para el selector de Monitoreo. */
+  opcionesColaLl: OpcionCombobox[] = [];
 
   elegirTipoOv(clave: string): void {
     this.ovTipo = clave;
@@ -1020,32 +1224,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   irAPaginaOv(n: number): void {
     this.ovPagina = Math.min(Math.max(1, n), this.ovPaginas);
     this.recalcularOv();
-  }
-
-  abrirCola(id: number): void {
-    this.modoLlamadas = 'llamadas';
-    this.colaLlamadas = id;
-    this.pillLlamadas = null;
-    this.paginaSesiones = 1;
-    this.cargarSesiones();
-  }
-
-  verTodasLasLlamadas(): void {
-    this.modoLlamadas = 'llamadas';
-    this.colaLlamadas = null;
-    this.pillLlamadas = null;
-    this.paginaSesiones = 1;
-    this.cargarSesiones();
-  }
-
-  volverALasColas(): void {
-    this.cerrarAudio();
-    this.modoLlamadas = 'colas';
-    this.colaLlamadas = null;
-    this.pillLlamadas = null;
-    this.busquedaLlamadas = '';
-    this.paginaSesiones = 1;
-    this.cargarSesiones();
   }
 
   gruposColas: GrupoColas[] = [];
@@ -1079,6 +1257,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.pastillasComo = this.pastillasLlamadas.filter((p) => p.familia === 'como');
     this.pastillasQue = this.pastillasLlamadas.filter((p) => p.familia === 'que');
     this.capsulasQue = this.agruparCapsulas(this.pastillasQue);
+    this.chipsLl = [...this.pastillasQue, ...this.pastillasComo.filter((p) => p.clave !== 'conversa')].filter((p) => p.n > 0);
     this.contacto = this.calcularContacto(r);
     this.kpis = this.calcularKpis(r);
     this.embudo = this.calcularEmbudo(r);
@@ -1103,7 +1282,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   private promesasDe(r: ResumenLlamadas | null): number {
     const res = r?.porResultadoConversacion ?? r?.porResultado ?? {};
-    return (res['ACUERDA_PAGO'] ?? 0) + (res['CONFIRMA_PAGO'] ?? 0);
+    return ['ACUERDA_PAGO', 'ACUERDA_PAGO_CUOTAS', 'ACUERDA_PAGO_CUOTAS_DESCUENTO', 'CONFIRMA_PAGO']
+      .reduce((n, k) => n + (res[k] ?? 0), 0);
   }
 
   private calcularKpis(r: ResumenLlamadas | null): Kpi[] {
@@ -1155,14 +1335,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
     const e = r.porEstado ?? {};
     const base = [
       { clave: 'nodescolgaron', etiqueta: 'No descolgaron', n: (e['NO_CONTESTA'] ?? 0) + (e['OCUPADO'] ?? 0),
-        barra: 'bg-[#cbd5e1] dark:bg-slate-600' },
-      { clave: 'buzon', etiqueta: 'Buzón', n: e['BUZON'] ?? 0, barra: 'bg-[#64748b] dark:bg-slate-400' },
+        barra: 'bg-[#d5dde3] dark:bg-[#3a4650]' },
+      { clave: 'buzon', etiqueta: 'Buzón', n: e['BUZON'] ?? 0, barra: 'bg-[#8a99a6] dark:bg-[#6b7a86]' },
       { clave: 'sinhablar', etiqueta: 'Descolgaron y no hablaron', n: r.sinHablar ?? 0,
-        barra: 'bg-[#d97706] dark:bg-amber-400' },
-      { clave: 'conversaron', etiqueta: 'Conversaron', n: r.conversaron ?? 0, barra: 'bg-[#15803d] dark:bg-emerald-400' },
+        barra: 'bg-[#d97706] dark:bg-[#f0a63a]' },
+      { clave: 'conversaron', etiqueta: 'Conversaron', n: r.conversaron ?? 0, barra: 'bg-[#06825E] dark:bg-[#34c08a]' },
     ];
     const resto = Math.max(0, total - base.reduce((a, b) => a + b.n, 0));
-    if (resto > 0) base.push({ clave: 'otros', etiqueta: 'Fallaron u otros', n: resto, barra: 'bg-[#b91c1c] dark:bg-red-400' });
+    if (resto > 0) base.push({ clave: 'otros', etiqueta: 'Fallaron u otros', n: resto, barra: 'bg-(--ro)' });
     return base.map((b) => ({ clave: b.clave, etiqueta: b.etiqueta, n: b.n, barra: b.barra,
                               ancho: total ? (b.n / total) * 100 : 0, pct: this.porcentaje(b.n, total) }));
   }
@@ -1206,14 +1386,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** Sin esto el *ngFor tampoco reutiliza las filas aunque el array no cambie. */
   trackPastilla(_: number, p: { clave: string }): string { return p.clave; }
 
-  /** Miles con punto, como en el diseño: 1.455. */
+  /** Miles con coma, como en el resto del CRM (es-PE): 1,455. */
   miles(n: number | null | undefined): string {
-    return String(Math.round(n ?? 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return Math.round(n ?? 0).toLocaleString('es-PE');
   }
 
   /** Porcentaje con un decimal y coma: 58,2 %. */
   private porcentaje(n: number, total: number): string {
-    return total ? `${((n / total) * 100).toFixed(1).replace('.', ',')} %` : '—';
+    return total ? `${((n / total) * 100).toLocaleString('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : '—';
   }
 
   /**
@@ -1328,19 +1508,20 @@ export class BotVozComponent implements OnInit, OnDestroy {
     const cuenta = (pasa: (i: number) => boolean) => vivas.filter((f) => pasa(f.intentos ?? 0)).length;
     const total = vivas.length;
     const orden = [
-      { clave: 'v1', etiqueta: '1 vuelta', sub: 'ya llamados', n: cuenta((i) => i === 1),
-        muestra: 'bg-[#15803d] dark:bg-emerald-400', trazo: 'stroke-[#15803d] dark:stroke-emerald-400' },
-      { clave: 'v0', etiqueta: 'Sin marcar', sub: 'en espera', n: cuenta((i) => i === 0),
-        muestra: 'bg-[#cbd5e1] dark:bg-slate-600', trazo: 'stroke-[#cbd5e1] dark:stroke-slate-600' },
-      { clave: 'v2', etiqueta: '2 vueltas', sub: '', n: cuenta((i) => i === 2),
-        muestra: 'bg-[#2563eb] dark:bg-blue-400', trazo: 'stroke-[#2563eb] dark:stroke-blue-400' },
-      { clave: 'v3', etiqueta: '3 vueltas', sub: '', n: cuenta((i) => i === 3),
-        muestra: 'bg-[#d97706] dark:bg-amber-400', trazo: 'stroke-[#d97706] dark:stroke-amber-400' },
-      { clave: 'v4', etiqueta: '4 o más', sub: '', n: cuenta((i) => i >= 4),
-        muestra: 'bg-[#b91c1c] dark:bg-red-400', trazo: 'stroke-[#b91c1c] dark:stroke-red-400' },
+      { clave: 'v0', etiqueta: 'Sin marcar', n: cuenta((i) => i === 0),
+        muestra: 'bg-[#d5dde3] dark:bg-[#3a4650]', trazo: 'stroke-[#d5dde3] dark:stroke-[#3a4650]' },
+      { clave: 'v1', etiqueta: '1 vuelta', n: cuenta((i) => i === 1),
+        muestra: 'bg-[#7cc7a2] dark:bg-[#2b6b51]', trazo: 'stroke-[#7cc7a2] dark:stroke-[#2b6b51]' },
+      { clave: 'v2', etiqueta: '2 vueltas', n: cuenta((i) => i === 2),
+        muestra: 'bg-[#2f9a6c] dark:bg-[#3f9e74]', trazo: 'stroke-[#2f9a6c] dark:stroke-[#3f9e74]' },
+      { clave: 'v3', etiqueta: '3 vueltas', n: cuenta((i) => i === 3),
+        muestra: 'bg-[#137a50] dark:bg-[#63c497]', trazo: 'stroke-[#137a50] dark:stroke-[#63c497]' },
+      { clave: 'v4', etiqueta: '4 o más', n: cuenta((i) => i >= 4),
+        muestra: 'bg-[#0b4f35] dark:bg-[#a3e3c3]', trazo: 'stroke-[#0b4f35] dark:stroke-[#a3e3c3]' },
     ];
     const conDatos = orden.filter((d) => d.n > 0);
-    const hueco = conDatos.length > 1 ? Math.min(5, total * 0.004) : 0;
+    // 2 px de separación entre tramos, en unidades del trazo (pathLength = total).
+    const hueco = conDatos.length > 1 ? total * 0.006 : 0;
     let acumulado = 0;
     const segmentos = conDatos.map((d) => {
       const largo = Math.max(0, d.n - hueco);
@@ -1350,11 +1531,12 @@ export class BotVozComponent implements OnInit, OnDestroy {
     });
     return {
       total,
-      filas: orden.map((d) => ({ clave: d.clave, etiqueta: d.etiqueta, sub: d.sub, n: d.n,
+      filas: orden.map((d) => ({ clave: d.clave, etiqueta: d.etiqueta, n: d.n,
                                  pct: this.porcentaje(d.n, total), muestra: d.muestra })),
       segmentos,
       resumen: `De ${this.miles(total)} clientes: `
              + (conDatos.map((d) => `${this.miles(d.n)} ${d.etiqueta.toLowerCase()}`).join(', ') || 'ninguno todavía'),
+      pctLlamados: this.porcentaje(total - orden[0].n, total),
     };
   }
 
@@ -1430,7 +1612,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.busquedaLlamadas = '';
     this.pillLlamadas = null;
     this.colaLlamadas = null;
-    this.fechaLlamadas = '';
+    this.fechaLlamadas = this.aIsoDe(0);
     this.paginaSesiones = 1;
     this.refrescarColasFiltro(true);
     this.cargarSesiones();
@@ -1446,7 +1628,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
    *  Y recarga desde el servidor, porque el historico entero no cabe en el navegador.
    *  Los 350 ms evitan una peticion por cada tecla. */
   alBuscarLlamadas(): void {
-    if (this.modoLlamadas === 'colas' && this.busquedaLlamadas.trim()) this.modoLlamadas = 'llamadas';
     this.paginaSesiones = 1;
     clearTimeout(this.tempBusqueda);
     this.tempBusqueda = setTimeout(() => this.cargarSesiones(), 350);
@@ -1460,13 +1641,13 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.paginaSesiones = destino;
     this.cargarSesiones();
   }
-  totalPaginas(filas: unknown[]): number {
-    return Math.max(1, Math.ceil(filas.length / this.TAM_PAGINA));
+  totalPaginas(filas: unknown[], tam = this.TAM_PAGINA): number {
+    return Math.max(1, Math.ceil(filas.length / tam));
   }
   irA(cual: 'cola' | 'colas' | 'descartes', n: number): void {
     const filas = cual === 'cola' ? this.cola
       : cual === 'colas' ? this.colasVisibles : this.descartes;
-    const destino = Math.min(Math.max(1, n), this.totalPaginas(filas));
+    const destino = Math.min(Math.max(1, n), this.totalPaginas(filas, cual === 'colas' ? this.tamColas : this.TAM_PAGINA));
     if (cual === 'cola') this.paginaCola = destino;
     else if (cual === 'colas') this.paginaColas = destino;
     else this.paginaDescartes = destino;
@@ -1474,38 +1655,46 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** Las colas de la pagina que se ve, ya filtradas. Vienen de la mas nueva a la mas vieja. */
   get colasPagina(): BotCola[] {
-    return this.pagina(this.colasVisibles, this.paginaColas, (n) => (this.paginaColas = n));
+    return this.pagina(this.colasVisibles, this.paginaColas, (n) => (this.paginaColas = n), this.tamColas);
   }
 
-  // ----- Descartes: por que una cuota no entro en la cola -----
+  // ----- Descartes: por que un cliente no entro en la cola -----
   //
-  // Antes esto era una fila de pastillas con el codigo crudo ("G13 · cuota 2334 —
-  // el cliente ya tiene una promesa nueva vigente"). El codigo no dice nada a quien
-  // no se sepa las reglas de memoria, y con veinte pastillas seguidas no habia forma
-  // de ver que se descarto por que. Ahora cada regla lleva titulo, explicacion en
-  // castellano y si es un problema que haya que arreglar o el sistema haciendo bien
-  // su trabajo -- que es la pregunta que uno se hace al mirar esta lista.
+  // Cada regla lleva titulo, explicacion y si es un dato que hay que corregir
+  // (`ok: false`) o el sistema filtrando bien. El codigo de la regla no se muestra.
   private readonly REGLAS: Record<string, { titulo: string; porque: string; ok: boolean }> = {
-    G3:  { titulo: 'En lista negra',        ok: true,
-           porque: 'El documento está en la blacklist: no se puede contactar a este cliente.' },
-    G4:  { titulo: 'Datos incompletos',     ok: false,
-           porque: 'La cuota no tiene gestión o cliente asociado. Es un problema de datos, no una regla de negocio.' },
-    G6:  { titulo: 'Ya se llamó hoy',       ok: true,
-           porque: 'El bot o un asesor ya contactó esta cuota hoy. No se llama dos veces el mismo día.' },
-    G8:  { titulo: 'Sin teléfono válido',   ok: false,
-           porque: 'El cliente no tiene ningún celular activo de 9 dígitos. Sin número no hay a dónde marcar.' },
-    G11: { titulo: 'Tope diario alcanzado', ok: true,
-           porque: 'Se llegó al máximo de llamadas que permite la cola. Estas cuotas entran mañana.' },
-    G12: { titulo: 'Tiene cita agendada',   ok: true,
-           porque: 'Hay una llamada agendada con un asesor. Llamar antes pisaría esa cita.' },
-    G13: { titulo: 'Ya tiene promesa nueva', ok: true,
-           porque: 'El cliente se comprometió hace poco. Cobrarle la deuda vieja teniendo un acuerdo fresco sería un error.' },
-    DUP: { titulo: 'Teléfono repetido',     ok: true,
-           porque: 'Otra cuota del mismo cliente ya usa ese número hoy. Se llama una vez y se hablan todas.' },
+    G6:  { titulo: 'Ya se habló hoy',              ok: true,
+           porque: 'El bot o un asesor ya tuvo contacto directo con el cliente hoy.' },
+    G12: { titulo: 'Tiene cita con un asesor',     ok: true,
+           porque: 'Tiene una llamada agendada pendiente; llamarlo antes pisaría esa cita.' },
+    DUP: { titulo: 'Teléfono repetido',            ok: true,
+           porque: 'Otra cuota del mismo cliente ya usa ese número en este armado: se llama una vez.' },
+    G3:  { titulo: 'En lista negra',               ok: true,
+           porque: 'Su documento está en la lista negra: no se le puede llamar.' },
+    G13: { titulo: 'Ya tiene una promesa nueva',   ok: true,
+           porque: 'Su promesa vencida ya fue reemplazada por otra vigente.' },
+    G7:  { titulo: 'En gracia del asesor',         ok: true,
+           porque: 'Su promesa rota sigue en los días de gracia del asesor que la pactó.' },
+    FIL: { titulo: 'Fuera del filtro de la cola',  ok: true,
+           porque: 'No cumple los filtros que se le pusieron a la cola.' },
+    CAR: { titulo: 'Ya no está en la cartera',     ok: true,
+           porque: 'No figura en la carga vigente de la cartera.' },
+    G8:  { titulo: 'Sin celular válido',           ok: false,
+           porque: 'No tiene un celular activo de 9 dígitos, o todos están bloqueados o son inválidos.' },
+    G4:  { titulo: 'Datos incompletos',            ok: false,
+           porque: 'La cuota no tiene gestión ni cliente asociado: hay que revisar la carga.' },
   };
+  /**
+   * Descartes que no son clientes que se quedaron fuera: el teléfono que ya estaba en la
+   * cola al rearmarla y la cuota de otra subcartera. No se listan.
+   */
+  private readonly REGLAS_OCULTAS = new Set(['EN_COLA', 'G2']);
 
   reglaTitulo(regla: string): string {
     return this.REGLAS[regla]?.titulo ?? regla;
+  }
+  reglaPorque(regla: string): string {
+    return this.REGLAS[regla]?.porque ?? '';
   }
   /** Falso = hay algo que revisar (datos malos), no el sistema filtrando bien. */
   reglaEsNormal(regla: string): boolean {
@@ -1520,21 +1709,23 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * los de todas las colas juntos, debajo de la lista; ahora cuelgan de la cola que
    * los generó, que es donde se buscan.
    */
-  descartesDe(c: BotCola): { regla: string; titulo: string; n: number; ok: boolean }[] {
+  descartesDe(c: BotCola): { regla: string; titulo: string; porque: string; n: number; ok: boolean }[] {
     const cuenta = new Map<string, number>();
     for (const d of this.descartes) {
-      if (d.idCola !== c.id) continue;
+      if (d.idCola !== c.id || this.REGLAS_OCULTAS.has(d.regla)) continue;
       cuenta.set(d.regla, (cuenta.get(d.regla) ?? 0) + 1);
     }
     return [...cuenta.entries()]
-      .map(([regla, n]) => ({ regla, n, titulo: this.reglaTitulo(regla), ok: this.reglaEsNormal(regla) }))
+      .map(([regla, n]) => ({ regla, n, titulo: this.reglaTitulo(regla), porque: this.reglaPorque(regla), ok: this.reglaEsNormal(regla) }))
       .sort((a, b) => b.n - a.n);
   }
 
-  abrir(v: 'colas' | 'tonos' | 'reglas' | 'llamadas'): void {
+  abrir(v: 'colas' | 'plantillas' | 'tonos' | 'reglas' | 'llamadas'): void {
     // Un segundo clic en el mismo botón devuelve a las colas: hace de ida y de vuelta.
     this.vista = this.vista === v && v !== 'colas' ? 'colas' : v;
     const t = this.vista;
+    // La llamada abierta solo vive en Monitoreo: al salir se cierra y se corta su audio.
+    if (t !== 'llamadas') this.cerrarDetalle();
     if (t === 'llamadas') this.cargarSesiones();
     // Las filas de una cola NO se piden al volver: se piden por `idCola` y solo cuando
     // se abre su detalle. Pedirlas aqui seria bajarse las de todas las colas para
@@ -1545,312 +1736,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   // ----- Colas -----
-
-  /**
-   * Una cola nueva no trae valores puestos: todo en null es "hereda".
-   *
-   * Rellenarlos con 08:00 y 1 seria peor que dejarlos vacios — la cola se llevaria
-   * una copia congelada del horario y cambiar el global dejaria de servir de nada.
-   */
-  // ---- Condiciones de negociacion de la cola ----
-  //
-  // Cuelgan de la cola y no de la subcartera porque son lo que cambia cada semana:
-  // "esta semana bajamos el minimo de quinientos a cuatrocientos". Antes esto solo se
-  // podia tocar por SQL.
-
-  /** Una regla en blanco. `campoBase` viene puesto porque en propia siempre es el
-   *  capital, y dejarlo vacio obligaria a elegirlo cada vez para poner lo mismo. */
-  private reglaColaVacia(): BotColaRegla {
-    return {
-      campoBase: 'sld_capital_asig',
-      curvaDescuento: '',
-      escalonesCastigo: '',
-      pagoMinimo: null,
-      diasMaxPago: null,
-      ultimoTramoSoloHoy: false,
-      maxCuotasBot: null,
-    };
-  }
-
-  /**
-   * El bloque esta vacio y la cola tiene que seguir heredando de su subcartera.
-   *
-   * `campoBase` NO cuenta: viene preseleccionado, asi que si contara, abrir el
-   * formulario para cambiar el horario le escribiria a la cola una regla propia sin
-   * que nadie lo pidiera — y dejaria de heredar sin que se note.
-   */
-  sinCondiciones(): boolean {
-    const r = this.reglaCola;
-    return !r.curvaDescuento?.trim()
-        && r.pagoMinimo == null
-        && r.diasMaxPago == null
-        && r.maxCuotasBot == null
-        && !r.ultimoTramoSoloHoy;
-  }
-
-  /**
-   * El mismo criterio que el backend antes de devolver 400: numeros entre 0 y 100
-   * separados por comas. Se comprueba tambien aqui para que el error salga sin ida y
-   * vuelta, no porque el servidor sobre.
-   *
-   * Vacia es valida: significa que la cola no fija curva y hereda.
-   */
-  curvaValida(): boolean {
-    const curva = (this.reglaCola.curvaDescuento || '').trim();
-    if (!curva) return true;
-    // En castigo la curva NO son porcentajes: son los nombres de las columnas que
-    // traen el importe ya calculado (`ltd`, `ltd_plus`…). Sin esta rama, el validador
-    // de propia los leía como números, `Number('ltd')` daba NaN y el formulario se
-    // quedaba bloqueado con «Revisa las condiciones de negociación» sin decir cuál.
-    // Se validan contra los escalones que el backend dijo que existen, que además
-    // impide guardar el nombre de una columna vacía.
-    if (this.esCastigo) return true;   // en castigo la curva no se usa
-    return curva.split(',').every((t) => {
-      const v = Number(t.trim());
-      return t.trim() !== '' && Number.isFinite(v) && v > 0 && v < 100;
-    });
-  }
-
-  // ----- La curva de descuentos, por escalones -----
-  //
-  // El campo de texto con comas se quedo corto: no valida al escribir, no deja ver el
-  // orden y, sobre todo, esconde lo unico que importa —cuanto va a DECIR Clara—. El
-  // suelo aplasta mas de lo que parece: con 90 % y suelo 200 muerde en el 54 % de la
-  // cartera antigua, asi que "70,80,90" acaba siendo tres veces el mismo importe y el
-  // backend lo deduplica a uno solo. Configurabas tres rebajas y ofrecias una.
-  //
-  // `escalones` manda en la pantalla y se vuelca a `curvaDescuento` en cada cambio, asi
-  // que el contrato con el backend no se toca: sigue viajando "70,80,90".
-
-  /** Los porcentajes de la curva, en el orden en que Clara los ofrece. */
-  escalones: number[] = [];
-
-  /** Importe representativo de la subcartera, para la vista previa. `n: 0` = sin dato. */
-  muestra: { campo: string; n: number; mediana?: number; minimo?: number; maximo?: number } | null = null;
-
-  /**
-   * Texto -> escalones, y de vuelta.
-   *
-   * Se reescribe la curva con lo que se pinta para que lo que ves sea lo que se guarda.
-   * La columna admite cualquier texto —una fila vieja o un UPDATE a mano pueden traer
-   * "90%" o "noventa"— y sin este viaje de ida y vuelta la pantalla enseñaria cero
-   * escalones mientras el formulario seguia mandando la basura al guardar: el backend
-   * responderia 400 sin que nada en pantalla explicara por que.
-   */
-  private leerEscalones(): void {
-    const crudo = (this.reglaCola.curvaDescuento || '').trim();
-    this.escalones = crudo
-      .split(',')
-      .map((t) => Number(t.trim()))
-      .filter((v) => Number.isFinite(v) && v > 0 && v < 100)
-      .map((v) => Math.round(v));
-    const habia = crudo.split(',').filter((t) => t.trim() !== '').length;
-    this.escribirCurva();
-    if (habia && this.escalones.length < habia) {
-      this.errorCurva = 'La curva guardada tenía valores ilegibles; se han descartado.';
-    }
-  }
-
-  /** Escalones -> texto. El backend sigue recibiendo lo mismo de siempre. */
-  private escribirCurva(): void {
-    this.reglaCola.curvaDescuento = this.escalones.join(',');
-    this.errorCurva = '';
-  }
-
-  cambiarEscalon(i: number, valor: number | string): void {
-    const v = Math.round(Number(valor));
-    if (!Number.isFinite(v)) return;
-    this.escalones[i] = Math.min(99, Math.max(1, v));
-    this.escribirCurva();
-  }
-
-  /**
-   * Un escalon nuevo por encima del ultimo, sin pasar de 99.
-   *
-   * Se siembra con algo razonable en vez de con 0: un escalon a 0 % no es una oferta,
-   * y obligaba a moverlo siempre antes de que sirviera de nada.
-   */
-  anadirEscalon(): void {
-    const ultimo = this.escalones.length ? this.escalones[this.escalones.length - 1] : 70;
-    this.escalones.push(Math.min(99, ultimo + 10));
-    this.escribirCurva();
-  }
-
-  quitarEscalon(i: number): void {
-    this.escalones.splice(i, 1);
-    this.escribirCurva();
-  }
-
-  /** El orden es el orden en que Clara ofrece, asi que se mueve a mano, no se ordena solo. */
-  moverEscalon(i: number, salto: number): void {
-    const j = i + salto;
-    if (j < 0 || j >= this.escalones.length) return;
-    [this.escalones[i], this.escalones[j]] = [this.escalones[j], this.escalones[i]];
-    this.escribirCurva();
-  }
-
-  /**
-   * Lo que Clara diria en este escalon: la misma cuenta que hace el backend, con el
-   * suelo aplicado y redondeado a soles enteros.
-   *
-   * Si no hay muestra devuelve null y la pantalla se limita a los porcentajes: preferir
-   * no enseñar importe a enseñar uno inventado.
-   */
-  importeDe(pct: number): number | null {
-    const base = this.muestra?.mediana;
-    if (base == null || !this.muestra?.n) return null;
-    // Mismo redondeo que el backend: a soles enteros primero el importe y luego el
-    // suelo. Redondear solo uno de los dos hace que la vista previa diga 200 donde la
-    // llamada dice 201.
-    const piso = Math.round(Number(this.reglaCola.pagoMinimo ?? 0));
-    return Math.max(Math.round(Number(base) * (1 - pct / 100)), piso);
-  }
-
-  /** Este escalon dice el mismo importe que el anterior: el suelo lo aplasto. */
-  escalonAplastado(i: number): boolean {
-    if (i === 0) return false;
-    const hoy = this.importeDe(this.escalones[i]);
-    return hoy != null && hoy === this.importeDe(this.escalones[i - 1]);
-  }
-
-  /** Cuantos escalones distintos oira el cliente de verdad. */
-  get escalonesUtiles(): number {
-    if (!this.escalones.length) return 0;
-    if (this.importeDe(this.escalones[0]) == null) return this.escalones.length;
-    return this.escalones.filter((_, i) => !this.escalonAplastado(i)).length;
-  }
-
-  // ----- Castigo: los escalones ya existen -----
-  //
-  // En propia nosotros proponemos la curva de descuentos; en castigo esos escalones ya
-  // vienen calculados por cliente en la tabla, asi que aqui no se propone nada: se
-  // marca cuales entran en la cola. Por eso el bloque de condiciones cambia de forma
-  // segun la subcartera elegida.
-
-  /** Los escalones que existen en esta subcartera, con su importe de ejemplo. */
-  escalonesCastigo: { campo: string; etiqueta: string; n: number; mediana?: number;
-               minimo?: number; maximo?: number }[] = [];
-
-  /** Los que el usuario marco para esta cola. Viajan en `escalonesCastigo`, que es su
-   *  campo propio: la curva de porcentajes es de propia y aqui no significa nada. */
-  escalonesElegidos: string[] = [];
-
-  /** True si la subcartera elegida es de castigo. Decide la forma del formulario. */
-  get esCastigo(): boolean {
-    const n = (this.nombreSubcartera(this.nuevaCola.idSubcartera) || '').toUpperCase();
-    return n.includes('CASTIG');
-  }
-
-  alternarEscalon(campo: string): void {
-    const i = this.escalonesElegidos.indexOf(campo);
-    if (i >= 0) this.escalonesElegidos.splice(i, 1);
-    else this.escalonesElegidos.push(campo);
-    // Se respeta el orden en que los devuelve el backend —de mas caro a mas barato—,
-    // que es el orden en que Clara los ofrece. Dejarlo al orden de los clics haria que
-    // la escalera empezara por la rebaja mas grande.
-    this.escalonesElegidos.sort(
-      (a: string, b: string) => this.escalonesCastigo.findIndex((e) => e.campo === a)
-                              - this.escalonesCastigo.findIndex((e) => e.campo === b));
-    this.reglaCola.escalonesCastigo = this.escalonesElegidos.join(',');
-    this.normalizarReglaCastigo();
-  }
-
-  /**
-   * En castigo no hay columna base ni plazo ni tope de cuotas: el importe ya viene en
-   * cada escalón y el plazo lo fija la política según ese importe.
-   *
-   * Se llama al guardar y al cargar, no solo al marcar un escalón. Estaba dentro de
-   * `alternarEscalon` y solo corría si tocabas un checkbox: editar la cola sin volver a
-   * marcarlos guardaba el `campoBase` por defecto de propia con la curva vacía, y el
-   * backend se iba al camino del catálogo y ofrecía la deuda entera como si fuera una
-   * rebaja. Visto en la llamada de Martha Mendoza del 24/08.
-   */
-  private normalizarReglaCastigo(): void {
-    if (!this.esCastigo) return;
-    this.reglaCola.campoBase = undefined as any;
-    this.reglaCola.diasMaxPago = null;
-    this.reglaCola.maxCuotasBot = null;
-    // La curva de porcentajes es de propia y aqui no significa nada. Dejarla con el
-    // valor heredado del formulario mandaba a castigo por el camino equivocado.
-    this.reglaCola.curvaDescuento = '';
-  }
-
-  /** Pide los escalones de la subcartera. Silencioso: es una ayuda, no un requisito. */
-  cargarEscalones(): void {
-    const sub = this.nuevaCola.idSubcartera;
-    const inq = this.idInquilinoSel || this.nuevaCola.idInquilino;
-    const cart = this.idCarteraSel || this.nuevaCola.idCartera;
-    if (!sub || !inq || !cart || !this.esCastigo) { this.escalonesCastigo = []; return; }
-    this.svc.getEscalones(inq, cart, sub).subscribe({
-      next: (e) => {
-        this.escalonesCastigo = e || [];
-        this.escalonesElegidos = (this.reglaCola.escalonesCastigo || '')
-          .split(',').map((x: string) => x.trim())
-          .filter((x: string) => this.escalonesCastigo.some((e) => e.campo === x));
-      },
-      error: () => (this.escalonesCastigo = []),
-    });
-  }
-
-  /** El nombre legible de la columna sobre la que se descuenta, para los avisos. */
-  nombreCampoBase(): string {
-    const c = this.CAMPOS_BASE.find((x) => x.valor === this.reglaCola.campoBase);
-    return c ? c.nombre : (this.reglaCola.campoBase || 'La columna elegida');
-  }
-
-  /**
-   * Pide el importe de referencia. Silencioso a proposito: es una ayuda visual y su
-   * fallo no puede estorbar al que esta montando la cola.
-   */
-  cargarMuestra(): void {
-    const sub = this.nuevaCola.idSubcartera;
-    const campo = this.reglaCola.campoBase;
-    // Al editar no se pasa por los selectores —la subcartera de una cola no se cambia—
-    // asi que ahi los ids salen de la propia cola.
-    const inq = this.idInquilinoSel || this.nuevaCola.idInquilino;
-    const cart = this.idCarteraSel || this.nuevaCola.idCartera;
-    if (!sub || !campo || !inq || !cart) { this.muestra = null; return; }
-    this.svc.getMuestra(inq, cart, sub, campo).subscribe({
-      next: (m) => (this.muestra = m),
-      error: () => (this.muestra = null),
-    });
-  }
-
-  /**
-   * Carga las condiciones de una cola al abrirla.
-   *
-   * El 204 llega como cuerpo null y NO es un error: quiere decir que la cola no tiene
-   * regla propia y usa la de su subcartera. Se avisa y se dejan los campos en blanco,
-   * que es justo lo que hay que ver.
-   */
-  private cargarReglaDeCola(id: number): void {
-    this.reglaCola = this.reglaColaVacia();
-    this.reglaHeredada = false;
-    this.errorCurva = '';
-    this.svc.getReglaDeCola(id).subscribe({
-      next: (r) => {
-        if (!r) { this.reglaHeredada = true; this.escalones = []; this.cargarMuestra(); return; }
-        this.reglaCola = {
-          campoBase: r.campoBase || 'sld_capital_asig',
-          curvaDescuento: r.curvaDescuento || '',
-          // Sin esto los escalones de castigo se perdian al abrir la cola para editarla:
-          // el formulario se rellenaba sin ellos y al guardar los borraba.
-          escalonesCastigo: r.escalonesCastigo || '',
-          pagoMinimo: r.pagoMinimo ?? null,
-          diasMaxPago: r.diasMaxPago ?? null,
-          ultimoTramoSoloHoy: !!r.ultimoTramoSoloHoy,
-          maxCuotasBot: r.maxCuotasBot ?? null,
-        };
-        this.leerEscalones();
-        this.cargarMuestra();
-        this.cargarEscalones();
-      },
-      // Sin condiciones a la vista es preferible a un formulario a medio rellenar: si
-      // falla la lectura, se deja en blanco y marcado como heredado, que es el estado
-      // mas conservador —guardar asi no le escribe una regla propia—.
-      error: () => { this.reglaHeredada = true; this.escalones = []; },
-    });
-  }
 
   /**
    * Una cola nueva ya NO nace con todo en null.
@@ -1866,6 +1751,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       idTono: null, horaInicio: null, horaFin: null, diasSemana: null,
       maxLlamadasSimultaneas: null,
       intentosMaximos: 1, diasAnticipacion: 0, maxDiasVencida: 1,
+      filtroProductos: null, maxTelefonosPorCliente: 1,
     };
   }
 
@@ -1932,8 +1818,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return BotVozComponent.SEMANA.filter((d) => deja.includes(d.letra));
   }
 
+  /** Sin días guardados llama todos los de la ventana: se pintan todos marcados. */
   diaMarcado(letra: string): boolean {
-    return this.letras(this.nuevaCola.diasSemana).includes(letra);
+    const puestos = this.letras(this.nuevaCola.diasSemana);
+    return puestos.length ? puestos.includes(letra) : this.diasPermitidos.some((d) => d.letra === letra);
   }
 
   /**
@@ -1944,7 +1832,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * mañana la ventana cambia, que es justo lo que hereda evita.
    */
   alternarDia(letra: string): void {
-    const puestos = new Set(this.letras(this.nuevaCola.diasSemana));
+    const guardados = this.letras(this.nuevaCola.diasSemana);
+    const puestos = new Set(guardados.length ? guardados : this.diasPermitidos.map((d) => d.letra));
     if (puestos.has(letra)) puestos.delete(letra); else puestos.add(letra);
     const elegidos = this.diasPermitidos.filter((d) => puestos.has(d.letra)).map((d) => d.letra);
     this.nuevaCola.diasSemana =
@@ -1968,6 +1857,76 @@ export class BotVozComponent implements OnInit, OnDestroy {
       // Llegan ordenadas del backend: las que estan discando arriba y luego la ultima creada.
       next: (c) => { this.colas = c; this.componerOpcionesCartera(); this.refrescarColasFiltro(); },
       error: () => this.flash('No se pudieron cargar las colas', true),
+    });
+    this.cargarPlantillas();
+  }
+
+  plantillas: BotCola[] = [];
+  generandoPlantilla?: number;
+
+  cargarPlantillas(): void {
+    this.svc.getPlantillas().subscribe({
+      next: (p) => { this.plantillas = p; this.componerOpcionesCartera(); },
+      error: () => {},
+    });
+  }
+
+  get plantillasVisibles(): BotCola[] {
+    const q = this.busquedaCola.trim().toLowerCase();
+    return this.plantillas.filter((c) => this.enCartera(c) && (!q || (c.nombre || '').toLowerCase().includes(q)));
+  }
+
+  tipoPlantilla(c: BotCola): string {
+    const o = (c.objetivos || '').trim().toUpperCase();
+    if (o === 'RECORDATORIO') return 'Seguimiento';
+    if (o === 'LEVANTAMIENTO') return 'Levantamiento';
+    return 'Cobranza';
+  }
+
+  nombreQueGenera(c: BotCola): string {
+    const o = (c.objetivos || '').trim().toUpperCase();
+    const prefijo = o === 'RECORDATORIO' ? 'BOT_SEG' : o === 'LEVANTAMIENTO' ? 'BOT_LEV' : 'BOT_CBRZ';
+    return `${prefijo}_dd_mm_aaaa_n`;
+  }
+
+  abrirModalPlantilla(): void {
+    this.abrirModalCola();
+    this.nuevaCola.esPlantilla = true;
+    this.nuevaCola.plantillaActiva = false;
+  }
+
+  get etiquetaModal(): string {
+    return this.nuevaCola?.esPlantilla ? 'plantilla' : 'cola';
+  }
+
+  alternarPlantilla(p: BotCola): void {
+    if (!p.id) return;
+    const activa = !p.plantillaActiva;
+    this.svc.activarPlantilla(p.id, activa).subscribe({
+      next: (actualizada) => {
+        p.plantillaActiva = actualizada.plantillaActiva;
+        this.flash(activa ? 'Plantilla activada: creará su cola cada día' : 'Plantilla desactivada');
+        this.cargarPlantillas();
+      },
+      error: () => this.flash('No se pudo cambiar la plantilla', true),
+    });
+  }
+
+  generarDesdePlantilla(p: BotCola): void {
+    if (!p.id) return;
+    this.generandoPlantilla = p.id;
+    this.svc.generarDesdePlantilla(p.id).subscribe({
+      next: (r) => {
+        this.generandoPlantilla = undefined;
+        this.cargarColas();
+        this.cargarContadores();
+        if (r.creada) this.flash(`Se creó la cola ${r.cola} con ${this.miles(r.encolados ?? 0)} cliente(s)`);
+        else this.flash(r.motivo || 'No se creó la cola', true);
+      },
+      error: () => {
+        this.generandoPlantilla = undefined;
+        this.flash('No se pudo crear la cola desde la plantilla', true);
+      },
     });
   }
 
@@ -2051,14 +2010,224 @@ export class BotVozComponent implements OnInit, OnDestroy {
       return [...m].map(([i, n]) => ({ id: i, nombre: n })).sort((a, b) => a.nombre.localeCompare(b.nombre));
     };
     const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-    const inq = unicas(this.colas, (c) => c.idInquilino, (c) => c.nombreInquilino);
-    const car = unicas(this.colas.filter((c) => c.idInquilino === this.filtroInquilino),
+    const todas = [...this.colas, ...this.plantillas];
+    const inq = unicas(todas, (c) => c.idInquilino, (c) => c.nombreInquilino);
+    const car = unicas(todas.filter((c) => c.idInquilino === this.filtroInquilino),
                        (c) => c.idCartera, (c) => c.nombreCartera);
-    const sub = unicas(this.colas.filter((c) => c.idCartera === this.filtroCartera),
+    const sub = unicas(todas.filter((c) => c.idCartera === this.filtroCartera),
                        (c) => c.idSubcartera, (c) => c.nombreSubcartera);
     if (!igual(inq, this.opcionesInquilino)) this.opcionesInquilino = inq;
     if (!igual(car, this.opcionesCartera)) this.opcionesCartera = car;
     if (!igual(sub, this.opcionesSubcartera)) this.opcionesSubcartera = sub;
+  }
+
+  readonly LISTA = 'h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-[.875rem] text-foreground disabled:opacity-60';
+  readonly BUSCADOR = 'font-cashi m-0! w-full min-w-0 rounded-[.625rem]! border! border-(--campo-ln)! bg-(--campo)! py-2! pr-3! pl-[2.125rem]! text-[.875rem]! leading-[1.5]! text-foreground! outline-none '
+    + 'placeholder:text-muted-foreground focus:border-ring! focus:shadow-[0_0_0_3px_rgb(16_185_129/.3)]';
+
+  /** Los arrays del panel se guardan mientras no cambie lo que muestran: un getter que devolviera
+   *  uno nuevo en cada ciclo haría repintar el panel cada 5 s y fallaría la comprobación de desarrollo. */
+  private panelCache: { clave: string; subs: SubcarteraPanel[] } = { clave: '', subs: [] };
+  private etiquetasCache: { clave: string; etiquetas: Record<number, EtiquetaSubcartera> } = { clave: '', etiquetas: {} };
+
+  /** Las subcarteras que tienen colas o plantillas, con su cliente y su cartera. */
+  get ayudaPanel(): string {
+    const n = this.panelSubs.length;
+    return n === 1 ? 'La única subcartera' : `Las ${n} subcarteras`;
+  }
+
+  get panelSubs(): SubcarteraPanel[] {
+    const m = new Map<number, SubcarteraPanel & { idInquilino?: number; idCartera?: number }>();
+    for (const c of [...this.colas, ...this.plantillas]) {
+      if (c.idSubcartera == null || m.has(c.idSubcartera)) continue;
+      m.set(c.idSubcartera, {
+        id: c.idSubcartera,
+        cliente: c.nombreInquilino || '',
+        cartera: c.nombreCartera || '',
+        subcartera: c.nombreSubcartera || `#${c.idSubcartera}`,
+      });
+    }
+    const subs = [...m.values()].sort((a, b) =>
+      a.cliente.localeCompare(b.cliente) || a.subcartera.localeCompare(b.subcartera));
+    const clave = JSON.stringify(subs);
+    if (clave !== this.panelCache.clave) this.panelCache = { clave, subs };
+    return this.panelCache.subs;
+  }
+
+  /** Qué cuenta cada fila del panel: lo de la vista en la que se está. */
+  get etiquetasPanel(): Record<number, EtiquetaSubcartera> {
+    const cuenta = new Map<number, number>();
+    const sumar = (id: number | undefined | null) => { if (id != null) cuenta.set(id, (cuenta.get(id) ?? 0) + 1); };
+    let singular = 'cola', plural = 'colas';
+    if (this.vista === 'plantillas') {
+      singular = 'plantilla'; plural = 'plantillas';
+      this.plantillas.forEach((p) => sumar(p.idSubcartera));
+    } else if (this.vista === 'tonos') {
+      singular = 'voz'; plural = 'voces';
+      const voces = new Map<number, Set<number>>();
+      for (const c of [...this.colas, ...this.plantillas]) {
+        if (c.idSubcartera == null || c.idTono == null) continue;
+        if (!voces.has(c.idSubcartera)) voces.set(c.idSubcartera, new Set());
+        voces.get(c.idSubcartera)!.add(c.idTono);
+      }
+      voces.forEach((v, id) => cuenta.set(id, v.size));
+    } else {
+      this.colas.forEach((c) => sumar(c.idSubcartera));
+    }
+    const etiquetas: Record<number, EtiquetaSubcartera> = {};
+    cuenta.forEach((n, id) => { etiquetas[id] = { texto: `${n} ${n === 1 ? singular : plural}`, tono: 'neutra' }; });
+    const clave = JSON.stringify(etiquetas);
+    if (clave !== this.etiquetasCache.clave) this.etiquetasCache = { clave, etiquetas };
+    return this.etiquetasCache.etiquetas;
+  }
+
+  /** Elegir en el panel fija la cascada completa; 0 («General») la suelta. */
+  elegirSubPanel(id: number): void {
+    // Con el formulario abierto, el panel elige la subcartera de la cola; al editar está fija.
+    if (this.modalCola) {
+      if (this.editandoCola) return;
+      const c = id ? [...this.colas, ...this.plantillas].find((x) => x.idSubcartera === id) : undefined;
+      this.ambitoDelForm(c?.idInquilino, c?.idCartera, c ? id : null);
+      return;
+    }
+    if (!id) {
+      this.alCambiarInquilino(null);
+      return;
+    }
+    const c = [...this.colas, ...this.plantillas].find((x) => x.idSubcartera === id);
+    if (!c) return;
+    this.filtroInquilino = c.idInquilino ?? null;
+    this.filtroCartera = c.idCartera ?? null;
+    this.filtroSubcartera = id;
+    this.alCambiarFiltroCartera();
+  }
+
+  readonly PILL = 'inline-flex items-center gap-1.5 rounded-full px-[.5625rem] py-[.1875rem] text-[.75rem] font-semibold whitespace-nowrap '
+    + "before:size-[.4375rem] before:flex-none before:rounded-full before:bg-current before:content-['']";
+  readonly PILL_OK = 'bg-(--ok-bg) text-(--ok) shadow-[inset_0_0_0_1px_var(--ok-ln)]';
+  readonly PILL_NEUTRA = 'bg-transparent text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]';
+
+  /** Los ajustes de cómo suena una voz, con lo que cambia al subirlos. */
+  readonly AJUSTES_VOZ = [
+    { clave: 'ttsStability', nombre: 'Estabilidad', ayuda: 'Más alto, más parejo.', paso: 0.05, min: 0, max: 1 },
+    { clave: 'ttsStyle', nombre: 'Estilo', ayuda: 'Más alto, más entonación.', paso: 0.05, min: 0, max: 1 },
+    { clave: 'ttsSimilarityBoost', nombre: 'Parecido', ayuda: 'Más alto, más fiel a la voz.', paso: 0.05, min: 0, max: 1 },
+    { clave: 'ttsSpeed', nombre: 'Velocidad', ayuda: '1 es el ritmo normal.', paso: 0.01, min: 0.7, max: 1.2 },
+  ] as const;
+
+  /** Copia de la voz abierta en su ficha; la lista no cambia hasta guardar. */
+  tonoEditando: BotTono | null = null;
+  private tonoOriginal = '';
+  guardandoTono = false;
+
+  abrirTono(t: BotTono): void {
+    this.tonoEditando = { ...t };
+    this.tonoOriginal = JSON.stringify(this.tonoEditando);
+  }
+
+  cerrarTono(): void {
+    this.tonoEditando = null;
+  }
+
+  get tonoConCambios(): boolean {
+    return !!this.tonoEditando && JSON.stringify(this.tonoEditando) !== this.tonoOriginal;
+  }
+
+  descartarTono(): void {
+    if (this.tonoEditando) this.tonoEditando = JSON.parse(this.tonoOriginal);
+  }
+
+  guardarTonoEditado(): void {
+    const t = this.tonoEditando;
+    if (!t || this.guardandoTono) return;
+    this.guardandoTono = true;
+    const obs = t.id ? this.svc.actualizarTono(t.id, t) : this.svc.crearTono(t);
+    obs.subscribe({
+      next: (guardado) => {
+        this.guardandoTono = false;
+        t.id = guardado.id;
+        const i = this.tonos.findIndex((x) => x.id === t.id);
+        if (i >= 0) this.tonos[i] = { ...t };
+        else this.tonos.push({ ...t });
+        this.tonoOriginal = JSON.stringify(t);
+        this.flash('Voz guardada');
+      },
+      error: () => { this.guardandoTono = false; this.flash('No se pudo guardar la voz', true); },
+    });
+  }
+
+  /** Las voces que usa lo filtrado; sin filtro, todas. */
+  get tonosVisibles(): BotTono[] {
+    if (!this.hayFiltroCartera) return this.tonos;
+    const usados = new Set([...this.colas, ...this.plantillas].filter((c) => this.enCartera(c)).map((c) => c.idTono));
+    return this.tonos.filter((t) => usados.has(t.id));
+  }
+
+  vozDe(t: BotTono): string {
+    return this.VOCES.find((v) => v.id === t.voiceId)?.nombre ?? t.vozEtiqueta ?? 'voz sin nombre';
+  }
+
+  estiloDe(t: BotTono): string {
+    return this.ESTILOS.find((e) => e.texto === (t.estiloTono || ''))?.nombre ?? 'Personalizado';
+  }
+
+  /** En cuántas colas se usa una voz y en qué subcarteras (por colas y plantillas). */
+  usoDeTono(t: BotTono): { colas: number; subs: string[] } {
+    const colas = this.colas.filter((c) => c.idTono === t.id).length;
+    const subs = [...new Set([...this.colas, ...this.plantillas]
+      .filter((c) => c.idTono === t.id && c.nombreSubcartera)
+      .map((c) => c.nombreSubcartera as string))].sort();
+    return { colas, subs };
+  }
+
+  /** El estado de una cola en la pastilla, con el tono del sistema. */
+  pillEstado(c: BotCola): string {
+    const tonos: Record<string, string> = {
+      'st-discando': 'bg-(--ok-bg) text-(--ok) shadow-[inset_0_0_0_1px_var(--ok-ln)]',
+      'st-espera': 'bg-(--info-bg) text-(--info) shadow-[inset_0_0_0_1px_var(--info-ln)]',
+      'st-alerta': 'bg-(--am-bg) text-(--am) shadow-[inset_0_0_0_1px_var(--am-ln)]',
+    };
+    return this.PILL + ' ' + (tonos[this.estadoCola(c).clase] ?? this.PILL_NEUTRA);
+  }
+
+  /** «Cliente · Subcartera» bajo el nombre de la cola. */
+  clienteYSubcartera(c: BotCola): string {
+    const nombre = (x?: string | null) => (x || '').toLowerCase().replace(/(^|\s)\S/g, (l) => l.toUpperCase());
+    return [nombre(c.nombreInquilino), nombre(c.nombreSubcartera)].filter(Boolean).join(' · ');
+  }
+
+  /** Las colas de la lista que salieron de esta plantilla. */
+  colasDePlantilla(p: BotCola): number {
+    return this.colas.filter((c) => c.idPlantilla === p.id).length;
+  }
+
+  enLineaDe(c: BotCola): number {
+    return c.id != null ? (this.contadores[c.id]?.enLlamada ?? 0) : 0;
+  }
+
+  /** El texto de la izquierda de la barra de abajo. */
+  get textoPie(): string {
+    if (this.vista === 'tonos') {
+      const activas = this.tonos.filter((t) => t.activo !== false).length;
+      return `${activas} de ${this.tonos.length} voces activas`;
+    }
+    if (this.vista === 'plantillas') {
+      const activas = this.plantillasVisibles.filter((p) => p.plantillaActiva).length;
+      return `${activas} de ${this.plantillasVisibles.length} plantillas activas`;
+    }
+    if (this.vista === 'llamadas') {
+      // Con una cola elegida, sus llamadas del día elegido; sin cola, las de todas.
+      const n = this.colaLlamadas != null
+        ? (this.ovFilas.find((x) => x.idCola === this.colaLlamadas)?.total ?? 0)
+        : this.ovFilas.reduce((a, x) => a + x.total, 0);
+      const f = this.fechaLlamadas;
+      const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+      return `${this.miles(n)} ${n === 1 ? 'llamada' : 'llamadas'}${f ? ` el ${+f.slice(8)} de ${meses[+f.slice(5, 7) - 1]}` : ''}`;
+    }
+    if (this.colaEnDetalle) return `Cola ${this.colaEnDetalle.nombre}`;
+    const n = this.colasVisibles.length;
+    const d = this.colasDiscando;
+    return `${n} ${n === 1 ? 'cola' : 'colas'} · ${d ? `${d} discando` : 'ninguna discando'}`;
   }
 
   /** Elegir un nivel suelta los de debajo: una cartera de otro cliente no puede
@@ -2110,6 +2279,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.subcarteras = [];
     this.idCarteraSel = 0;
     this.nuevaCola.idSubcartera = undefined as any;
+    this.olvidarFiltros();
     if (!this.idInquilinoSel) return;
     this.svc.getCarteras(this.idInquilinoSel).subscribe({
       next: (c) => (this.carteras = c || []),
@@ -2124,12 +2294,37 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * columnas— así que este es el primer momento en que se pueden pedir. Antes vivían
    * en un modal aparte que exigía la cola ya creada.
    */
+  /** Si esta subcartera se gestiona por producto. Al cambiarla se olvida el filtro:
+   *  dejarlo puesto mandaría al backend un alcance que esa cartera no entiende. */
+  private cargarPorProducto(idSubcartera: number): void {
+    this.porProducto = false;
+    this.nuevaCola.filtroProductos = null;
+    this.conteoProductos = undefined;
+    this.svc.getPorProducto(idSubcartera).subscribe({
+      next: (r) => this.alSaberPorProducto(!!r?.porProducto),
+      error: () => (this.porProducto = false),
+    });
+  }
+
+  /**
+   * Por ahora el bot solo llama a clientes con un producto: con varios no se sabe qué
+   * deuda negocia. Una cola guardada con otro alcance se pasa a «Con un producto» y se
+   * corrige al guardarla.
+   */
+  private alSaberPorProducto(porProducto: boolean): void {
+    this.porProducto = porProducto;
+    if (porProducto && this.nuevaCola.filtroProductos !== 'UNO') {
+      this.nuevaCola.filtroProductos = 'UNO';
+      this.recalcular();
+    }
+  }
+
   alElegirSubcartera(): void {
     if (!this.nuevaCola.idSubcartera) return;
+    if (this.objetivo && !this.objetivoDisponible(this.objetivo)) this.objetivo = '';
     this.verEfectivas(this.nuevaCola.idSubcartera);
+    this.cargarPorProducto(this.nuevaCola.idSubcartera);
     this.cargarCampos(this.nuevaCola.idSubcartera);
-    this.cargarMuestra();
-    this.cargarEscalones();
     this.recalcular();
   }
 
@@ -2147,6 +2342,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   abrirModalCola(): void {
+    // El formulario ocupa la pantalla y a la derecha van las subcarteras, no la llamada.
+    this.cerrarDetalle();
     this.editandoCola = undefined;
     this.errorModal = '';
     this.nuevaCola = this.colaVacia();
@@ -2159,15 +2356,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.carteras = [];
     this.subcarteras = [];
     this.olvidarFiltros();
-    // Una cola nueva arranca sin condiciones propias: heredara las de su subcartera
-    // salvo que aqui se rellene el bloque.
-    this.reglaCola = this.reglaColaVacia();
-    this.reglaHeredada = true;
-    this.errorCurva = '';
-    this.escalones = [];
-    this.muestra = null;
+    // Como en el artifact: la primera voz activa, para no dejar la lista en blanco.
+    this.nuevaCola.idTono = this.tonos.find((t) => t.activo !== false)?.id ?? null;
     this.modalCola = true;
     this.cargarSubcarteras();
+    this.ambitoDelForm(this.filtroInquilino, this.filtroCartera, this.filtroSubcartera);
   }
 
   cerrarModalCola(): void {
@@ -2185,7 +2378,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   editarCola(c: BotCola): void {
     this.editandoCola = c.id;
-    this.nuevaCola = { ...c };
+    this.nuevaCola = { ...c, maxTelefonosPorCliente: c.maxTelefonosPorCliente ?? 1 };
     const tramos = this.tramosDe(c);
     this.franjasForm = tramos.length ? tramos
       : (c.horaInicio || c.horaFin)
@@ -2199,7 +2392,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
     // La subcartera no se cambia al editar: cambiarla convertiria esta cola en la de
     // otra cartera, con las filas de la anterior dentro. Para eso se borra y se crea.
     if (c.idSubcartera) this.verEfectivas(c.idSubcartera);
-    if (c.id) this.cargarReglaDeCola(c.id);
+    // Si la subcartera va por producto, sin tocar el filtro que la cola ya tiene guardado.
+    this.porProducto = false;
+    this.conteoProductos = undefined;
+    if (c.idSubcartera) {
+      this.svc.getPorProducto(c.idSubcartera).subscribe({
+        next: (r) => this.alSaberPorProducto(!!r?.porProducto),
+        error: () => (this.porProducto = false),
+      });
+    }
 
     // Los filtros guardados se pintan como marcados: editar parte de lo que hay, no de
     // cero. El catalogo de campos y las marcas llegan por separado y en el orden que
@@ -2229,7 +2430,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
       this.flash('Detén la cola antes de eliminarla', true);
       return;
     }
-    if (!confirm(`¿Eliminar la cola "${c.nombre}"? Se borra también lo que tenga pendiente hoy.`)) return;
+    const aviso = c.esPlantilla
+      ? `¿Eliminar la plantilla "${c.nombre}"? Deja de crear su cola cada día; las colas que ya creó se quedan.`
+      : `¿Eliminar la cola "${c.nombre}"? Se borra también lo que tenga pendiente hoy.`;
+    if (!confirm(aviso)) return;
     const borrada = c.id;
     this.svc.eliminarCola(c.id).subscribe({
       next: () => {
@@ -2239,7 +2443,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
         if (this.detalleDe === borrada) { this.cerrarDetalleCola(); this.cola = []; this.descartes = []; }
         this.cargarColas();
         this.cargarContadores();
-        this.flash('Cola eliminada');
+        this.flash(c.esPlantilla ? 'Plantilla eliminada' : 'Cola eliminada');
       },
       error: () => this.flash('No se pudo eliminar la cola', true),
     });
@@ -2250,19 +2454,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
       this.errorModal = 'Elige qué debe hacer Clara.';
       return;
     }
-    // La curva se comprueba antes de tocar nada. Si se dejara para el tercer paso, la
-    // cola y sus filtros quedarian escritos y las condiciones no, por una coma de mas.
-    if (!this.curvaValida()) {
-      this.errorCurva = BotVozComponent.ERROR_CURVA;
-      this.errorModal = 'Revisa las condiciones de negociación.';
-      return;
-    }
     const franjasMal = this.problemaFranjas();
     if (franjasMal) {
       this.errorModal = franjasMal;
       return;
     }
-    this.errorCurva = '';
     this.errorModal = '';
     this.guardandoCola = true;
     // El inquilino y la cartera ya los eligio el usuario en la cascada. Hacen falta
@@ -2296,62 +2492,23 @@ export class BotVozComponent implements OnInit, OnDestroy {
         const terminar = () => {
           this.guardandoCola = false;
           this.nuevaCola = this.colaVacia();
-          this.reglaCola = this.reglaColaVacia();
-          this.errorCurva = '';
-          this.escalones = [];
-          this.muestra = null;
           this.olvidarFiltros();
           this.modalCola = false;
           this.editandoCola = undefined;
           // La nueva sale la primera: se vuelve a la pagina 1 para que se vea.
           if (!editaba) this.paginaColas = 1;
           this.cargarColas();
-          this.flash(editaba ? 'Cola actualizada' : 'Cola creada');
-        };
-
-        /**
-         * Tercer paso: las condiciones de negociación. Van al final por lo mismo que
-         * los filtros —cuelgan del id de la cola, que al crear no existe hasta que
-         * responde el backend— y solo se mandan si alguien rellenó el bloque: sin eso
-         * la cola sigue heredando las de su subcartera.
-         */
-        const guardarRegla = () => {
-          if (!idCola || this.sinCondiciones()) { terminar(); return; }
-          this.normalizarReglaCastigo();
-          this.svc.guardarReglaDeCola(idCola, this.reglaCola).subscribe({
-            next: () => { this.reglaHeredada = false; terminar(); },
-            error: (e) => {
-              // La cola YA está guardada. Se apunta su id como "editando" para que el
-              // siguiente clic en Guardar la actualice en vez de intentar crearla otra
-              // vez, que chocaría con el 409 de "esa subcartera ya tiene una cola".
-              this.editandoCola = idCola;
-              // El botón vuelve a estar disponible: dejarlo en "Guardando…" tras fallar
-              // el segundo paso deja la pantalla colgada sin nada que la desbloquee.
-              this.guardandoCola = false;
-              this.cargarColas();
-              if (e?.status === 400) {
-                // El modal se queda abierto y con lo tecleado: la curva es justo lo que
-                // el usuario acaba de escribir a mano y hacérsela repetir sería el peor
-                // castigo posible por una coma de más.
-                this.errorCurva = BotVozComponent.ERROR_CURVA;
-                // Además en el pie, porque el bloque 5 puede haber quedado fuera de la
-                // parte visible del modal y el botón no diría por qué no cerró.
-                this.errorModal = 'La cola se guardó. Revisa las condiciones de negociación.';
-              } else {
-                this.errorModal = 'La cola se guardó, pero no se pudieron guardar sus '
-                  + 'condiciones de negociación. Vuelve a intentarlo.';
-              }
-            },
-          });
+          this.flash(cola.esPlantilla ? (editaba ? 'Plantilla actualizada' : 'Plantilla creada')
+            : (editaba ? 'Cola actualizada' : 'Cola creada'));
         };
 
         if (!idCola) { terminar(); return; }
         this.svc.guardarFiltros(idCola, this.filtrosDeLoMarcado()).subscribe({
-          next: () => guardarRegla(),
+          next: () => terminar(),
           error: () => {
             // La cola sí quedó guardada: decirlo es más útil que un "no se pudo" a
             // secas, que haría pensar que hay que volver a crearla.
-            guardarRegla();
+            terminar();
             this.flash('La cola se guardó, pero no se pudieron guardar sus filtros', true);
           },
         });
@@ -2603,6 +2760,19 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** Buscar reinicia la pagina: si no, buscas y te quedas en una pagina que ya no existe. */
   alBuscarEnDetalle(): void { this.paginaDetalle = 1; }
 
+  /**
+   * De quién es la cola: «INTERBANK · CASTIGO».
+   *
+   * La subcartera sola no basta: dos clientes distintos tienen una subcartera llamada
+   * CASTIGO, y en la lista las dos tarjetas decían lo mismo. El nombre del cliente ya
+   * viaja con la cola, así que no hace falta pedir nada.
+   */
+  deQuienEs(c: BotCola): string {
+    const sub = c.nombreSubcartera || this.nombreSubcartera(c.idSubcartera);
+    const quien = c.nombreInquilino || c.nombreCartera;
+    return quien ? `${quien} · ${sub}` : sub;
+  }
+
   nombreSubcartera(id?: number): string {
     // El nombre viaja con la cola, así que no hace falta ninguna lista aparte: en
     // cuanto la tarjeta existe, su nombre existe. Antes salía "#27" hasta que llegara
@@ -2613,18 +2783,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return s ? (s.nombreSubcartera || `#${id}`) : `#${id ?? '—'}`;
   }
 
-  /**
-   * Las reglas que esta pantalla puede editar: las de subcartera y la fila por defecto.
-   *
-   * Las de COLA se caen de aqui a proposito. Se veian con el mismo titulo que las de
-   * subcartera —cinco tarjetas diciendo "TRAMO PROPIO"— y ademas con los campos
-   * equivocados: esta pantalla ofrece enganche y cuotas, que es el trato de castigo, y
-   * una regla de cola de propia se negocia con curva de descuento, suelo y plazo, que
-   * no aparecen por ningun lado. Se editan donde viven, en el alta de la cola, que es
-   * ademas donde se elige la antiguedad a la que aplican.
-   */
+  /** Las reglas que esta pantalla puede editar: las de subcartera y la fila por defecto. */
   get reglasDeSubcartera(): BotRegla[] {
-    return this.reglas.filter((r) => r.idCola == null);
+    return this.reglas;
   }
 
   /** De que cartera es esta subcartera, si alguna cola nos lo ha dicho ya. */
@@ -2753,6 +2914,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.camposDe = undefined;
     this.campos = [];
     this.agregados = [];
+    this.rangos = {};
     this.campoAAgregar = '';
     this.marcados = {};
     this.enCurso.clear();
@@ -2760,6 +2922,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.cargandoValores = false;
     this.entran = undefined;
     this.errorPreview = '';
+    this.conteoRango = {};
     clearTimeout(this.timerPreview);
   }
 
@@ -2797,6 +2960,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.camposDe = idSubcartera;
     this.campos = [];
     this.agregados = [];
+    this.rangos = {};
     this.campoAAgregar = '';
     this.enCurso.clear();
     this.cargandoCampos = true;
@@ -2836,13 +3000,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return this.campos.filter((c) => !this.agregados.some((a) => a.codigo === c.codigo));
   }
 
-  /**
-   * Los campos del desplegable por grupos, en el orden en que los manda el backend.
-   *
-   * El estado del cliente no es una columna de la cartera —sale de
-   * `estado_cliente_calculado`, igual que el tipo de contacto de una campaña— y
-   * mezclarlo con las columnas haría creer que el fichero del cliente lo trae.
-   */
+  /** Los campos del desplegable por grupos, en el orden en que los manda el backend. */
   gruposDeCampos(): { nombre: string; campos: any[] }[] {
     const grupos: { nombre: string; campos: any[] }[] = [];
     for (const c of this.camposDisponibles()) {
@@ -2853,11 +3011,51 @@ export class BotVozComponent implements OnInit, OnDestroy {
     return grupos;
   }
 
+  /** Los campos que se pueden añadir, para el buscador: por grupo y con cómo se filtran. */
+  opcionesCampos(): OpcionCombobox[] {
+    return this.camposDisponibles().map((c) => ({
+      valor: c.codigo,
+      etiqueta: c.etiqueta,
+      grupo: c.grupo || 'Campos de la cartera',
+      ayuda: this.esRango(c) ? (c.tipo === 'FECHA' ? 'Rango de fechas' : 'Rango') : `${c.valores} valores`,
+    }));
+  }
+
   agregarFiltro(): void {
     const campo = this.campos.find((c) => c.codigo === this.campoAAgregar);
     if (!campo) return;
-    this.cargarValores(campo);
+    if (this.esRango(campo)) {
+      // Un número o una fecha no se marca de una lista: se escribe el desde-hasta.
+      // Pedirle los valores a la cartera traería miles y no diría nada.
+      if (!this.agregados.some((a) => a.codigo === campo.codigo)) {
+        this.agregados.push({ ...campo, valores: [] });
+        this.rangos[campo.codigo] = { desde: '', hasta: '' };
+        this.recontarValores();
+      }
+    } else {
+      this.cargarValores(campo);
+    }
     this.campoAAgregar = '';
+  }
+
+  /** Desde-hasta de cada filtro numérico o de fecha, por código de campo. */
+  rangos: Record<string, { desde: string; hasta: string }> = {};
+
+  /** True si ese campo se filtra por rango y no marcando valores. */
+  esRango(campo: any): boolean {
+    return campo?.tipo === 'NUMERO' || campo?.tipo === 'FECHA';
+  }
+
+  /** El tipo que entiende el backend para ese campo. */
+  private tipoDe(codigo: string): string {
+    return this.campos.find((c) => c.codigo === codigo)?.tipo || 'TEXTO';
+  }
+
+  cambiarRango(codigo: string, extremo: 'desde' | 'hasta', valor: string): void {
+    const r = this.rangos[codigo] || { desde: '', hasta: '' };
+    r[extremo] = valor;
+    this.rangos[codigo] = r;
+    this.recalcular();
   }
 
   /**
@@ -2875,13 +3073,17 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (this.enCurso.has(campo.codigo)) return;
     this.enCurso.add(campo.codigo);
     this.cargandoValores = true;
-    this.svc.getValoresDeCampo(this.idInquilinoSel, this.idCarteraSel, sub, campo.codigo).subscribe({
+    this.svc.getValoresDeCampo(this.idInquilinoSel, this.idCarteraSel, sub, campo.codigo,
+                               this.filtrosDeLoMarcado(), this.nuevaCola.filtroProductos ?? null).subscribe({
       next: (vs) => {
         this.enCurso.delete(campo.codigo);
         this.cargandoValores = this.enCurso.size > 0;
         if (this.camposDe !== sub) return;                   // llegó tarde: otra subcartera
         if (this.agregados.some((a) => a.codigo === campo.codigo)) return;
-        this.agregados.push({ ...campo, valores: vs || [] });
+        // Este conteo es sobre toda la subcartera, sin el objetivo; el bueno llega con
+        // la cascada medio segundo después. Mostrarlo hacía saltar el número.
+        this.agregados.push({ ...campo, valores: (vs || []).map((v: any) => ({ ...v, n: null })) });
+        this.recontarValores();
       },
       error: () => {
         this.enCurso.delete(campo.codigo);
@@ -2896,6 +3098,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   quitarFiltro(codigo: string): void {
     this.agregados = this.agregados.filter((a) => a.codigo !== codigo);
     delete this.marcados[codigo];
+    delete this.rangos[codigo];
     this.recalcular();
   }
 
@@ -2928,12 +3131,17 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * importa el último. Lo llaman los objetivos, el ritmo y cada casilla de filtro.
    */
   recalcular(): void {
-    this.entran = undefined;
+    this.recontarValores();
     this.errorPreview = '';
     clearTimeout(this.timerPreview);
     const sub = this.nuevaCola.idSubcartera;
     const objetivos = this.objetivosMarcados();
-    if (!sub || !objetivos || !this.idInquilinoSel || !this.idCarteraSel) return;
+    if (!sub || !objetivos || !this.idInquilinoSel || !this.idCarteraSel) {
+      this.entran = undefined;
+      this.calculando = false;
+      return;
+    }
+    // El número anterior se queda, atenuado, hasta que llega el nuevo.
     this.calculando = true;
     this.timerPreview = setTimeout(() => {
       this.svc.preview(sub, {
@@ -2948,6 +3156,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
         intentosMaximos: this.nuevaCola.intentosMaximos,
         diasAnticipacion: this.nuevaCola.diasAnticipacion,
         maxDiasVencida: this.nuevaCola.maxDiasVencida,
+        filtroProductos: this.nuevaCola.filtroProductos ?? null,
         filtros: this.filtrosDeLoMarcado(),
       }).subscribe({
         next: (r) => {
@@ -2959,6 +3168,61 @@ export class BotVozComponent implements OnInit, OnDestroy {
           this.entran = r.entran ?? 0;
         },
         error: () => { this.calculando = false; this.errorPreview = 'No se pudo calcular'; },
+      });
+    }, 500);
+  }
+
+  private timerValores?: any;
+
+  /** Cuántos entran con cada alcance de productos, dentro del objetivo elegido. */
+  conteoProductos?: { TODOS: number; UNO: number; VARIOS: number };
+
+  /**
+   * Vuelve a contar los valores de cada filtro en cascada, de arriba hacia abajo: el
+   * objetivo, luego "A qué clientes llama" y luego cada filtro con los que tiene encima,
+   * así lo marcado en uno suma lo que muestra el siguiente y cuadra con "entran". Una
+   * sola petición para todos. Los valores no cambian de orden ni desaparecen: uno que
+   * se queda sin clientes pasa a 0.
+   */
+  /** Clientes que deja pasar cada filtro por rango, en cascada como los valores. */
+  conteoRango: Record<string, number> = {};
+  /** Mientras la cascada está pedida, los conteos que se ven son los anteriores. */
+  contandoValores = false;
+
+  private recontarValores(): void {
+    clearTimeout(this.timerValores);
+    const sub = this.camposDe;
+    if (!sub || !this.idInquilinoSel || !this.idCarteraSel) return;
+    const contar = this.agregados.filter((a) => a.valores?.length).map((a) => a.codigo);
+    const rangos = this.agregados.filter((a) => this.esRango(a)).map((a) => a.codigo);
+    if (!contar.length && !rangos.length && !this.porProducto) { this.contandoValores = false; return; }
+    this.contandoValores = true;
+    this.timerValores = setTimeout(() => {
+      this.svc.getValoresEnCascada(sub, {
+        idCola: this.editandoCola ?? null,
+        idInquilino: this.idInquilinoSel,
+        idCartera: this.idCarteraSel,
+        objetivos: this.objetivosMarcados(),
+        diasAnticipacion: this.nuevaCola.diasAnticipacion,
+        maxDiasVencida: this.nuevaCola.maxDiasVencida,
+        filtroProductos: this.nuevaCola.filtroProductos ?? null,
+        orden: this.agregados.map((a) => a.codigo),
+        contar,
+        rangos,
+        filtros: this.filtrosDeLoMarcado(),
+      }).subscribe({
+        next: (r) => {
+          if (this.camposDe !== sub) return;                     // llegó tarde: otra subcartera
+          this.contandoValores = false;
+          this.conteoProductos = r?.productos;
+          this.conteoRango = r?.rangos || {};
+          for (const [codigo, vs] of Object.entries(r?.campos || {})) {
+            const n = new Map(vs.map((v) => [String(v.valor), v.n]));
+            const actual = this.agregados.find((x) => x.codigo === codigo);
+            if (actual) actual.valores = actual.valores.map((v: any) => ({ ...v, n: n.get(String(v.valor)) ?? 0 }));
+          }
+        },
+        error: () => { if (this.camposDe === sub) this.contandoValores = false; },
       });
     }, 500);
   }
@@ -2979,11 +3243,27 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private filtrosDeLoMarcado(): BotColaFiltro[] {
     // Un campo sin nada marcado no genera filtro: no filtrar es distinto de filtrar
     // por nada.
-    return Object.entries(this.marcados)
+    const porValores: BotColaFiltro[] = Object.entries(this.marcados)
       .filter(([, vals]) => vals.size > 0)
       .map(([fieldCode, vals]) => ({
         fieldCode, dataType: 'TEXTO', selectedValues: JSON.stringify([...vals]),
       }));
+    // Un rango con un solo extremo vale: "de 100 a más" es un filtro tan bueno como
+    // "entre 100 y 500", y el backend ya lo resuelve con un >= o un <=.
+    const porRango: BotColaFiltro[] = Object.entries(this.rangos)
+      .filter(([codigo, r]) => this.agregados.some((a) => a.codigo === codigo)
+                            && ((r.desde || '').trim() || (r.hasta || '').trim()))
+      .map(([fieldCode, r]) => {
+        const tipo = this.tipoDe(fieldCode);
+        const desde = (r.desde || '').trim();
+        const hasta = (r.hasta || '').trim();
+        return tipo === 'FECHA'
+          ? { fieldCode, dataType: 'FECHA',
+              minDate: desde || undefined, maxDate: hasta || undefined }
+          : { fieldCode, dataType: 'NUMERO',
+              minValue: desde ? +desde : undefined, maxValue: hasta ? +hasta : undefined };
+      });
+    return [...porValores, ...porRango];
   }
 
   /**
@@ -3110,20 +3390,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * ¿Puede crear una cola? Un admin siempre. Un supervisor solo si le queda alguna
-   * subcartera suya sin cola — porque es una por subcartera.
+   * ¿Puede crear una cola? Un admin siempre; un supervisor si tiene alguna subcartera.
+   * Una subcartera admite varias colas, y el backend limita al supervisor a las suyas.
    */
   get puedeCrearCola(): boolean {
-    if (this.esAdmin) return true;
-    const conCola = new Set(this.colas.map((c) => c.idSubcartera));
-    return this.misSubcarteras.some((id) => !conCola.has(id));
+    return this.esAdmin || this.misSubcarteras.length > 0;
   }
 
   get motivoNoCrear(): string {
-    if (!this.misSubcarteras.length) {
-      return 'No tienes ninguna subcartera asignada, así que no hay cola que crear.';
-    }
-    return 'Ya existe la cola de tu subcartera. Edítala en vez de crear otra.';
+    return 'No tienes ninguna subcartera asignada, así que no hay cola que crear.';
   }
 
   cargarConfig(): void {
@@ -3196,17 +3471,297 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   abrirDetalle(s: BotSesion): void {
+    if (this.sesionAbierta?.id === s.id) return;
+    this.pararAudioLl(true);
     this.sesionAbierta = s;
     this.turnos = [];
+    this.iniTurnos = [];
+    this.qTr = '';
+    this.sigueLl = true;
     this.cargandoTurnos = true;
-    this.svc.getTurnos(s.id).subscribe({
-      next: (t) => { this.turnos = t; this.cargandoTurnos = false; },
+    this.subTurnos?.unsubscribe();
+    this.subTurnos = this.svc.getTurnos(s.id).subscribe({
+      next: (t) => {
+        this.turnos = t;
+        this.iniTurnos = this.calcularInicios(s, t);
+        this.cargandoTurnos = false;
+      },
       error: () => { this.cargandoTurnos = false; this.flash('No se pudo cargar la transcripción', true); },
     });
+    // Como en speech: el audio se baja al abrir la ficha y el play lo encuentra listo.
+    if (this.completada(s)) this.prepararAudioLl();
   }
   cerrarDetalle(): void {
+    this.pararAudioLl(true);
+    this.subTurnos?.unsubscribe();
     this.sesionAbierta = undefined;
     this.turnos = [];
+    this.iniTurnos = [];
+  }
+
+  // ----- Reproductor de la llamada abierta, como el de speech -----
+  //
+  // El bot guarda cada turno con `ts` = inicio de la sesión + segundos desde que empezó, así que el
+  // segundo de un turno en el audio es `ts - inicio`. La burbuja que suena se pinta de izquierda a
+  // derecha (`--k`) y la transcripción la sigue hasta que el usuario la desplaza a mano.
+
+  @ViewChild('zonaTrLl') private zonaTrLl?: ElementRef<HTMLElement>;
+  @ViewChild('zonaPrincipal') private zonaPrincipal?: ElementRef<HTMLElement>;
+  @ViewChild('filasLl') private filasLl?: ElementRef<HTMLTableSectionElement>;
+  @ViewChild('listaLl') private listaLl?: ElementRef<HTMLElement>;
+
+  @HostListener('window:resize')
+  alCambiarTamanio(): void {
+    clearTimeout(this.temporizadorTamanio);
+    this.temporizadorTamanio = setTimeout(() => {
+      this.medirFilasLl = true;
+      this.ajustarFilasLlamadas();
+    }, 200);
+  }
+
+  /**
+   * Monitoreo pide tantas llamadas como caben en la zona sin hacer scroll, con un
+   * mínimo de cinco. El hueco se mide bajo la lista y no bajo la sección que la
+   * contiene, que ocupa siempre todo el alto. No se mide con el panel de la llamada
+   * abierto: estrecha la lista, y cambiar la página movería la fila que se está viendo.
+   */
+  private ajustarFilasLlamadas(): void {
+    const zona = this.zonaPrincipal?.nativeElement;
+    const cuerpo = this.filasLl?.nativeElement;
+    const lista = this.listaLl?.nativeElement;
+    if (!this.medirFilasLl || this.vista !== 'llamadas' || this.sesionAbierta
+        || this.cargandoLlamadas || !zona || !cuerpo || !lista) return;
+    const filas = Array.from(cuerpo.rows);
+    const alto = filas.length ? cuerpo.getBoundingClientRect().height / filas.length : 0;
+    if (!alto) return;
+    this.medirFilasLl = false;
+    const fin = lista.getBoundingClientRect().bottom - zona.getBoundingClientRect().top + zona.scrollTop
+      + parseFloat(getComputedStyle(zona).paddingBottom || '0');
+    const caben = Math.max(5, filas.length + Math.floor((zona.clientHeight - fin) / alto));
+    if (caben === this.tamLlamadas) return;
+    const primera = (this.paginaSesiones - 1) * this.tamLlamadas;
+    this.tamLlamadas = caben;
+    this.paginaSesiones = Math.floor(primera / caben) + 1;
+    if (this.totalSesiones > filas.length || filas.length > caben) this.cargarSesiones();
+  }
+  @ViewChild('rielLl') private rielLl?: ElementRef<HTMLElement>;
+  private readonly zona = inject(NgZone);
+  private subTurnos?: Subscription;
+  private audioLl?: HTMLAudioElement;
+  private urlLl?: string;
+  private descargaLl?: Subscription;
+  private pendientesLl: (() => void)[] = [];
+  private cuadroLl = 0;
+  private static readonly VELOCIDADES = [1, 1.25, 1.5, 2];
+  iniTurnos: number[] = [];
+  qTr = '';
+  sonandoLl = false;
+  cargandoAudioLl = false;
+  posLl = 0;
+  velLl = 1;
+  sigueLl = true;
+  private durAudioLl = 0;
+  private turnoSonando = -1;
+  private turnosActivos: number[] = [];
+
+  get durLl(): number { return this.durAudioLl || this.sesionAbierta?.duracionSeg || 0; }
+  get velocidadLlTexto(): string { return `${this.velLl.toLocaleString('es-PE')}×`; }
+
+  /** Los turnos que se ven: todos, o los que tienen el texto buscado. */
+  get turnosVisibles(): number[] {
+    const q = this.qTr.trim().toLowerCase();
+    return this.turnos.map((_, i) => i).filter((i) => !q || (this.turnos[i].texto || '').toLowerCase().includes(q));
+  }
+
+  private calcularInicios(s: BotSesion, t: BotTurno[]): number[] {
+    this.finTurnos = t.map((x) => (x.iniSeg != null && x.finSeg != null ? +x.finSeg : null));
+    if (t.length && t.every((x) => x.iniSeg != null)) return t.map((x) => +x.iniSeg!);
+    // Sin tiempos medidos, se estiman con la hora de registro de cada turno.
+    // LocalDateTime llega con microsegundos; se recortan a milisegundos para que todos los navegadores lo lean.
+    const leer = (x?: string) => (x ? Date.parse(x.replace(/(\.\d{3})\d+/, '$1')) : NaN);
+    const ts = t.map((x) => leer(x.ts));
+    const validos = ts.filter(Number.isFinite);
+    const inicio = leer(s.inicio);
+    const base = Number.isFinite(inicio) && validos.every((v) => v >= inicio - 1000) ? inicio : Math.min(...validos);
+    return ts.map((v, i) => (Number.isFinite(v) && Number.isFinite(base) ? Math.max(0, (v - base) / 1000) : i * 5));
+  }
+
+  /** Fin medido de cada turno; vacío si no se midió. */
+  private finTurnos: (number | null)[] = [];
+
+  /** Dónde acaba un turno: el fin medido o, si no hay, donde empieza el siguiente; el último, cinco segundos después o al final. */
+  private finTurno(i: number): number {
+    const medido = this.finTurnos[i];
+    if (medido != null) return medido;
+    const ini = this.iniTurnos[i] ?? 0;
+    return this.iniTurnos[i + 1] ?? Math.min(this.durLl || ini + 5, ini + 5);
+  }
+
+  burbujaLl(i: number): string {
+    const bot = this.turnos[i]?.hablante === 'BOT';
+    let c = 'm-0! cursor-pointer rounded-[.875rem] border px-3 py-[.4375rem] transition-[background-color,border-color,box-shadow] duration-300 hover:border-(--campo-ln) ';
+    c += bot ? 'rounded-br-[.25rem] border-(--ok-ln) bg-(--ok-bg) ' : 'rounded-bl-[.25rem] border-(--line2) bg-muted ';
+    if (this.turnosActivos.includes(i)) c += bot ? 'border-(--ok)! shadow-[0_0_0_1px_var(--ok)]' : 'border-muted-foreground! shadow-[0_0_0_1px_var(--muted-foreground)]';
+    return c;
+  }
+
+  /** Al sonar, el texto se pinta en verde hasta `--k`; lo que falta queda en su color. */
+  pinturaLl(i: number): string {
+    if (!this.turnosActivos.includes(i)) return '';
+    return 'bg-[linear-gradient(90deg,var(--ok)_var(--k,0%),var(--foreground)_var(--k,0%))] bg-clip-text text-transparent';
+  }
+
+  resaltadoLl(i: number): string {
+    const esc = (x: string): string => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const texto = esc(this.turnos[i]?.texto || ''), q = this.qTr.trim();
+    if (!q) return texto;
+    const re = new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    return texto.replace(re, (m) => `<mark class="rounded-[.125rem] bg-(--am-bg) text-inherit shadow-[0_0_0_1px_var(--am-ln)]">${m}</mark>`);
+  }
+
+  alternarAudioLl(): void {
+    if (this.sonandoLl) { this.audioLl?.pause(); return; }
+    this.prepararAudioLl(() => { this.sigueLl = true; void this.audioLl!.play(); });
+  }
+  oirTurnoLl(i: number): void {
+    if (window.getSelection()?.toString()) return;
+    if (!this.sesionAbierta?.duracionSeg) return;
+    this.prepararAudioLl(() => { this.audioLl!.currentTime = this.iniTurnos[i] ?? 0; this.sigueLl = true; void this.audioLl!.play(); });
+  }
+  saltarLl(seg: number): void {
+    this.prepararAudioLl(() => { this.audioLl!.currentTime = Math.max(0, Math.min(this.durLl, this.audioLl!.currentTime + seg)); });
+  }
+  cambiarVelocidadLl(): void {
+    const v = BotVozComponent.VELOCIDADES;
+    this.velLl = v[(v.indexOf(this.velLl) + 1) % v.length];
+    if (this.audioLl) this.audioLl.playbackRate = this.velLl;
+  }
+  arrastrarLl(ev: PointerEvent): void {
+    const riel = this.rielLl?.nativeElement;
+    if (!riel) return;
+    const ir = (x: number): void => {
+      const r = riel.getBoundingClientRect(), p = Math.max(0, Math.min(1, (x - r.left) / r.width));
+      this.posLl = p * this.durLl;
+      this.pintarBarraLl(this.posLl);
+      this.prepararAudioLl(() => { this.audioLl!.currentTime = p * this.durLl; this.sigueLl = true; });
+    };
+    ir(ev.clientX);
+    const mover = (e: PointerEvent): void => ir(e.clientX);
+    const soltar = (): void => { window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+  }
+  soltarLl(): void { if (this.sonandoLl && this.sigueLl) this.sigueLl = false; }
+  seguirLl(): void {
+    this.sigueLl = true;
+    if (this.turnoSonando >= 0) this.centrarTurno(this.turnoSonando);
+  }
+
+  /**
+   * Baja el audio entero una sola vez y aplica en orden lo que se pidió mientras llegaba.
+   * Sin `luego` es la precarga al abrir la ficha: no muestra la ruedita ni avisa si falla;
+   * el play vuelve a pedirlo y ahí sí avisa.
+   */
+  private prepararAudioLl(luego?: () => void): void {
+    if (this.audioLl) { luego?.(); return; }
+    if (luego) { this.pendientesLl.push(luego); this.cargandoAudioLl = true; }
+    const s = this.sesionAbierta;
+    if (this.descargaLl || !s?.duracionSeg) return;
+    this.descargaLl = this.svc.descargarGrabacion(s.uuidLlamada).subscribe({
+      next: (blob) => {
+        this.descargaLl = undefined;
+        this.cargandoAudioLl = false;
+        this.urlLl = URL.createObjectURL(blob);
+        const a = new Audio(this.urlLl);
+        a.playbackRate = this.velLl;
+        a.addEventListener('play', () => { this.sonandoLl = true; this.pintarMientrasSuenaLl(a); });
+        a.addEventListener('pause', () => { this.sonandoLl = false; cancelAnimationFrame(this.cuadroLl); });
+        a.addEventListener('ended', () => { this.sonandoLl = false; cancelAnimationFrame(this.cuadroLl); });
+        // Fuera de Angular: cada timeupdate revisaba la pantalla entera cuatro veces por segundo.
+        this.zona.runOutsideAngular(() => {
+          a.addEventListener('timeupdate', () => {
+            if (Math.floor(a.currentTime) !== Math.floor(this.posLl)) this.zona.run(() => this.alAvanzarLl(a.currentTime));
+          });
+          a.addEventListener('seeked', () => { this.pintarBarraLl(a.currentTime); this.zona.run(() => this.alAvanzarLl(a.currentTime)); });
+        });
+        a.addEventListener('loadedmetadata', () => { if (Number.isFinite(a.duration) && a.duration > 0) this.durAudioLl = a.duration; });
+        this.audioLl = a;
+        const acciones = this.pendientesLl;
+        this.pendientesLl = [];
+        acciones.forEach((accion) => accion());
+      },
+      error: () => {
+        this.descargaLl = undefined;
+        this.cargandoAudioLl = false;
+        if (this.pendientesLl.length) this.flash('No se encontró la grabación de esta llamada', true);
+        this.pendientesLl = [];
+      },
+    });
+  }
+
+  /** En cada fotograma, fuera de Angular: la barra y el `--k` de la burbuja que suena. */
+  private pintarMientrasSuenaLl(a: HTMLAudioElement): void {
+    cancelAnimationFrame(this.cuadroLl);
+    this.zona.runOutsideAngular(() => {
+      const paso = (): void => {
+        const t = a.currentTime;
+        this.pintarBarraLl(t);
+        for (const i of this.turnosActivos) {
+          const ini = this.iniTurnos[i] ?? 0;
+          document.getElementById('tl-' + i)?.style.setProperty('--k', Math.max(0, Math.min(1, (t - ini) / ((this.finTurno(i) - ini) || 1))) * 100 + '%');
+        }
+        const activos = this.turnos.map((_, i) => i).filter((i) => (this.iniTurnos[i] ?? 0) <= t + 0.05 && t < this.finTurno(i));
+        if (activos.join() !== this.turnosActivos.join()) this.zona.run(() => this.alAvanzarLl(t));
+        if (!a.paused) this.cuadroLl = requestAnimationFrame(paso);
+      };
+      this.cuadroLl = requestAnimationFrame(paso);
+    });
+  }
+
+  /** La barra y la bolita las mueve solo el código: con un binding, Angular las devolvía atrás en cada revisión. */
+  private pintarBarraLl(t: number): void {
+    const p = this.durLl ? Math.min(100, (t / this.durLl) * 100) : 0;
+    const barra = document.getElementById('au-ll-i'), bola = document.getElementById('au-ll-b');
+    if (barra) barra.style.width = p + '%';
+    if (bola) bola.style.left = p + '%';
+  }
+
+  private alAvanzarLl(t: number): void {
+    this.posLl = t;
+    const activos = this.turnos.map((_, i) => i).filter((i) => (this.iniTurnos[i] ?? 0) <= t + 0.05 && t < this.finTurno(i));
+    if (activos.join() !== this.turnosActivos.join()) this.turnosActivos = activos;
+    const i = activos[0] ?? -1;
+    if (i !== this.turnoSonando) {
+      this.turnoSonando = i;
+      if (this.sigueLl && i >= 0) setTimeout(() => this.centrarTurno(i));
+    }
+  }
+
+  private centrarTurno(i: number): void {
+    const zona = this.zonaTrLl?.nativeElement, el = document.getElementById('tl-' + i);
+    if (!zona || !el) return;
+    const r = el.getBoundingClientRect(), z = zona.getBoundingClientRect();
+    zona.scrollTo({ top: zona.scrollTop + r.top - z.top - (z.height - r.height) / 2, behavior: 'smooth' });
+  }
+
+  private pararAudioLl(soltarArchivo: boolean): void {
+    this.audioLl?.pause();
+    cancelAnimationFrame(this.cuadroLl);
+    if (!soltarArchivo) return;
+    this.descargaLl?.unsubscribe();
+    this.descargaLl = undefined;
+    this.pendientesLl = [];
+    if (this.audioLl) { this.audioLl.removeAttribute('src'); this.audioLl.load(); }
+    if (this.urlLl) URL.revokeObjectURL(this.urlLl);
+    this.audioLl = undefined;
+    this.urlLl = undefined;
+    this.sonandoLl = false;
+    this.cargandoAudioLl = false;
+    this.posLl = 0;
+    this.durAudioLl = 0;
+    this.turnoSonando = -1;
+    this.turnosActivos = [];
+    this.pintarBarraLl(0);
   }
 
   // ----- Cola -----
@@ -3243,16 +3798,12 @@ export class BotVozComponent implements OnInit, OnDestroy {
       error: () => (this.descartes = []),
     });
   }
-  contar(estado: string): number {
-    return this.cola.filter((c) => c.estado === estado).length;
-  }
 
   // ----- Llamadas (monitoreo) -----
   cargarSesiones(silencioso = false): void {
-    if (this.modoLlamadas === 'colas') {
-      this.cargarResumenColas(silencioso);
-      return;
-    }
+    // Las colas del día alimentan el selector; las llamadas, solo con una cola elegida.
+    this.cargarResumenColas(silencioso);
+    if (this.colaLlamadas == null) return;
     if (silencioso && (this.solicitudEnCurso || !this.llamadasEnVivo || document.hidden)) return;
     const seq = ++this.seqLlamadas;
     this.subSesiones?.unsubscribe();
@@ -3298,6 +3849,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
           return;
         }
         this.componerColasFiltro();
+        requestAnimationFrame(() => this.ajustarFilasLlamadas());
       },
       error: () => {
         if (seq !== this.seqLlamadas) return;
@@ -3423,9 +3975,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * fallos y salian igual de verdes que un guardado correcto. "No se pudieron cargar
    * las subcarteras" en verde se lee como que fue bien.
    */
+  /** Aviso emergente compartido, arriba a la derecha: no empuja el contenido de la pantalla. */
   private flash(m: string, error = false): void {
-    this.mensaje = m;
-    this.mensajeEsError = error;
-    setTimeout(() => { this.mensaje = ''; this.mensajeEsError = false; }, 3500);
+    if (error) this.toast.error(m, 3500); else this.toast.success(m, 3500);
   }
 }

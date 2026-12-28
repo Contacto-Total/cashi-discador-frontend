@@ -135,8 +135,8 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
                       <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ excepcion.totalCuotas }} cuota(s)</td>
                       <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{{ formatDate(excepcion.fechaGestion) }}</td>
                       <td class="px-4 py-3">
-                        <div class="text-sm text-gray-700 dark:text-gray-300">{{ excepcion.nombreCartera }}</div>
-                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ excepcion.nombreSubcartera }}</div>
+                        <div class="text-sm text-gray-700 dark:text-gray-300">{{ excepcion.nombreTenant }}</div>
+                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ carteraDe(excepcion) }}</div>
                       </td>
                       <td class="px-4 py-3">
                         <div class="flex items-center justify-center gap-2">
@@ -369,7 +369,7 @@ import { FiltroSubcarteraComponent, SeleccionSubcartera } from '../reports/entre
                   class="w-full text-left bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border transition-colors"
                 >
                   <div class="font-medium text-gray-900 dark:text-white">{{ excepcion.nombreCliente }}</div>
-                  <div class="text-sm text-gray-500 dark:text-gray-400">{{ excepcion.documentoCliente }} · {{ excepcion.nombreCartera }}</div>
+                  <div class="text-sm text-gray-500 dark:text-gray-400">{{ excepcion.documentoCliente }} · {{ ambitoDe(excepcion) }}</div>
                   <div class="flex items-center justify-between mt-2 gap-2">
                     <span class="font-bold text-amber-600 dark:text-amber-400">{{ formatCurrency(excepcion.montoPromesa) }}</span>
                     <span class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ excepcion.nombreAutorizador ? 'Para ' + excepcion.nombreAutorizador : 'Sin autorizador' }}</span>
@@ -576,7 +576,7 @@ export class ExcepcionesComponent implements OnInit {
   cargandoCorreos = signal(false);
 
   correoCarteras = computed(() =>
-    [...new Set(this.correoExcepciones().map(e => e.nombreCartera).filter(n => !!n))]);
+    [...new Set(this.correoExcepciones().map(e => this.ambitoDe(e)).filter(n => !!n))]);
 
   correoAutorizadores = computed(() =>
     [...new Set(this.correoExcepciones().map(e => e.nombreAutorizador).filter((n): n is string => !!n))]);
@@ -591,7 +591,7 @@ export class ExcepcionesComponent implements OnInit {
       const dia = (e.fechaGestion || '').substring(0, 10);
       return (!desde || dia >= desde)
         && (!hasta || dia <= hasta)
-        && (!cartera || e.nombreCartera === cartera)
+        && (!cartera || this.ambitoDe(e) === cartera)
         && (!autorizador || e.nombreAutorizador === autorizador)
         && (!texto || (e.nombreCliente || '').toLowerCase().includes(texto) || (e.documentoCliente || '').includes(texto));
     });
@@ -1129,6 +1129,15 @@ export class ExcepcionesComponent implements OnInit {
   formatCurrency(value: number | null): string {
     if (value === null || value === undefined) return '-';
     return this.fmt.currency(value);
+  }
+
+  /** Castigo de FOH y Castigo de Interbank se llaman igual: el cliente los separa. */
+  ambitoDe(e: ExcepcionPendiente): string {
+    return [e.nombreTenant, e.nombreCartera, e.nombreSubcartera].filter(n => !!n).join(' › ');
+  }
+
+  carteraDe(e: ExcepcionPendiente): string {
+    return [e.nombreCartera, e.nombreSubcartera].filter(n => !!n).join(' › ');
   }
 
   formatDate(dateStr: string): string {
