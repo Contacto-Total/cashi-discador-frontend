@@ -2783,7 +2783,9 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
    * Lee un archivo de texto (CSV o .xls que por dentro es texto/HTML).
    * Con cellDates, SheetJS toma "05/11/2026" como MM/dd (11 de mayo): las celdas
    * que convirtió en fecha se reemplazan por el texto original, que el servidor
-   * lee como d/M/yyyy. El resto de celdas queda igual (INC-016).
+   * lee como d/M/yyyy (INC-016). También conservan su texto los números que exceden
+   * la precisión de JavaScript, como las cuentas de 16 dígitos, que si no se redondean.
+   * El resto de celdas queda igual.
    */
   private readTextWorkbook(textContent: string): XLSX.WorkBook {
     const workbook = XLSX.read(textContent, { type: 'string', cellDates: true });
@@ -2796,7 +2798,8 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
         if (address.startsWith('!')) continue;
         const cell = sheet[address] as XLSX.CellObject;
         const rawCell = rawSheet[address] as XLSX.CellObject | undefined;
-        if (cell.t === 'd' && rawCell) {
+        const pierdePrecision = cell.t === 'n' && Math.abs(Number(cell.v)) > Number.MAX_SAFE_INTEGER;
+        if ((cell.t === 'd' || pierdePrecision) && rawCell) {
           sheet[address] = { t: 's', v: String(rawCell.v) };
         }
       }
