@@ -399,9 +399,9 @@ export class BotVozService {
    * para pintar un numero.
    */
   getContadores(): Observable<Array<{ idCola: number; pendientes: number; enLlamada: number;
-                                      completadas: number; descartadas: number; total: number }>> {
+                                      completadas: number; descartadas: number; total: number; clientes: number }>> {
     return this.http.get<Array<{ idCola: number; pendientes: number; enLlamada: number;
-                                 completadas: number; descartadas: number; total: number }>>(
+                                 completadas: number; descartadas: number; total: number; clientes: number }>>(
       `${this.apiUrl}/colas/contadores`);
   }
 

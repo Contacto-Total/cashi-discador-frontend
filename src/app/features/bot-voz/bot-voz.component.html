@@ -433,12 +433,12 @@
             <div class="mb-4 grid grid-cols-2 gap-3 max-[48rem]:grid-cols-1">
               <div class="indicador">
                 <b>{{ miles(gestionadosDe(sel)) }} <i>de {{ miles(totalDe(sel)) }}</i></b>
-                <span>Llamados · {{ avanceDe(sel) }} %</span>
+                <span>Teléfonos llamados · {{ avanceDe(sel) }} %</span>
                 <i class="mini-barra" role="img" [attr.aria-label]="avanceDe(sel) + ' %'"><em [style.width.%]="avanceDe(sel)"></em></i>
               </div>
               <div class="indicador">
                 <b>{{ miles(pendientesDe(sel)) }}</b>
-                <span>Por marcar{{ enLineaDe(sel) ? ' · ' + enLineaDe(sel) + ' en línea' : '' }}</span>
+                <span>Teléfonos por marcar · {{ miles(clientesDe(sel)) }} clientes{{ enLineaDe(sel) ? ' · ' + enLineaDe(sel) + ' en línea' : '' }}</span>
                 <i class="mini-barra neu" role="img"><em [style.width.%]="totalDe(sel) ? (pendientesDe(sel) / totalDe(sel)) * 100 : 0"></em></i>
               </div>
             </div>
@@ -663,13 +663,13 @@
               </dl>
               <div class="cola-avance">
                 @if (totalDe(c)) {
-                  <div class="cola-cifra"><b>{{ miles(gestionadosDe(c)) }}</b><span>de {{ miles(totalDe(c)) }} llamados</span><em>{{ avanceDe(c) }} %</em></div>
+                  <div class="cola-cifra"><b>{{ miles(gestionadosDe(c)) }}</b><span>de {{ miles(totalDe(c)) }} teléfonos llamados</span><em>{{ avanceDe(c) }} %</em></div>
                   <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="avanceDe(c)" [attr.aria-label]="'Avance de ' + c.nombre">
                     <i [style.width.%]="avanceDe(c)"></i>
                   </div>
                 }
                 <div class="cola-pie">
-                  <span>@if (totalDe(c)) {{{ enLineaDe(c) ? enLineaDe(c) + ' en línea · ' : '' }}{{ miles(pendientesDe(c)) }} por marcar} @else {{{ c.ultimaArmadaAt ? 'No quedó nadie por marcar' : 'Sin armar todavía' }}}</span>
+                  <span>@if (totalDe(c)) {{{ enLineaDe(c) ? enLineaDe(c) + ' en línea · ' : '' }}{{ miles(pendientesDe(c)) }} teléfonos por marcar · {{ miles(clientesDe(c)) }} clientes} @else {{{ c.ultimaArmadaAt ? 'No quedó nadie por marcar' : 'Sin armar todavía' }}}</span>
                   <button type="button" class="lnk" (click)="verDetalle(c)">Ver clientes<lucide-angular name="chevron-right" [size]="14" class="block"></lucide-angular></button>
                 </div>
               </div>
