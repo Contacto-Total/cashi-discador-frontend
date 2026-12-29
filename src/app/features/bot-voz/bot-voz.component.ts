@@ -620,7 +620,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * cinco segundos para pintar un numero al lado de "Armada".
    */
   contadores: Record<number, { pendientes: number; enLlamada: number;
-                               completadas: number; descartadas: number; total: number }> = {};
+                               completadas: number; descartadas: number; total: number; clientes: number }> = {};
 
   loadingCola = false;
   errorCola = false;
@@ -1989,10 +1989,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.svc.getContadores().subscribe({
       next: (filas) => {
         const m: Record<number, { pendientes: number; enLlamada: number;
-                                  completadas: number; descartadas: number; total: number }> = {};
+                                  completadas: number; descartadas: number; total: number; clientes: number }> = {};
         for (const f of filas) {
           m[f.idCola] = { pendientes: f.pendientes, enLlamada: f.enLlamada,
-                          completadas: f.completadas, descartadas: f.descartadas, total: f.total };
+                          completadas: f.completadas, descartadas: f.descartadas, total: f.total,
+                          clientes: f.clientes ?? 0 };
         }
         this.contadores = m;
       },
@@ -2620,7 +2621,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
         this.cargarColas();
         // La lista de la cola abierta solo se carga al abrirla: sin esto seguía vacía tras armar.
         if (this.detalleDe === c.id) this.cargarCola();
-        this.flash(`Se encolaron ${this.miles(r?.encolados ?? 0)} cliente(s)`);
+        // Cuenta filas: un cliente entra una vez por cada teléfono que tome la cola.
+        this.flash(`Se encolaron ${this.miles(r?.encolados ?? 0)} teléfono(s)`);
       },
       error: () => {
         this.armandoCola = undefined;
@@ -2714,6 +2716,11 @@ export class BotVozComponent implements OnInit, OnDestroy {
     if (c.id == null) return 0;
     const x = this.contadores[c.id];
     return x ? Math.max(0, x.total - x.descartadas) : 0;
+  }
+
+  /** Los contadores cuentan teléfonos; esto dice a cuántos clientes corresponden los que quedan por marcar. */
+  clientesDe(c: BotCola): number {
+    return c.id != null ? (this.contadores[c.id]?.clientes ?? 0) : 0;
   }
 
   gestionadosDe(c: BotCola): number {
