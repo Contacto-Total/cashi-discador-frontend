@@ -1519,7 +1519,7 @@ import {
                 </div>
               }
 
-              <!-- Clientes que salen, vuelven o llegan (subcarteras de una fila por deuda) -->
+              <!-- Clientes que salen, vuelven o llegan -->
               @if (lastResult()?.mainFileResult?.cartera; as cartera) {
                 <div class="!bg-slate-50 dark:!bg-slate-800/50 rounded-lg p-3 mt-3 border !border-slate-200 dark:!border-slate-700/50">
                   <div class="flex items-center gap-2 mb-2">
@@ -1529,8 +1529,10 @@ import {
                   <div class="flex flex-wrap gap-4 text-sm">
                     <span class="!text-red-600 dark:!text-red-400">{{ cartera.clientesRetirados || 0 }} clientes retirados</span>
                     <span class="!text-emerald-600 dark:!text-emerald-400">{{ cartera.clientesReingresados || 0 }} reingresados</span>
-                    <span class="!text-blue-600 dark:!text-blue-400">{{ cartera.clientesNuevos || 0 }} nuevos</span>
-                    <span class="!text-gray-600 dark:!text-gray-400">{{ cartera.cjAgregados || 0 }} CJ agregados</span>
+                    @if (cartera.cjAgregados !== undefined) {
+                      <span class="!text-blue-600 dark:!text-blue-400">{{ cartera.clientesNuevos || 0 }} nuevos</span>
+                      <span class="!text-gray-600 dark:!text-gray-400">{{ cartera.cjAgregados || 0 }} CJ agregados</span>
+                    }
                     <span class="!text-gray-600 dark:!text-gray-400">{{ cartera.contactosBloqueados || 0 }} contactos de campaña sin llamar</span>
                   </div>
                 </div>
@@ -3106,6 +3108,11 @@ export class ConsolidatedLoadComponent implements OnInit, OnDestroy {
     // La fecha del nombre no coincide con la FECHA_PROCESO de los datos: solo se avisa
     if (result.advertenciaFechaProceso) {
       this.notificationService.warning('Revise la fecha del archivo', result.advertenciaFechaProceso);
+    }
+
+    // Archivo incompleto, de otra subcartera o atrasado: no se retiró a ningún cliente
+    if (result.advertenciaCartera) {
+      this.notificationService.warning('Revise la cartera del archivo', result.advertenciaCartera);
     }
 
     // REQ-2026-0049: copia completa del archivo para Reportes > Cartera actualizada
