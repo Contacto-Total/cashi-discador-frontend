@@ -149,7 +149,7 @@ export const CLASES = {
   // Como `botonIcono` pero con texto: "Primera" y "Última" en el paginador de llamadas.
   botonPagina: 'flex h-8 shrink-0 items-center justify-center rounded-[7px] border border-[#d5dbe3] bg-white px-2.5 text-[12px] font-semibold !text-[#334155] transition-colors hover:bg-[#f4f6f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:!text-slate-200 dark:hover:bg-slate-700',
   /** Iniciar una cola: blanco como los demás, con el play en verde y sin relleno. */
-  botonIconoArranca: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-border bg-card !text-(--ok) transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+  botonIconoArranca: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-border bg-card !text-(--ok) transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-card',
   botonIconoPeligro: 'flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-border bg-card !text-(--ro) transition-colors hover:border-(--ro-ln) hover:bg-(--ro-bg) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
   botonIniciar: 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[7px] bg-[#15803d] px-3 text-[12.5px] font-semibold !text-white transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-2',
   botonPausar: 'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-[#e9c46a] bg-[#fdf2dc] px-3 text-[12.5px] font-semibold !text-[#92400e] transition-colors hover:bg-[#fbe7bd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb] dark:border-amber-800 dark:bg-amber-950/50 dark:!text-amber-300 dark:hover:bg-amber-950',
@@ -2620,14 +2620,18 @@ export class BotVozComponent implements OnInit, OnDestroy {
         this.cargarColas();
         // La lista de la cola abierta solo se carga al abrirla: sin esto seguía vacía tras armar.
         if (this.detalleDe === c.id) this.cargarCola();
-        this.flash(`Encolados ${r?.encolados ?? 0}`
-          + (r?.primerContacto ? `, ${r.primerContacto} sin promesa previa` : ''));
+        this.flash(`Se encolaron ${this.miles(r?.encolados ?? 0)} cliente(s)`);
       },
       error: () => {
         this.armandoCola = undefined;
         this.flash('No se pudo armar la cola', true);
       },
     });
+  }
+
+  /** Una cola que nunca se armó no tiene a quién llamar: no se puede iniciar. */
+  sinArmar(c: BotCola): boolean {
+    return !c.estaDiscando && !c.ultimaArmadaAt;
   }
 
   /** Un solo boton que alterna, como el de la cabecera. Parar no pierde lo encolado. */
