@@ -155,6 +155,8 @@ export interface BotTono {
   nombre: string;
   descripcion?: string;
   nombreBot: string;
+  /** Entidad financiera dueña de la voz: la cola solo ofrece las de su entidad. */
+  idInquilino?: number | null;
   generoVoz?: string;            // F | M
   estiloTono?: string;
   voiceId: string;

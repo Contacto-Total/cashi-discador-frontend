@@ -165,8 +165,11 @@
             </label>
             <label class="flex w-[14rem] flex-col gap-[.3125rem]">
               <span [class]="ETQ_FORM">Voz y tono</span>
-              <select [(ngModel)]="nuevaCola.idTono" [class]="LISTA + ' h-[2.375rem]'">
-                @for (t of tonos; track $index) {
+              <select [(ngModel)]="nuevaCola.idTono" [disabled]="!tonosDeLaCola.length" [class]="LISTA + ' h-[2.375rem]'">
+                @if (!tonosDeLaCola.length) {
+                  <option [ngValue]="nuevaCola.idTono">{{ idInquilinoSel ? 'Esta entidad no tiene voces' : 'Elige primero el cliente' }}</option>
+                }
+                @for (t of tonosDeLaCola; track $index) {
                   <option [ngValue]="t.id">{{ t.nombre }}</option>
                 }
               </select>
@@ -920,15 +923,37 @@
           } @else {
             <div #listaLl class="flex flex-col gap-3 transition-opacity duration-150" [class.atenuado]="cargandoLlamadas && !primeraCargaLlamadas">
               @if (resumenLlamadas) {
-                <div class="flex flex-wrap gap-1.5" role="group" aria-label="Cómo acabó">
-                  <button type="button" [class]="CHIP_LL" [ngClass]="pillLlamadas == null ? CHIP_LL_ON : ''" [attr.aria-pressed]="pillLlamadas == null" (click)="elegirChipLl(null)">
-                    Todas<i class="font-medium text-muted-foreground not-italic">{{ miles(resumenLlamadas.total) }}</i>
-                  </button>
-                  @for (p of chipsLl; track p.clave) {
-                    <button type="button" [class]="CHIP_LL" [ngClass]="pillLlamadas === p.clave ? CHIP_LL_ON : ''" [attr.aria-pressed]="pillLlamadas === p.clave"
-                            [title]="p.ayuda" (click)="elegirChipLl(p.clave)">
-                      {{ p.etiqueta }}<i class="font-medium text-muted-foreground not-italic">{{ miles(p.n) }}</i>
+                <div class="flex flex-col gap-2">
+                  <div class="flex flex-wrap gap-1.5" role="group" aria-label="Cómo acabó">
+                    <button type="button" [class]="CHIP_LL" [ngClass]="pillLlamadas == null ? CHIP_LL_ON : ''" [attr.aria-pressed]="pillLlamadas == null" (click)="elegirChipLl(null)">
+                      Todas<i class="font-medium text-muted-foreground not-italic">{{ miles(resumenLlamadas.total) }}</i>
                     </button>
+                    @for (p of chipsComoLl; track p.clave) {
+                      <button type="button" [class]="CHIP_LL" [ngClass]="comoLlamadas === p.clave ? CHIP_LL_ON : ''" [attr.aria-pressed]="comoLlamadas === p.clave"
+                              [attr.aria-expanded]="p.clave === 'conversa' ? comoLlamadas === 'conversa' : null"
+                              [title]="p.ayuda" (click)="elegirComoLl(p.clave)">
+                        {{ p.etiqueta }}<i class="font-medium text-muted-foreground not-italic">{{ miles(p.n) }}</i>
+                        @if (p.clave === 'conversa' && chipsQueLl.length) {
+                          <lucide-angular name="chevron-down" [size]="12" class="-mr-0.5 block text-muted-foreground transition-transform duration-200"
+                                          [ngClass]="comoLlamadas === 'conversa' ? 'rotate-180' : ''"></lucide-angular>
+                        }
+                      </button>
+                    }
+                  </div>
+                  <!-- Qué salió: solo bajo «Conversó», que es la única con resultado. -->
+                  @if (comoLlamadas === 'conversa' && chipsQueLl.length) {
+                    <div class="aparecer flex flex-wrap items-center gap-1.5 border-l-2 border-[color-mix(in_srgb,#06825E_45%,transparent)] py-1 pl-3" role="group" aria-label="Qué salió">
+                      <small class="mr-1 text-[.75rem] font-medium text-muted-foreground">Qué salió</small>
+                      <button type="button" [class]="CHIP_LL + ' h-[1.625rem]! px-2.5!'" [ngClass]="pillLlamadas === 'conversa' ? CHIP_LL_ON : ''" [attr.aria-pressed]="pillLlamadas === 'conversa'" (click)="elegirChipLl('conversa')">
+                        Todas<i class="font-medium text-muted-foreground not-italic">{{ miles(resumenLlamadas.conversaron ?? 0) }}</i>
+                      </button>
+                      @for (p of chipsQueLl; track p.clave) {
+                        <button type="button" [class]="CHIP_LL + ' h-[1.625rem]! px-2.5!'" [ngClass]="pillLlamadas === p.clave ? CHIP_LL_ON : ''" [attr.aria-pressed]="pillLlamadas === p.clave"
+                                [title]="p.ayuda" (click)="elegirChipLl(pillLlamadas === p.clave ? 'conversa' : p.clave)">
+                          {{ p.etiqueta }}<i class="font-medium text-muted-foreground not-italic">{{ miles(p.n) }}</i>
+                        </button>
+                      }
+                    </div>
                   }
                 </div>
               }
@@ -947,6 +972,9 @@
                         <th [class]="TH_LL">Hora</th>
                         <th [class]="TH_LL">Cliente</th>
                         <th [class]="TH_LL">Cómo acabó</th>
+                        @if (conResultadoLl) {
+                          <th [class]="TH_LL">Qué salió</th>
+                        }
                         <th [class]="TH_LL">Duró</th>
                         <th [class]="TH_LL + ' w-8'"><span class="sr-only">Abrir</span></th>
                       </tr>
@@ -962,14 +990,16 @@
                             <b class="block font-semibold">{{ s.nombreCliente || ('Cliente ' + s.idCliente) }}</b>
                             <small class="block text-[.75rem] leading-[1.5] font-normal text-muted-foreground! tabular-nums">{{ s.documento || '—' }}@if (s.telefono) { · {{ s.telefono }} }</small>
                           </td>
-                          <td [class]="TD_LL">
-                            <span [class]="pillLl(comoTermino(s).tono)">{{ comoTermino(s).texto }}</span>
-                            @if (queSeConsiguio(s) !== '—') {
-                              <small class="mt-[.1875rem] block text-[.75rem] leading-[1.5] font-normal text-muted-foreground!">{{ queSeConsiguio(s) }}</small>
-                            } @else {
-                              <small class="invisible mt-[.1875rem] block text-[.75rem] leading-[1.5]" aria-hidden="true">·</small>
-                            }
-                          </td>
+                          <td [class]="TD_LL"><span [class]="pillLl(comoTermino(s).tono)">{{ comoTermino(s).texto }}</span></td>
+                          @if (conResultadoLl) {
+                            <td [class]="TD_LL">
+                              @if (queSeConsiguio(s) !== '—') {
+                                <span [class]="pillLl(tonoQue(s))">{{ queSeConsiguio(s) }}</span>
+                              } @else {
+                                <span class="text-muted-foreground">—</span>
+                              }
+                            </td>
+                          }
                           <td [class]="TD_LL + ' tabular-nums'">{{ s.duracionSeg ? duracion(s.duracionSeg) : '—' }}</td>
                           <td [class]="TD_LL + ' w-8 text-muted-foreground!'"><lucide-angular name="chevron-right" [size]="16" class="block"></lucide-angular></td>
                         </tr>
