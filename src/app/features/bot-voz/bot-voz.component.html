@@ -416,7 +416,8 @@
                 }
                 @if (puede('INICIAR')) {
                   <button type="button" (click)="alternarCola(sel)" [class]="sel.estaDiscando ? ui.botonIcono : ui.botonIconoArranca"
-                          [attr.aria-label]="(sel.estaDiscando ? 'Detener ' : 'Iniciar ') + sel.nombre" [title]="sel.estaDiscando ? 'Detener' : 'Iniciar'">
+                          [attr.aria-label]="(sel.estaDiscando ? 'Detener ' : 'Iniciar ') + sel.nombre" [disabled]="sinArmar(sel)"
+                          [title]="sel.estaDiscando ? 'Detener' : sinArmar(sel) ? 'Primero arma la cola' : 'Iniciar'">
                     <lucide-angular [name]="sel.estaDiscando ? 'pause' : 'play'" [size]="16" class="block"></lucide-angular>
                   </button>
                 }
@@ -561,7 +562,8 @@
                         <span [class]="pillEstado(c)" [title]="estadoCola(c).ayuda">{{ estadoCola(c).texto }}</span>
                         @if (puede('INICIAR')) {
                           <button type="button" (click)="alternarCola(c)" [class]="c.estaDiscando ? ui.botonIcono : ui.botonIconoArranca"
-                                  [attr.aria-label]="(c.estaDiscando ? 'Detener ' : 'Iniciar ') + c.nombre" [title]="c.estaDiscando ? 'Detener' : 'Iniciar'">
+                                  [attr.aria-label]="(c.estaDiscando ? 'Detener ' : 'Iniciar ') + c.nombre" [disabled]="sinArmar(c)"
+                                  [title]="c.estaDiscando ? 'Detener' : sinArmar(c) ? 'Primero arma la cola' : 'Iniciar'">
                             <lucide-angular [name]="c.estaDiscando ? 'pause' : 'play'" [size]="16" class="block"></lucide-angular>
                           </button>
                         }
@@ -642,7 +644,8 @@
                 }
                 @if (puede('INICIAR')) {
                   <button type="button" (click)="alternarCola(c)" [class]="c.estaDiscando ? ui.botonIcono : ui.botonIconoArranca"
-                          [attr.aria-label]="(c.estaDiscando ? 'Detener ' : 'Iniciar ') + c.nombre" [title]="c.estaDiscando ? 'Detener' : 'Iniciar'">
+                          [attr.aria-label]="(c.estaDiscando ? 'Detener ' : 'Iniciar ') + c.nombre" [disabled]="sinArmar(c)"
+                          [title]="c.estaDiscando ? 'Detener' : sinArmar(c) ? 'Primero arma la cola' : 'Iniciar'">
                     <lucide-angular [name]="c.estaDiscando ? 'pause' : 'play'" [size]="16" class="block"></lucide-angular>
                   </button>
                 }
