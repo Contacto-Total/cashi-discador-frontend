@@ -6,7 +6,7 @@ import { Subscription, timer, switchMap, takeWhile } from 'rxjs';
 import { ComisionesService } from '../../../comisiones/services/comisiones.service';
 import { Cartera, Inquilino, Subcartera } from '../../../comisiones/models/comision.model';
 import { AppNumberPipe } from '@/shared/pipes/format.pipes';
-import { CargaCartera, CarteraActualizadaReportService, EstadoDescarga } from './cartera-actualizada-report.service';
+import { CargaCartera, CarteraActualizadaReportService, EstadoDescarga, OpcionDescarga } from './cartera-actualizada-report.service';
 
 /** Máximo de días por consulta y por descarga (REQ-2026-0049). */
 const MAX_DIAS = 31;
@@ -104,7 +104,16 @@ const MAX_DIAS = 31;
             <span class="text-sm text-gray-600 dark:text-gray-400">
               {{ cargas().length }} {{ cargas().length === 1 ? 'cartera' : 'carteras' }} · {{ marcadas().size }} marcadas
             </span>
-            <button type="button" (click)="descargar()" [disabled]="marcadas().size === 0 || descargando()"
+            <div class="flex flex-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-300">
+              <span class="text-gray-500 dark:text-gray-400">Descargar:</span>
+              @for (o of OPCIONES; track o.valor) {
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" [checked]="opciones().has(o.valor)" (change)="alternarOpcion(o.valor)" />
+                  {{ o.texto }}
+                </label>
+              }
+            </div>
+            <button type="button" (click)="descargar()" [disabled]="marcadas().size === 0 || opciones().size === 0 || descargando()"
               class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium text-sm
                      disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
               <lucide-angular name="download" [size]="16"></lucide-angular>
@@ -191,10 +200,17 @@ export class CarteraActualizadaReportComponent implements OnInit, OnDestroy {
   descarga = signal<EstadoDescarga | null>(null);
   descargando = computed(() => this.descarga()?.estado === 'PROCESANDO');
   todasMarcadas = computed(() => this.cargas().length > 0 && this.marcadas().size === this.cargas().length);
+  /** Asignación = carga inicial tal como se subió; Diaria = carga diaria tal como se subió; con gestión = lo de Rita. */
+  readonly OPCIONES: { valor: OpcionDescarga; texto: string }[] = [
+    { valor: 'ASIGNACION', texto: 'Asignación (inicial)' },
+    { valor: 'DIARIA', texto: 'Diaria' },
+    { valor: 'GESTION', texto: 'Cartera con gestión' }
+  ];
+  opciones = signal<Set<OpcionDescarga>>(new Set<OpcionDescarga>(['GESTION']));
   textoDescarga = computed(() => {
     if (this.descargando()) return 'Preparando...';
     const n = this.marcadas().size;
-    return n > 1 ? `Descargar ${n} Excel (.zip)` : 'Descargar Excel';
+    return n > 1 || this.opciones().size > 1 ? 'Descargar (.zip)' : 'Descargar Excel';
   });
 
   private sondeo?: Subscription;
@@ -281,16 +297,23 @@ export class CarteraActualizadaReportComponent implements OnInit, OnDestroy {
     this.marcadas.set(s);
   }
 
+  alternarOpcion(o: OpcionDescarga): void {
+    const s = new Set(this.opciones());
+    s.has(o) ? s.delete(o) : s.add(o);
+    this.opciones.set(s);
+  }
+
   marcarTodas(marcar: boolean): void {
     this.marcadas.set(marcar ? new Set(this.cargas().map(c => c.id)) : new Set());
   }
 
   descargar(): void {
-    if (!this.idSubcartera || this.marcadas().size === 0) return;
+    if (!this.idSubcartera || this.marcadas().size === 0 || this.opciones().size === 0) return;
     // En el orden de la tabla, para que el zip salga ordenado por fecha
     const ids = this.cargas().filter(c => this.marcadas().has(c.id)).map(c => c.id);
     this.sondeo?.unsubscribe();
-    this.service.iniciarDescarga(this.idSubcartera, ids).subscribe({
+    const opciones = this.OPCIONES.map(o => o.valor).filter(v => this.opciones().has(v));
+    this.service.iniciarDescarga(this.idSubcartera, ids, opciones).subscribe({
       next: d => {
         this.descarga.set(d);
         this.sondeo = timer(3000, 3000).pipe(

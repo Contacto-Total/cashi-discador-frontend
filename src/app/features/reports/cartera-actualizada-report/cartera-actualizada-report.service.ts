@@ -13,6 +13,9 @@ export interface CargaCartera {
   registros: number;
 }
 
+/** Qué se descarga de cada día: carga inicial, carga diaria (tal como se subieron) o la cartera con gestión. */
+export type OpcionDescarga = 'ASIGNACION' | 'DIARIA' | 'GESTION';
+
 export interface EstadoDescarga {
   id: string;
   estado: 'PROCESANDO' | 'LISTO' | 'ERROR';
@@ -41,8 +44,8 @@ export class CarteraActualizadaReportService {
     });
   }
 
-  iniciarDescarga(idSubcartera: number, ids: number[]): Observable<EstadoDescarga> {
-    return this.http.post<EstadoDescarga>(`${this.baseUrl}/descargas`, { idSubcartera, ids });
+  iniciarDescarga(idSubcartera: number, ids: number[], opciones: OpcionDescarga[]): Observable<EstadoDescarga> {
+    return this.http.post<EstadoDescarga>(`${this.baseUrl}/descargas`, { idSubcartera, ids, opciones });
   }
 
   estadoDescarga(id: string): Observable<EstadoDescarga> {
