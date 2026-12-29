@@ -126,11 +126,16 @@ const MAX_DIAS = 31;
             </button>
           </div>
 
+          <p class="px-4 py-2 text-xs text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+            Se descarga en CSV (separado por punto y coma). Para ver completas las cuentas y los códigos largos en Excel,
+            ábrelo desde Datos &gt; Desde texto/CSV y marca esas columnas como Texto.
+          </p>
+
           @if (descarga(); as d) {
             <div class="px-4 py-2 text-sm border-b border-gray-200 dark:border-gray-700"
               [class.text-gray-600]="d.estado === 'PROCESANDO'" [class.dark:text-gray-300]="d.estado === 'PROCESANDO'"
               [class.text-green-700]="d.estado === 'LISTO'" [class.text-red-600]="d.estado === 'ERROR'">
-              {{ d.estado === 'ERROR' && d.avisos.length ? 'No se pudo armar ningún Excel.' : d.mensaje }}
+              {{ d.estado === 'ERROR' && d.avisos.length ? 'No se pudo armar ningún archivo.' : d.mensaje }}
               @for (a of d.avisos; track $index) {
                 <div class="text-amber-700 dark:text-amber-400">{{ a }}</div>
               }
@@ -226,7 +231,7 @@ export class CarteraActualizadaReportComponent implements OnInit, OnDestroy {
   todasMarcadas = computed(() => this.visibles().length > 0 && this.marcadas().size === this.visibles().length);
   textoDescarga = computed(() => {
     if (this.descargando()) return 'Preparando...';
-    return this.marcadas().size > 1 ? 'Descargar (.zip)' : 'Descargar Excel';
+    return this.marcadas().size > 1 ? 'Descargar (.zip)' : 'Descargar CSV';
   });
 
   private sondeo?: Subscription;
@@ -366,7 +371,7 @@ export class CarteraActualizadaReportComponent implements OnInit, OnDestroy {
         const url = URL.createObjectURL(resp.body as Blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = e.nombreArchivo || 'cartera.xlsx';
+        a.download = e.nombreArchivo || 'cartera.csv';
         a.click();
         URL.revokeObjectURL(url);
       },
