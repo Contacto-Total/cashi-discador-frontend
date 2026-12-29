@@ -303,6 +303,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private ambitoDelForm(idInquilino: number | null | undefined, idCartera: number | null | undefined,
                         idSubcartera: number | null | undefined): void {
     this.idInquilinoSel = idInquilino ?? 0;
+    if (!this.editandoCola) this.ajustarVozDeLaCola();
     this.idCarteraSel = 0;
     this.carteras = [];
     this.subcarteras = [];
@@ -491,6 +492,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
   /** Qué se consiguió, solo si hubo con quién hablar. Sin conversación no hay resultado. */
   queSeConsiguio(s: BotSesion): string {
     if (s.hablo === false) return '—';
+    // Buzón, no contestó o falló: lo transcrito es la contestadora, no hay resultado.
+    const e = (s.estado || '').toUpperCase();
+    if (e && e !== 'COMPLETADA' && e !== 'COLGO_CLIENTE') return '—';
     const r = (s.resultadoNegocio || '').toUpperCase();
     if (!r) return '—';
     // La excepción cuenta como promesa en los totales, pero va a aprobación: se nombra
@@ -810,7 +814,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
                                     estados?: string[]; resultados?: string[];
                                     hablo?: boolean }[] = [
     { clave: 'conversa',   familia: 'como', etiqueta: 'Conversó',            tono: 'ok',
-      hablo: true, ayuda: 'El cliente dijo algo en la llamada.' },
+      estados: ['COMPLETADA', 'COLGO_CLIENTE'], hablo: true, ayuda: 'El cliente dijo algo en la llamada.' },
     { clave: 'sinhablar',  familia: 'como', etiqueta: 'Descolgó y no habló', tono: 'aviso',
       estados: ['COMPLETADA', 'COLGO_CLIENTE'], hablo: false,
       ayuda: 'Descolgó pero no dijo nada: colgó tras el saludo o la línea estaba muda.' },
@@ -825,14 +829,30 @@ export class BotVozComponent implements OnInit, OnDestroy {
       ayuda: 'Cerró una promesa de pago, en un pago o en cuotas (las excepciones quedan en aprobación).' },
     { clave: 'sincerrar',  familia: 'que', etiqueta: 'Aceptó sin cerrar', tono: 'aviso', hablo: true,
       resultados: ['ACEPTA_SIN_CERRAR'], ayuda: 'Dijo que sí, pero colgó antes de confirmar el cronograma.' },
+    { clave: 'contraoferta', familia: 'que', etiqueta: 'Contraoferta',    tono: 'aviso', hablo: true,
+      resultados: ['CONTRAOFERTA'], ayuda: 'Propuso con cuánto puede cancelar; va al banco para evaluarlo.' },
+    { clave: 'conintencion', familia: 'que', etiqueta: 'Con intención',   tono: 'aviso', hablo: true,
+      resultados: ['CON_INTENCION'], ayuda: 'Quiere pagar, aunque hoy no pueda.' },
+    { clave: 'lopensara',  familia: 'que', etiqueta: 'Lo pensará',        tono: 'aviso', hablo: true,
+      resultados: ['LO_PENSARA'], ayuda: 'Tiene que pensarlo o consultarlo; se pactó una hora para su respuesta.' },
     { clave: 'yapago',     familia: 'que', etiqueta: 'Ya pagó',           tono: 'ok',    hablo: true,
       resultados: ['YA_PAGO'], ayuda: 'Dice que ya pagó.' },
     { clave: 'sinnada',    familia: 'que', etiqueta: 'Sin compromiso',    tono: 'gris',  hablo: true,
       resultados: ['SIN_COMPROMISO'], ayuda: 'Habló, pero no se comprometió a nada.' },
     { clave: 'nopuede',    familia: 'que', etiqueta: 'No puede pagar',    tono: 'gris',  hablo: true,
       resultados: ['NO_PUEDE'], ayuda: 'Dice que no puede pagar.' },
+    { clave: 'sinintencion', familia: 'que', etiqueta: 'Sin intención',   tono: 'gris',  hablo: true,
+      resultados: ['SIN_INTENCION'], ayuda: 'Dice que no va a pagar.' },
+    { clave: 'mayorplazo', familia: 'que', etiqueta: 'Pide más plazo',    tono: 'gris',  hablo: true,
+      resultados: ['DESEA_MAYOR_PLAZO'], ayuda: 'Necesita más plazo del que hay en la campaña.' },
+    { clave: 'noreconoce', familia: 'que', etiqueta: 'No reconoce',       tono: 'aviso', hablo: true,
+      resultados: ['NO_RECONOCE'], ayuda: 'Niega que la deuda sea suya.' },
+    { clave: 'sinrespuesta', familia: 'que', etiqueta: 'Sin respuesta',   tono: 'gris',  hablo: true,
+      resultados: ['SIN_RESPUESTA'], ayuda: 'El bot no oyó respuesta del cliente.' },
     { clave: 'reprograma', familia: 'que', etiqueta: 'Reprogramar',       tono: 'aviso', hablo: true,
       resultados: ['PIDE_REPROGRAMAR', 'PIDE_CANCELAR'], ayuda: 'Pide mover o cancelar lo pactado.' },
+    { clave: 'rellamada',  familia: 'que', etiqueta: 'Pide que le llamen', tono: 'aviso', hablo: true,
+      resultados: ['PIDE_RELLAMADA'], ayuda: 'No podía atender y pidió que le devuelvan la llamada.' },
     { clave: 'asesor',     familia: 'que', etiqueta: 'Pide asesor',       tono: 'aviso', hablo: true,
       resultados: ['PIDE_ASESOR'], ayuda: 'Quiere hablar con una persona.' },
     { clave: 'reclamo',    familia: 'que', etiqueta: 'Reclamo',           tono: 'aviso', hablo: true,
@@ -899,7 +919,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
     { valor: 'indicadores', texto: 'Indicadores' },
   ];
   subLlamadas: 'llamadas' | 'indicadores' = 'llamadas';
-  chipsLl: Pastilla[] = [];
+  /** Primer nivel: cómo acabó. Segundo, solo bajo «Conversó»: qué salió. */
+  chipsComoLl: Pastilla[] = [];
+  chipsQueLl: Pastilla[] = [];
 
   /** Indicadores ocupa todo el ancho: la llamada abierta se cierra. */
   cambiarSubLlamadas(v: 'llamadas' | 'indicadores'): void {
@@ -910,6 +932,30 @@ export class BotVozComponent implements OnInit, OnDestroy {
   elegirChipLl(clave: string | null): void {
     if (clave === this.pillLlamadas) return;
     this.alternarPill(clave ?? this.pillLlamadas ?? '');
+  }
+
+  /** La pastilla de primer nivel marcada: un resultado elegido cuelga de «Conversó». */
+  get comoLlamadas(): string | null {
+    const p = this.pillLlamadas;
+    if (!p) return null;
+    return BotVozComponent.GRUPOS.find((g) => g.clave === p)?.familia === 'que' ? 'conversa' : p;
+  }
+
+  /** «Qué salió» solo tiene sentido con Todas o Conversó: el resto no tiene resultado. */
+  get conResultadoLl(): boolean {
+    const c = this.comoLlamadas;
+    return c == null || c === 'conversa';
+  }
+
+  /** Volver a pulsar la de primer nivel marcada la desmarca y vuelve a Todas. */
+  elegirComoLl(clave: string): void {
+    this.elegirChipLl(this.comoLlamadas === clave ? null : clave);
+  }
+
+  /** El grupo del resultado de una llamada, para pintar su pastilla con su tono. */
+  tonoQue(s: BotSesion): string {
+    const r = (s.resultadoNegocio || '').toUpperCase();
+    return BotVozComponent.GRUPOS.find((x) => x.familia === 'que' && x.resultados?.includes(r))?.tono ?? 'gris';
   }
 
   /** «hoy», «ayer», «el 17/12» o «en total», para el aviso sin cola elegida. */
@@ -1257,7 +1303,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.pastillasComo = this.pastillasLlamadas.filter((p) => p.familia === 'como');
     this.pastillasQue = this.pastillasLlamadas.filter((p) => p.familia === 'que');
     this.capsulasQue = this.agruparCapsulas(this.pastillasQue);
-    this.chipsLl = [...this.pastillasQue, ...this.pastillasComo.filter((p) => p.clave !== 'conversa')].filter((p) => p.n > 0);
+    this.chipsComoLl = this.pastillasComo.filter((p) => p.n > 0);
+    this.chipsQueLl = this.pastillasQue.filter((p) => p.n > 0).sort((a, b) => b.n - a.n);
     this.contacto = this.calcularContacto(r);
     this.kpis = this.calcularKpis(r);
     this.embudo = this.calcularEmbudo(r);
@@ -1408,12 +1455,12 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private calcularContacto(r: ResumenLlamadas | null): Contactabilidad {
     const e = r?.porEstado ?? {};
     const total = r?.total ?? 0;
-    const noDescolgaron = (e['NO_CONTESTA'] ?? 0) + (e['OCUPADO'] ?? 0);
+    const noDescolgaron = (e['NO_CONTESTA'] ?? 0) + (e['OCUPADO'] ?? 0) + (e['ERROR'] ?? 0);
     const buzon = e['BUZON'] ?? 0;
     const sinHablar = r?.sinHablar ?? 0;
     const conversaron = r?.conversaron ?? 0;
     const base = [
-      { clave: 'nodescolgaron', etiqueta: 'No descolgaron', ayuda: 'No contestó o daba ocupado', n: noDescolgaron,
+      { clave: 'nodescolgaron', etiqueta: 'No descolgaron', ayuda: 'No contestó, daba ocupado o falló', n: noDescolgaron,
         barra: 'bg-[#cbd5e1] dark:bg-slate-600', tonoTexto: '' },
       { clave: 'buzon', etiqueta: 'Buzón', ayuda: 'Contestadora, o calló los primeros 6 s', n: buzon,
         barra: 'bg-[#64748b] dark:bg-slate-400', tonoTexto: '' },
@@ -1444,8 +1491,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
   private static readonly CAPSULAS: { clave: string; etiqueta: string; tono: string; claves: string[] }[] = [
     { clave: 'promesa', etiqueta: 'Promesa', tono: 'text-[#15803d] dark:text-emerald-400', claves: ['promesa', 'yapago'] },
     { clave: 'retomar', etiqueta: 'Para retomar', tono: 'text-[#b45309] dark:text-amber-300',
-      claves: ['sincerrar', 'reclamo', 'reprograma', 'asesor', 'fallecido'] },
-    { clave: 'sinavance', etiqueta: 'Sin avance', tono: 'text-[#334155] dark:text-slate-300', claves: ['sinnada', 'nopuede', 'colgo'] },
+      claves: ['sincerrar', 'contraoferta', 'conintencion', 'lopensara', 'rellamada', 'reclamo', 'reprograma', 'asesor', 'fallecido'] },
+    { clave: 'sinavance', etiqueta: 'Sin avance', tono: 'text-[#334155] dark:text-slate-300', claves: ['sinnada', 'nopuede', 'sinintencion', 'mayorplazo', 'noreconoce', 'sinrespuesta', 'colgo'] },
     { clave: 'titular', etiqueta: 'No era el titular', tono: 'text-[#334155] dark:text-slate-300', claves: ['notitular', 'equivocado'] },
   ];
 
@@ -2272,7 +2319,10 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   cargarTonos(): void {
     this.svc.getTonos(true).subscribe({
-      next: (t) => (this.tonos = t),
+      next: (t) => {
+        this.tonos = t;
+        if (this.modalCola && !this.editandoCola) this.ajustarVozDeLaCola();
+      },
       error: () => this.flash('No se pudieron cargar los tonos', true),
     });
   }
@@ -2286,7 +2336,21 @@ export class BotVozComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Las voces que puede usar la cola: solo las de su entidad. Al editar se conserva la que ya tiene. */
+  get tonosDeLaCola(): BotTono[] {
+    return this.tonos.filter((t) => (t.idInquilino != null && t.idInquilino === this.idInquilinoSel)
+                                    || (!!this.editandoCola && t.id === this.nuevaCola.idTono));
+  }
+
+  /** Si la voz elegida no es de la entidad, se toma la primera de las suyas. */
+  private ajustarVozDeLaCola(): void {
+    const ofrecidas = this.tonosDeLaCola;
+    if (ofrecidas.some((t) => t.id === this.nuevaCola.idTono)) return;
+    this.nuevaCola.idTono = ofrecidas[0]?.id ?? null;
+  }
+
   alElegirInquilino(): void {
+    this.ajustarVozDeLaCola();
     this.carteras = [];
     this.subcarteras = [];
     this.idCarteraSel = 0;
@@ -2425,8 +2489,14 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.svc.getFiltros(c.id!).subscribe({
       next: (f) => {
         for (const x of f) {
-          if (!x.selectedValues) continue;
-          this.marcados[x.fieldCode] = new Set(this.valoresDe(x.selectedValues));
+          if (x.selectedValues) {
+            this.marcados[x.fieldCode] = new Set(this.valoresDe(x.selectedValues));
+            continue;
+          }
+          // Los de rango no llevan valores marcados: van con sus extremos.
+          const desde = x.minDate ?? (x.minValue != null ? String(+x.minValue) : '');
+          const hasta = x.maxDate ?? (x.maxValue != null ? String(+x.maxValue) : '');
+          if (desde || hasta) this.rangosGuardados[x.fieldCode] = { desde, hasta };
         }
         this.pintarFiltrosGuardados();
         this.recalcular();
@@ -2929,6 +2999,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.campos = [];
     this.agregados = [];
     this.rangos = {};
+    this.rangosGuardados = {};
     this.campoAAgregar = '';
     this.marcados = {};
     this.enCurso.clear();
@@ -3007,6 +3078,17 @@ export class BotVozComponent implements OnInit, OnDestroy {
       const campo = this.campos.find((c) => c.codigo === codigo);
       if (campo) this.cargarValores(campo);
     }
+    let conRango = false;
+    for (const [codigo, r] of Object.entries(this.rangosGuardados)) {
+      if (this.agregados.some((a) => a.codigo === codigo)) continue;
+      const campo = this.campos.find((c) => c.codigo === codigo);
+      if (!campo || !this.esRango(campo)) continue;
+      this.agregados.push({ ...campo, valores: [] });
+      this.rangos[codigo] = { ...r };
+      conRango = true;
+    }
+    this.rangosGuardados = {};
+    if (conRango) this.recalcular();
   }
 
   /** Los que aún no están puestos: añadir dos veces el mismo campo no significa nada. */
@@ -3054,6 +3136,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** Desde-hasta de cada filtro numérico o de fecha, por código de campo. */
   rangos: Record<string, { desde: string; hasta: string }> = {};
+  /** Rangos de la cola que se edita, a la espera del catálogo de campos para pintarse. */
+  private rangosGuardados: Record<string, { desde: string; hasta: string }> = {};
 
   /** True si ese campo se filtra por rango y no marcando valores. */
   esRango(campo: any): boolean {
