@@ -100,20 +100,25 @@ const MAX_DIAS = 31;
       <!-- Carteras del rango -->
       @if (buscado()) {
         <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden">
+          <div class="flex flex-wrap gap-1 px-4 pt-3 border-b border-gray-200 dark:border-gray-700" role="tablist">
+            @for (o of OPCIONES; track o.valor) {
+              <button type="button" role="tab" [attr.aria-selected]="opcion() === o.valor" (click)="elegirOpcion(o.valor)"
+                [disabled]="descargando()"
+                class="px-4 py-2 -mb-px text-sm font-medium border-b-2 transition-colors disabled:cursor-not-allowed"
+                [class.border-purple-600]="opcion() === o.valor" [class.text-purple-700]="opcion() === o.valor"
+                [class.dark:text-purple-300]="opcion() === o.valor"
+                [class.border-transparent]="opcion() !== o.valor" [class.text-gray-500]="opcion() !== o.valor"
+                [class.hover:text-gray-700]="opcion() !== o.valor" [class.dark:text-gray-400]="opcion() !== o.valor">
+                {{ o.texto }}
+                <span class="ml-1.5 px-1.5 py-0.5 rounded text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ delTipo(o.valor).length }}</span>
+              </button>
+            }
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
             <span class="text-sm text-gray-600 dark:text-gray-400">
-              {{ cargas().length }} {{ cargas().length === 1 ? 'cartera' : 'carteras' }} · {{ marcadas().size }} marcadas
+              {{ opcionActual().detalle }} · {{ visibles().length }} {{ visibles().length === 1 ? 'cartera' : 'carteras' }} · {{ marcadas().size }} marcadas
             </span>
-            <div class="flex flex-wrap items-center gap-4 text-sm text-gray-700 dark:text-gray-300">
-              <span class="text-gray-500 dark:text-gray-400">Descargar:</span>
-              @for (o of OPCIONES; track o.valor) {
-                <label class="flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" [checked]="opciones().has(o.valor)" (change)="alternarOpcion(o.valor)" />
-                  {{ o.texto }}
-                </label>
-              }
-            </div>
-            <button type="button" (click)="descargar()" [disabled]="marcadas().size === 0 || opciones().size === 0 || descargando()"
+            <button type="button" (click)="descargar()" [disabled]="marcadas().size === 0 || descargando()"
               class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium text-sm
                      disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
               <lucide-angular name="download" [size]="16"></lucide-angular>
@@ -125,15 +130,15 @@ const MAX_DIAS = 31;
             <div class="px-4 py-2 text-sm border-b border-gray-200 dark:border-gray-700"
               [class.text-gray-600]="d.estado === 'PROCESANDO'" [class.dark:text-gray-300]="d.estado === 'PROCESANDO'"
               [class.text-green-700]="d.estado === 'LISTO'" [class.text-red-600]="d.estado === 'ERROR'">
-              {{ d.mensaje }}
+              {{ d.estado === 'ERROR' && d.avisos.length ? 'No se pudo armar ningún Excel.' : d.mensaje }}
               @for (a of d.avisos; track $index) {
                 <div class="text-amber-700 dark:text-amber-400">{{ a }}</div>
               }
             </div>
           }
 
-          @if (cargas().length === 0) {
-            <p class="px-4 py-8 text-center text-gray-500 dark:text-gray-400 text-sm">No se subieron carteras en ese rango.</p>
+          @if (visibles().length === 0) {
+            <p class="px-4 py-8 text-center text-gray-500 dark:text-gray-400 text-sm">{{ opcionActual().vacio }}</p>
           } @else {
             <div class="overflow-x-auto">
               <table class="w-full text-sm">
@@ -143,18 +148,22 @@ const MAX_DIAS = 31;
                       <input type="checkbox" [checked]="todasMarcadas()" (change)="marcarTodas($any($event.target).checked)" />
                     </th>
                     <th class="px-3 py-2 text-left">Fecha de la cartera</th>
-                    <th class="px-3 py-2 text-left">Tipo</th>
+                    @if (opcion() === 'GESTION') {
+                      <th class="px-3 py-2 text-left">Tipo</th>
+                    }
                     <th class="px-3 py-2 text-left">Archivo</th>
                     <th class="px-3 py-2 text-left">Subida el</th>
                     <th class="px-3 py-2 text-right">Registros</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 dark:divide-gray-700 text-gray-700 dark:text-gray-300">
-                  @for (c of cargas(); track c.id) {
+                  @for (c of visibles(); track c.id) {
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer" (click)="alternar(c.id)">
                       <td class="px-3 py-2"><input type="checkbox" [checked]="marcadas().has(c.id)" (click)="$event.stopPropagation(); alternar(c.id)" /></td>
                       <td class="px-3 py-2">{{ fecha(c.fechaCartera) }}</td>
-                      <td class="px-3 py-2">{{ c.tipo === 'INICIAL' ? 'Inicial' : 'Diaria' }}</td>
+                      @if (opcion() === 'GESTION') {
+                        <td class="px-3 py-2">{{ c.tipo === 'INICIAL' ? 'Inicial' : 'Diaria' }}</td>
+                      }
                       <td class="px-3 py-2">{{ c.nombreArchivo || '-' }}</td>
                       <td class="px-3 py-2">{{ fechaHora(c.fechaSubida) }}</td>
                       <td class="px-3 py-2 text-right">{{ c.registros | appNumber }}</td>
@@ -199,18 +208,25 @@ export class CarteraActualizadaReportComponent implements OnInit, OnDestroy {
   error = signal<string | null>(null);
   descarga = signal<EstadoDescarga | null>(null);
   descargando = computed(() => this.descarga()?.estado === 'PROCESANDO');
-  todasMarcadas = computed(() => this.cargas().length > 0 && this.marcadas().size === this.cargas().length);
-  /** Asignación = carga inicial tal como se subió; Diaria = carga diaria tal como se subió; con gestión = lo de Rita. */
-  readonly OPCIONES: { valor: OpcionDescarga; texto: string }[] = [
-    { valor: 'ASIGNACION', texto: 'Asignación (inicial)' },
-    { valor: 'DIARIA', texto: 'Diaria' },
-    { valor: 'GESTION', texto: 'Cartera con gestión' }
+  /**
+   * Una pestaña por tipo de descarga, cada una con solo las cargas que le sirven: Asignación = carga
+   * inicial tal como se subió; Diaria = carga diaria tal como se subió; con gestión = lo que pidió Rita.
+   */
+  readonly OPCIONES: { valor: OpcionDescarga; texto: string; detalle: string; vacio: string }[] = [
+    { valor: 'ASIGNACION', texto: 'Asignación (inicial)', detalle: 'El archivo de la carga inicial, tal como se subió',
+      vacio: 'No se subió ninguna carga inicial en ese rango.' },
+    { valor: 'DIARIA', texto: 'Diaria', detalle: 'El archivo de cada carga diaria, tal como se subió',
+      vacio: 'No se subió ninguna carga diaria en ese rango.' },
+    { valor: 'GESTION', texto: 'Cartera con gestión', detalle: 'El archivo subido más las columnas de gestión',
+      vacio: 'No se subieron carteras en ese rango.' }
   ];
-  opciones = signal<Set<OpcionDescarga>>(new Set<OpcionDescarga>(['GESTION']));
+  opcion = signal<OpcionDescarga>('GESTION');
+  opcionActual = computed(() => this.OPCIONES.find(o => o.valor === this.opcion())!);
+  visibles = computed(() => this.delTipo(this.opcion()));
+  todasMarcadas = computed(() => this.visibles().length > 0 && this.marcadas().size === this.visibles().length);
   textoDescarga = computed(() => {
     if (this.descargando()) return 'Preparando...';
-    const n = this.marcadas().size;
-    return n > 1 || this.opciones().size > 1 ? 'Descargar (.zip)' : 'Descargar Excel';
+    return this.marcadas().size > 1 ? 'Descargar (.zip)' : 'Descargar Excel';
   });
 
   private sondeo?: Subscription;
@@ -297,23 +313,33 @@ export class CarteraActualizadaReportComponent implements OnInit, OnDestroy {
     this.marcadas.set(s);
   }
 
-  alternarOpcion(o: OpcionDescarga): void {
-    const s = new Set(this.opciones());
-    s.has(o) ? s.delete(o) : s.add(o);
-    this.opciones.set(s);
+  /** Las cargas que sirven para esa descarga: con gestión sirve cualquiera. */
+  delTipo(o: OpcionDescarga): CargaCartera[] {
+    if (o === 'ASIGNACION') return this.cargas().filter(c => c.tipo === 'INICIAL');
+    if (o === 'DIARIA') return this.cargas().filter(c => c.tipo !== 'INICIAL');
+    return this.cargas();
+  }
+
+  /** Al cambiar de pestaña se quitan las marcas y el resultado anterior, para no bajar lo de otra pestaña. */
+  elegirOpcion(o: OpcionDescarga): void {
+    if (o === this.opcion() || this.descargando()) return;
+    this.sondeo?.unsubscribe();
+    this.opcion.set(o);
+    this.marcadas.set(new Set());
+    this.descarga.set(null);
   }
 
   marcarTodas(marcar: boolean): void {
-    this.marcadas.set(marcar ? new Set(this.cargas().map(c => c.id)) : new Set());
+    this.marcadas.set(marcar ? new Set(this.visibles().map(c => c.id)) : new Set());
   }
 
   descargar(): void {
-    if (!this.idSubcartera || this.marcadas().size === 0 || this.opciones().size === 0) return;
+    if (!this.idSubcartera || this.marcadas().size === 0) return;
     // En el orden de la tabla, para que el zip salga ordenado por fecha
-    const ids = this.cargas().filter(c => this.marcadas().has(c.id)).map(c => c.id);
+    const ids = this.visibles().filter(c => this.marcadas().has(c.id)).map(c => c.id);
+    if (ids.length === 0) return;
     this.sondeo?.unsubscribe();
-    const opciones = this.OPCIONES.map(o => o.valor).filter(v => this.opciones().has(v));
-    this.service.iniciarDescarga(this.idSubcartera, ids, opciones).subscribe({
+    this.service.iniciarDescarga(this.idSubcartera, ids, [this.opcion()]).subscribe({
       next: d => {
         this.descarga.set(d);
         this.sondeo = timer(3000, 3000).pipe(
