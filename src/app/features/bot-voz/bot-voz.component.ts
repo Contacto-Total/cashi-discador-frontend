@@ -2520,10 +2520,13 @@ export class BotVozComponent implements OnInit, OnDestroy {
     }
 
     // Los filtros guardados se pintan como marcados: editar parte de lo que hay, no de
-    // cero. El catalogo de campos y las marcas llegan por separado y en el orden que
-    // quieran; `pintarFiltrosGuardados` se llama desde las dos y la segunda es la que
-    // acaba abriendo los campos.
+    // cero. Se pintan en cuanto llegan, sin esperar al catálogo de campos, que en una
+    // cartera ancha tarda segundos y solo hace falta para «Añadir filtro». Los conteos
+    // esperan a que estén todos: contar con parte de los filtros da un número que no
+    // es el de la cola.
     this.olvidarFiltros();
+    this.esperandoGuardados = true;
+    this.calculando = true;
     this.idInquilinoSel = c.idInquilino ?? 0;
     this.idCarteraSel = c.idCartera ?? 0;
     if (c.idSubcartera) this.cargarCampos(c.idSubcartera);
@@ -2532,17 +2535,25 @@ export class BotVozComponent implements OnInit, OnDestroy {
         for (const x of f) {
           if (x.selectedValues) {
             this.marcados[x.fieldCode] = new Set(this.valoresDe(x.selectedValues));
+            this.cargarValores({ codigo: x.fieldCode, etiqueta: this.etiquetaProvisional(x.fieldCode), tipo: 'TEXTO' });
             continue;
           }
           // Los de rango no llevan valores marcados: van con sus extremos.
           const desde = x.minDate ?? (x.minValue != null ? String(+x.minValue) : '');
           const hasta = x.maxDate ?? (x.maxValue != null ? String(+x.maxValue) : '');
-          if (desde || hasta) this.rangosGuardados[x.fieldCode] = { desde, hasta };
+          if (!desde && !hasta) continue;
+          this.agregados.push({ codigo: x.fieldCode, etiqueta: this.etiquetaProvisional(x.fieldCode),
+                                tipo: x.dataType === 'FECHA' ? 'FECHA' : 'NUMERO', valores: [] });
+          this.rangos[x.fieldCode] = { desde, hasta };
         }
-        this.pintarFiltrosGuardados();
-        this.recalcular();
+        this.completarConCatalogo();
+        this.alTenerGuardados();
       },
-      error: () => this.flash('No se pudieron cargar los filtros', true),
+      error: () => {
+        this.esperandoGuardados = false;
+        this.recalcular();
+        this.flash('No se pudieron cargar los filtros', true);
+      },
     });
     this.modalCola = true;
   }
@@ -3050,7 +3061,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.campos = [];
     this.agregados = [];
     this.rangos = {};
-    this.rangosGuardados = {};
     this.campoAAgregar = '';
     this.marcados = {};
     this.enCurso.clear();
@@ -3059,6 +3069,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.entran = undefined;
     this.errorPreview = '';
     this.conteoRango = {};
+    this.esperandoGuardados = false;
+    this.cambiosEdicion = undefined;
     clearTimeout(this.timerPreview);
   }
 
@@ -3088,6 +3100,21 @@ export class BotVozComponent implements OnInit, OnDestroy {
   calculando = false;
   errorPreview = '';
   private timerPreview?: any;
+  private seqPreview = 0;
+  /** Editando una cola ya armada: lo que cambia frente a lo que tiene. */
+  cambiosEdicion?: { enCola: number; suman: number; salen: number; llamados: number };
+
+  /** El complemento del pie al editar: qué se suma, qué sale y cuántos ya se llamaron. */
+  get detalleEdicion(): string {
+    const c = this.cambiosEdicion;
+    if (!c || !c.enCola) return '';
+    const partes: string[] = [];
+    if (!c.suman && !c.salen) partes.push('ya están en la cola');
+    if (c.suman) partes.push(`al armar se suman ${this.miles(c.suman)}`);
+    if (c.salen) partes.push(`${this.miles(c.salen)} por marcar salen de la cola al guardar`);
+    if (c.llamados) partes.push(`${this.miles(c.llamados)} ya llamados`);
+    return partes.join(' · ');
+  }
 
   /** Carga los campos de la subcartera elegida. Idempotente: no recarga la misma. */
   private cargarCampos(idSubcartera?: number): void {
@@ -3105,7 +3132,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
         if (this.camposDe !== idSubcartera) return;
         this.campos = cs || [];
         this.cargandoCampos = false;
-        this.pintarFiltrosGuardados();
+        this.completarConCatalogo();
       },
       error: () => {
         if (this.camposDe !== idSubcartera) return;
@@ -3116,30 +3143,43 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Deja abiertos los campos que ya tenían filtro guardado.
-   *
-   * Hacen falta las dos cosas y llegan en el orden que quieran: el catálogo dice cómo
-   * se llama el campo, los filtros dicen cuáles estaban puestos. La que llegue segunda
-   * es la que acaba pintando.
+   * Los filtros guardados se pintan con un nombre provisional; cuando llega el
+   * catálogo toman su nombre y, los de rango, los extremos de la cartera.
    */
-  private pintarFiltrosGuardados(): void {
-    if (this.cargandoCampos || !this.campos.length) return;
-    for (const codigo of Object.keys(this.marcados)) {
-      if (this.agregados.some((a) => a.codigo === codigo)) continue;
-      const campo = this.campos.find((c) => c.codigo === codigo);
-      if (campo) this.cargarValores(campo);
+  private completarConCatalogo(): void {
+    if (!this.campos.length) return;
+    for (const a of this.agregados) {
+      const campo = this.campos.find((c) => c.codigo === a.codigo);
+      if (!campo) continue;
+      a.etiqueta = campo.etiqueta;
+      a.grupo = campo.grupo;
+      if (this.esRango(a)) { a.minimo = campo.minimo; a.maximo = campo.maximo; }
     }
-    let conRango = false;
-    for (const [codigo, r] of Object.entries(this.rangosGuardados)) {
-      if (this.agregados.some((a) => a.codigo === codigo)) continue;
-      const campo = this.campos.find((c) => c.codigo === codigo);
-      if (!campo || !this.esRango(campo)) continue;
-      this.agregados.push({ ...campo, valores: [] });
-      this.rangos[codigo] = { ...r };
-      conRango = true;
-    }
-    this.rangosGuardados = {};
-    if (conRango) this.recalcular();
+  }
+
+  /** «tipo_cartera» → «Tipo cartera», como lo nombra el catálogo, mientras este llega. */
+  private etiquetaProvisional(codigo: string): string {
+    const contacto: Record<string, string> = {
+      __contacto_ultimo: 'Contacto · último estado',
+      __contacto_mes: 'Contacto · mejor del mes',
+      __contacto_historico: 'Contacto · mejor histórico',
+    };
+    if (contacto[codigo]) return contacto[codigo];
+    const s = codigo.replace(/_/g, ' ').trim();
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : codigo;
+  }
+
+  /** True mientras se pintan los filtros de la cola que se edita: hasta tenerlos todos no se cuenta. */
+  private esperandoGuardados = false;
+
+  /** Cuando ya está pintado todo lo guardado, se cuenta una sola vez. */
+  private alTenerGuardados(): void {
+    if (!this.esperandoGuardados) return;
+    const faltan = Object.keys(this.marcados).some((k) => !this.agregados.some((a) => a.codigo === k))
+                || this.enCurso.size > 0;
+    if (faltan) return;
+    this.esperandoGuardados = false;
+    this.recalcular();
   }
 
   /** Los que aún no están puestos: añadir dos veces el mismo campo no significa nada. */
@@ -3187,8 +3227,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** Desde-hasta de cada filtro numérico o de fecha, por código de campo. */
   rangos: Record<string, { desde: string; hasta: string }> = {};
-  /** Rangos de la cola que se edita, a la espera del catálogo de campos para pintarse. */
-  private rangosGuardados: Record<string, { desde: string; hasta: string }> = {};
 
   /** True si ese campo se filtra por rango y no marcando valores. */
   esRango(campo: any): boolean {
@@ -3197,7 +3235,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** El tipo que entiende el backend para ese campo. */
   private tipoDe(codigo: string): string {
-    return this.campos.find((c) => c.codigo === codigo)?.tipo || 'TEXTO';
+    return this.agregados.find((a) => a.codigo === codigo)?.tipo
+        || this.campos.find((c) => c.codigo === codigo)?.tipo || 'TEXTO';
   }
 
   cambiarRango(codigo: string, extremo: 'desde' | 'hasta', valor: string): void {
@@ -3232,12 +3271,17 @@ export class BotVozComponent implements OnInit, OnDestroy {
         // Este conteo es sobre toda la subcartera, sin el objetivo; el bueno llega con
         // la cascada medio segundo después. Mostrarlo hacía saltar el número.
         this.agregados.push({ ...campo, valores: (vs || []).map((v: any) => ({ ...v, n: null })) });
-        this.recontarValores();
+        this.completarConCatalogo();
+        if (this.esperandoGuardados) this.alTenerGuardados();
+        else this.recontarValores();
       },
       error: () => {
         this.enCurso.delete(campo.codigo);
         this.cargandoValores = this.enCurso.size > 0;
         if (this.camposDe !== sub) return;
+        // Sin sus valores ese filtro no se puede pintar: se cuenta sin esperarlo.
+        delete this.marcados[campo.codigo];
+        this.alTenerGuardados();
         this.flash(`No se pudieron leer los valores de ${campo.etiqueta}`, true);
       },
     });
@@ -3280,6 +3324,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * importa el último. Lo llaman los objetivos, el ritmo y cada casilla de filtro.
    */
   recalcular(): void {
+    // Editando, hasta tener todos los filtros guardados no se cuenta nada.
+    if (this.esperandoGuardados) { this.calculando = true; return; }
     this.recontarValores();
     this.errorPreview = '';
     clearTimeout(this.timerPreview);
@@ -3292,6 +3338,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     }
     // El número anterior se queda, atenuado, hasta que llega el nuevo.
     this.calculando = true;
+    const seq = ++this.seqPreview;
     this.timerPreview = setTimeout(() => {
       this.svc.preview(sub, {
         idCola: this.editandoCola ?? null,
@@ -3309,19 +3356,29 @@ export class BotVozComponent implements OnInit, OnDestroy {
         filtros: this.filtrosDeLoMarcado(),
       }).subscribe({
         next: (r) => {
+          // Una respuesta de un cálculo anterior no pisa la del último.
+          if (seq !== this.seqPreview) return;
           this.calculando = false;
           // El backend puede devolver un motivo en vez de un numero (subcartera sin
           // campos, filtro imposible). Se ensena tal cual como aviso, no como error de
           // la aplicacion.
           if (r?.error) { this.errorPreview = r.error; return; }
           this.entran = r.entran ?? 0;
+          this.cambiosEdicion = this.editandoCola && r.enCola != null
+            ? { enCola: r.enCola, suman: r.suman ?? 0, salen: r.salen ?? 0, llamados: r.llamados ?? 0 }
+            : undefined;
         },
-        error: () => { this.calculando = false; this.errorPreview = 'No se pudo calcular'; },
+        error: () => {
+          if (seq !== this.seqPreview) return;
+          this.calculando = false;
+          this.errorPreview = 'No se pudo calcular';
+        },
       });
     }, 500);
   }
 
   private timerValores?: any;
+  private seqValores = 0;
 
   /** Cuántos entran con cada alcance de productos, dentro del objetivo elegido. */
   conteoProductos?: { TODOS: number; UNO: number; VARIOS: number };
@@ -3339,6 +3396,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
   contandoValores = false;
 
   private recontarValores(): void {
+    if (this.esperandoGuardados) return;
     clearTimeout(this.timerValores);
     const sub = this.camposDe;
     if (!sub || !this.idInquilinoSel || !this.idCarteraSel) return;
@@ -3346,6 +3404,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     const rangos = this.agregados.filter((a) => this.esRango(a)).map((a) => a.codigo);
     if (!contar.length && !rangos.length && !this.porProducto) { this.contandoValores = false; return; }
     this.contandoValores = true;
+    const seq = ++this.seqValores;
     this.timerValores = setTimeout(() => {
       this.svc.getValoresEnCascada(sub, {
         idCola: this.editandoCola ?? null,
@@ -3362,6 +3421,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       }).subscribe({
         next: (r) => {
           if (this.camposDe !== sub) return;                     // llegó tarde: otra subcartera
+          if (seq !== this.seqValores) return;                   // llegó tarde: hubo otro cálculo
           this.contandoValores = false;
           this.conteoProductos = r?.productos;
           this.conteoRango = r?.rangos || {};
@@ -3371,7 +3431,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
             if (actual) actual.valores = actual.valores.map((v: any) => ({ ...v, n: n.get(String(v.valor)) ?? 0 }));
           }
         },
-        error: () => { if (this.camposDe === sub) this.contandoValores = false; },
+        error: () => { if (this.camposDe === sub && seq === this.seqValores) this.contandoValores = false; },
       });
     }, 500);
   }
