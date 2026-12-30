@@ -669,7 +669,7 @@
                   </div>
                 }
                 <div class="cola-pie">
-                  <span>@if (totalDe(c)) {{{ enLineaDe(c) ? enLineaDe(c) + ' en línea · ' : '' }}{{ miles(pendientesDe(c)) }} teléfonos por marcar · {{ miles(clientesDe(c)) }} clientes} @else {{{ c.ultimaArmadaAt ? 'No quedó nadie por marcar' : 'Sin armar todavía' }}}</span>
+                  <span>@if (totalDe(c)) {{{ enLineaDe(c) ? enLineaDe(c) + ' en línea · ' : '' }}{{ miles(pendientesDe(c)) }} teléfonos por marcar · {{ miles(clientesDe(c)) }} clientes} @else {{{ !c.ultimaArmadaAt ? 'Sin armar todavía' : contada(c) ? 'No quedó nadie por marcar' : 'Contando…' }}}</span>
                   <button type="button" class="lnk" (click)="verDetalle(c)">Ver clientes<lucide-angular name="chevron-right" [size]="14" class="block"></lucide-angular></button>
                 </div>
               </div>

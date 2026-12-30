@@ -621,6 +621,16 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   contadores: Record<number, { pendientes: number; enLlamada: number;
                                completadas: number; descartadas: number; total: number; clientes: number }> = {};
+  private contandoColas = false;
+  /** Se pidió contar mientras había otra cuenta en curso: se repite al volver. */
+  private recontarColas = false;
+  /** Las colas de la página que ya se mandaron a contar. */
+  private paginaContada = '';
+
+  /** Si ya hay cuenta de esa cola. Sin ella no se puede decir que no le quede nadie. */
+  contada(c: BotCola): boolean {
+    return c.id != null && this.contadores[c.id] != null;
+  }
 
   loadingCola = false;
   errorCola = false;
@@ -656,9 +666,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
     this.cargarColas();
     this.cargarTonos();
     this.cargarConfig();
-    // Los contadores alimentan el indicador de la cabecera y el "por marcar" de cada
-    // tarjeta. Antes eso salia de traerse la cola del dia entera y contarla aqui.
-    this.cargarContadores();
+    // Los contadores alimentan el "por marcar" de cada tarjeta; se piden al llegar
+    // las colas, porque se cuentan solo las que se ven.
     this.refresco = setInterval(() => this.refrescar(), this.REFRESCO_MS);
   }
 
@@ -687,7 +696,6 @@ export class BotVozComponent implements OnInit, OnDestroy {
    */
   private refrescar(): void {
     this.cargarColas();
-    this.cargarContadores();
     if (this.vista === 'llamadas') this.cargarSesiones(true);
   }
 
@@ -1702,7 +1710,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   /** Las colas de la pagina que se ve, ya filtradas. Vienen de la mas nueva a la mas vieja. */
   get colasPagina(): BotCola[] {
-    return this.pagina(this.colasVisibles, this.paginaColas, (n) => (this.paginaColas = n), this.tamColas);
+    const filas = this.pagina(this.colasVisibles, this.paginaColas, (n) => (this.paginaColas = n), this.tamColas);
+    // Otra página, otra búsqueda u otro filtro: se cuentan ya, sin esperar al refresco
+    // de cinco segundos. Se detecta aquí porque son muchos los sitios que la cambian.
+    const clave = filas.map((c) => c.id).join(',');
+    if (clave !== this.paginaContada) {
+      this.paginaContada = clave;
+      setTimeout(() => this.cargarContadores());
+    }
+    return filas;
   }
 
   // ----- Descartes: por que un cliente no entro en la cola -----
@@ -1777,7 +1793,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
     // Las filas de una cola NO se piden al volver: se piden por `idCola` y solo cuando
     // se abre su detalle. Pedirlas aqui seria bajarse las de todas las colas para
     // pintar una lista de tarjetas que ya lleva sus numeros en `contadores`.
-    if (t === 'colas') { this.cargarColas(); this.cargarTonos(); this.cargarContadores(); }
+    if (t === 'colas') { this.cargarColas(); this.cargarTonos(); }
     if (t === 'tonos') this.cargarTonos();
     if (t === 'reglas') { this.cargarReglas(); this.cargarProveedoresReglas(); }
   }
@@ -1902,7 +1918,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
   cargarColas(): void {
     this.svc.getColas().subscribe({
       // Llegan ordenadas del backend: las que estan discando arriba y luego la ultima creada.
-      next: (c) => { this.colas = c; this.componerOpcionesCartera(); this.refrescarColasFiltro(); },
+      next: (c) => {
+        this.colas = c;
+        this.componerOpcionesCartera();
+        this.cargarContadores();
+        // El histórico de colas recorre todas las sesiones: se pide una vez y al cambiar
+        // de día o de cartera, no en cada refresco.
+        if (!this.colasFiltroPedidas) { this.colasFiltroPedidas = true; this.refrescarColasFiltro(); }
+        else this.componerColasFiltro();
+      },
       error: () => this.flash('No se pudieron cargar las colas', true),
     });
     this.cargarPlantillas();
@@ -1910,6 +1934,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   plantillas: BotCola[] = [];
   generandoPlantilla?: number;
+  private colasFiltroPedidas = false;
 
   cargarPlantillas(): void {
     this.svc.getPlantillas().subscribe({
@@ -1986,10 +2011,25 @@ export class BotVozComponent implements OnInit, OnDestroy {
    * cola se quedo sin trabajo, que es justo lo que dispara "Finalizada".
    */
   cargarContadores(): void {
-    this.svc.getContadores().subscribe({
+    // Uno a la vez: si el anterior no ha vuelto, otro igual solo se le suma en la base.
+    // Se apunta y se repite al volver, para no perder el de una página nueva.
+    if (this.contandoColas) { this.recontarColas = true; return; }
+    // Solo las que se ven, las que están marcando (su estado depende de lo pendiente)
+    // y la del detalle.
+    const ids = new Set<number>();
+    for (const c of [...this.colasPagina, ...this.colas.filter((x) => x.estaDiscando)]) if (c.id != null) ids.add(c.id);
+    const det = this.colaEnDetalle?.id;
+    if (det != null) ids.add(det);
+    if (!ids.size) return;
+    this.contandoColas = true;
+    this.svc.getContadores([...ids]).subscribe({
       next: (filas) => {
-        const m: Record<number, { pendientes: number; enLlamada: number;
-                                  completadas: number; descartadas: number; total: number; clientes: number }> = {};
+        this.contandoColas = false;
+        if (this.recontarColas) { this.recontarColas = false; setTimeout(() => this.cargarContadores()); }
+        // Se suman a los que ya había: las de otras páginas conservan su última cuenta.
+        const m = { ...this.contadores };
+        // Una cola pedida que no vuelve no tiene filas: cero, no «sin contar».
+        for (const id of ids) m[id] = { pendientes: 0, enLlamada: 0, completadas: 0, descartadas: 0, total: 0, clientes: 0 };
         for (const f of filas) {
           m[f.idCola] = { pendientes: f.pendientes, enLlamada: f.enLlamada,
                           completadas: f.completadas, descartadas: f.descartadas, total: f.total,
@@ -1997,7 +2037,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
         }
         this.contadores = m;
       },
-      error: () => { /* se queda la ultima foto buena */ },
+      error: () => { this.contandoColas = false; this.recontarColas = false; /* se queda la ultima foto buena */ },
     });
   }
 
@@ -2676,7 +2716,7 @@ export class BotVozComponent implements OnInit, OnDestroy {
       return { texto: 'Fuera de horario', clase: 'st-espera',
                ayuda: this.porQueFueraDeHorario(c) };
     }
-    if (this.pendientesDe(c) === 0) {
+    if (this.contada(c) && this.pendientesDe(c) === 0) {
       return { texto: 'Cola agotada', clase: 'st-espera',
                ayuda: 'No quedan clientes por marcar hoy. Vuelve a armarla.' };
     }
