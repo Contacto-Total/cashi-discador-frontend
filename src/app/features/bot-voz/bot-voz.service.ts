@@ -543,7 +543,8 @@ export class BotVozService {
     maxDiasVencida?: number | null;
     filtroProductos?: 'UNO' | 'VARIOS' | null;
     filtros: BotColaFiltro[];
-  }): Observable<{ entran?: number; candidatos?: number; error?: string }> {
+  }): Observable<{ entran?: number; candidatos?: number; error?: string;
+                   enCola?: number; suman?: number; salen?: number; llamados?: number }> {
     return this.http.post<any>(`${this.apiUrl}/subcarteras/${idSubcartera}/preview`, req);
   }
 

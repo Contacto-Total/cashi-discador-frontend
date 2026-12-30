@@ -1294,7 +1294,7 @@
         @if (errorPreview && !calculando) {
           {{ errorPreview }}
         } @else if (entran !== undefined) {
-          <b class="text-[.9375rem] font-bold text-foreground tabular-nums transition-opacity duration-150" [class.opacity-35]="calculando">{{ miles(entran) }}</b> {{ entran === 1 ? 'cliente entra' : 'clientes entran' }}
+          <b class="text-[.9375rem] font-bold text-foreground tabular-nums transition-opacity duration-150" [class.opacity-35]="calculando">{{ miles(entran) }}</b> {{ entran === 1 ? 'cliente entra' : 'clientes entran' }}@if (detalleEdicion) {<span class="transition-opacity duration-150" [class.opacity-35]="calculando"> · {{ detalleEdicion }}</span>}
         } @else {
           Contando…
         }
