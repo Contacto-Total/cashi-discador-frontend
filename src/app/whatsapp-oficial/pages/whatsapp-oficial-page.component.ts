@@ -43,47 +43,50 @@ function normalizarPalabra(s: string): string {
       background-size: 170px 170px;
       background-repeat: repeat;
     }
+    :host-context(.dark) .fondo-cashi {
+      background-color: #0b141a;
+    }
   `],
   template: `
-    <main class="h-screen min-h-0 overflow-hidden bg-slate-100 text-slate-950">
+    <main class="h-screen min-h-0 overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-950 dark:text-white">
       <section class="grid h-full min-h-0 grid-cols-1 sm:grid-cols-[minmax(300px,30%)_minmax(0,1fr)] lg:grid-cols-[minmax(280px,22%)_minmax(0,1fr)_minmax(300px,26%)]">
 
-        <aside class="flex h-full min-h-0 flex-col overflow-hidden border-r border-slate-200 bg-white">
-          <header class="border-b border-slate-200 p-3">
+        <aside class="flex h-full min-h-0 flex-col overflow-hidden border-r border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+          <header class="border-b border-slate-200 dark:border-slate-700 p-3">
             <div class="flex items-center justify-between gap-3">
               <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-600">WhatsApp oficial</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-600 dark:text-emerald-400">WhatsApp oficial</p>
                 @if (estado(); as e) {
-                  <p class="mt-0.5 text-[11px] text-slate-500">
+                  <p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <span class="mr-1 inline-block size-2 rounded-full" [class.bg-emerald-500]="e.habilitado" [class.bg-rose-500]="!e.habilitado"></span>
                     {{ e.habilitado ? 'Conectado a Meta' : 'Deshabilitado' }}
                   </p>
                 }
               </div>
               <button type="button"
-                class="grid size-9 shrink-0 place-items-center rounded-full border border-slate-300 text-slate-600 transition hover:border-emerald-500 hover:text-emerald-700"
+                class="grid size-9 shrink-0 place-items-center rounded-full border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 transition hover:border-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-400"
                 title="Actualizar" aria-label="Actualizar" (click)="refrescar()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" [class.animate-spin]="cargando()"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
               </button>
             </div>
             <label class="mt-3 block">
               <span class="sr-only">Buscar chat</span>
-              <input class="w-full rounded-full border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              <input class="w-full rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2 text-sm text-slate-900 dark:text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:focus:ring-emerald-900"
                 type="search" placeholder="Buscar chat" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
             </label>
             <form class="mt-2 flex gap-2" (ngSubmit)="abrirNuevo()">
-              <input class="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs text-slate-900 outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              <input class="min-w-0 flex-1 rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2 text-xs text-slate-900 dark:text-white outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:focus:ring-emerald-900"
                 name="nuevo" placeholder="Nuevo chat: número con 51 o ID de Meta" [ngModel]="nuevoContacto()" (ngModelChange)="nuevoContacto.set($event)" />
-              <button type="submit" class="shrink-0 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-300" [disabled]="!nuevoContacto().trim()">Abrir</button>
+              <button type="submit" class="shrink-0 rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700" [disabled]="!nuevoContacto().trim()">Abrir</button>
             </form>
             @if (supervisa()) {
               <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-medium">
                 @for (b of bandejas; track b.id) {
                   <button type="button" class="rounded-full px-3 py-1 ring-1 transition"
-                    [class]="bandeja() === b.id && !asesoraFiltro() ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white text-slate-600 ring-slate-300 hover:ring-emerald-500'"
+                    [class]="bandeja() === b.id && !asesoraFiltro() ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-slate-300 dark:ring-slate-600 hover:ring-emerald-500'"
                     (click)="cambiarBandeja(b.id)">{{ b.etiqueta }}@if (contarBandeja(b.id); as n) { <span class="ml-1 font-bold">{{ n }}</span> }</button>
                 }
-                <select class="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-700 outline-none focus:border-emerald-500"
+                <select class="min-w-0 flex-1 rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-emerald-500"
                   aria-label="Chats por asesora" [ngModel]="asesoraFiltro()" (ngModelChange)="filtrarAsesora($event)">
                   <option value="">Todas las asesoras</option>
                   @for (a of asesoras(); track a.usuario) {
@@ -96,26 +99,26 @@ function normalizarPalabra(s: string): string {
 
           <section class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             @if (!chatsFiltrados().length) {
-              <div class="flex h-full flex-col items-center justify-center px-8 text-center text-slate-500">
-                <div class="grid size-14 place-items-center rounded-full bg-slate-100 text-2xl">#</div>
-                <p class="mt-4 font-semibold text-slate-900">Sin conversaciones</p>
+              <div class="flex h-full flex-col items-center justify-center px-8 text-center text-slate-500 dark:text-slate-400">
+                <div class="grid size-14 place-items-center rounded-full bg-slate-100 dark:bg-slate-800 text-2xl">#</div>
+                <p class="mt-4 font-semibold text-slate-900 dark:text-white">Sin conversaciones</p>
                 <p class="mt-2 text-sm">{{ supervisa() ? 'Cuando un cliente escriba al número oficial, aparecerá aquí.' : 'Aquí aparecerán los chats que tu supervisor te asigne.' }}</p>
               </div>
             } @else {
               @for (chat of chatsFiltrados(); track clave(chat)) {
                 <button type="button"
-                  class="flex w-full items-center gap-3 border-b border-slate-100 px-3 py-3 text-left transition hover:bg-slate-50"
-                  [class.bg-emerald-50]="clave(chat) === seleccion()"
+                  class="flex w-full items-center gap-3 border-b border-slate-100 dark:border-slate-800 px-3 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800"
+                  [class.bg-emerald-50]="clave(chat) === seleccion()" [class.dark:bg-slate-800]="clave(chat) === seleccion()"
                   (click)="seleccionar(clave(chat))">
                   <div class="grid size-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-cyan-500 text-sm font-bold text-slate-950">{{ iniciales(chat) }}</div>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-start justify-between gap-2">
-                      <p class="truncate text-sm font-semibold text-slate-950">{{ titulo(chat) }}</p>
-                      <time class="shrink-0 text-xs font-medium text-slate-500">{{ chat.fechaCreacion | date: 'dd/MM HH:mm' }}</time>
+                      <p class="truncate text-sm font-semibold text-slate-950 dark:text-white">{{ titulo(chat) }}</p>
+                      <time class="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{{ chat.fechaCreacion | date: 'dd/MM HH:mm' }}</time>
                     </div>
                     <div class="mt-1 flex items-center justify-between gap-2">
-                      <p class="min-w-0 flex-1 truncate text-sm text-slate-600" [class.font-semibold]="avisos.pendientes()[clave(chat)]" [class.text-slate-900]="avisos.pendientes()[clave(chat)]">
-                        @if (chat.direccion === 'SALIENTE') { <span class="font-medium text-emerald-700">Tú: </span> }
+                      <p class="min-w-0 flex-1 truncate text-sm text-slate-600 dark:text-slate-300" [class.font-semibold]="avisos.pendientes()[clave(chat)]" [class.text-slate-900]="avisos.pendientes()[clave(chat)]" [class.dark:text-white]="avisos.pendientes()[clave(chat)]">
+                        @if (chat.direccion === 'SALIENTE') { <span class="font-medium text-emerald-700 dark:text-emerald-400">Tú: </span> }
                         {{ vistaPrevia(chat) }}
                       </p>
                       @if (avisos.pendientes()[clave(chat)]; as n) {
@@ -132,48 +135,48 @@ function normalizarPalabra(s: string): string {
           </section>
         </aside>
 
-        <section class="hidden h-full min-h-0 flex-col overflow-hidden bg-white sm:flex">
+        <section class="hidden h-full min-h-0 flex-col overflow-hidden bg-white dark:bg-slate-900 sm:flex">
           @if (seleccion(); as sel) {
-            <header class="relative flex items-center gap-3 border-b border-slate-200 bg-[#f0f2f5] px-4 py-2.5">
+            <header class="relative flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 bg-[#f0f2f5] dark:bg-slate-900 px-4 py-2.5">
               <div class="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-cyan-500 text-sm font-bold text-slate-950">{{ inicialesClave() }}</div>
               <div class="min-w-0 flex-1">
-                <h2 class="truncate text-[15px] font-semibold text-slate-950">{{ tituloSeleccion() }}</h2>
-                <p class="truncate text-xs text-slate-500">{{ subtituloSeleccion() }}</p>
+                <h2 class="truncate text-[15px] font-semibold text-slate-950 dark:text-white">{{ tituloSeleccion() }}</h2>
+                <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ subtituloSeleccion() }}</p>
               </div>
               @if (enBaja()) {
-                <span class="rounded-md bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700">No quiere mensajes</span>
+                <span class="rounded-md bg-rose-100 dark:bg-rose-900/40 px-3 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300">No quiere mensajes</span>
               }
               @if (supervisa()) {
                 <div class="flex items-center gap-1.5">
-                  <select class="max-w-48 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500"
+                  <select class="max-w-48 rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-emerald-500"
                     aria-label="Asignar a una asesora" [ngModel]="asignarA()" (ngModelChange)="asignarA.set($event)">
                     <option value="">{{ etiquetaAsignacion(infoSeleccion()) || 'Elegir asesora' }}</option>
                     @for (a of asesoras(); track a.usuario) {
                       <option [value]="a.usuario">{{ a.nombre }}</option>
                     }
                   </select>
-                  <button type="button" class="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300"
+                  <button type="button" class="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
                     [disabled]="!asignarA() || asignando()" (click)="asignarChat()">{{ infoSeleccion()?.estado === 'ASIGNADO' ? 'Reasignar' : 'Asignar' }}</button>
                 </div>
               }
-              <button type="button" class="relative grid size-10 place-items-center rounded-full text-slate-600 transition hover:bg-slate-200" title="Quién está viendo este chat" aria-label="Quién está viendo este chat" (click)="verEspectadores.set(!verEspectadores())">
+              <button type="button" class="relative grid size-10 place-items-center rounded-full text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700" title="Quién está viendo este chat" aria-label="Quién está viendo este chat" (click)="verEspectadores.set(!verEspectadores())">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                 @if (espectadores().length) {
                   <span class="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">{{ espectadores().length }}</span>
                 }
               </button>
-              <button type="button" class="grid size-10 place-items-center rounded-full text-slate-600 transition hover:bg-slate-200" title="Llamar" aria-label="Llamar" (click)="llamar()">
+              <button type="button" class="grid size-10 place-items-center rounded-full text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700" title="Llamar" aria-label="Llamar" (click)="llamar()">
                 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>
               </button>
               @if (verEspectadores()) {
-                <div class="absolute right-16 top-14 z-20 w-64 rounded-xl bg-white p-3 text-sm shadow-xl ring-1 ring-slate-200">
-                  <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Viendo este chat</p>
+                <div class="absolute right-16 top-14 z-20 w-64 rounded-xl bg-white dark:bg-slate-900 p-3 text-sm shadow-xl ring-1 ring-slate-200 dark:ring-slate-700">
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-400">Viendo este chat</p>
                   @for (e of espectadores(); track e.usuario) {
-                    <p class="mt-2 flex items-center gap-2 text-slate-800">
-                      <span class="size-2 rounded-full bg-emerald-500"></span>{{ e.nombre }}@if (e.usuario === usuarioActual()) { <span class="text-xs text-slate-400">(tú)</span> }
+                    <p class="mt-2 flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                      <span class="size-2 rounded-full bg-emerald-500"></span>{{ e.nombre }}@if (e.usuario === usuarioActual()) { <span class="text-xs text-slate-400 dark:text-slate-400">(tú)</span> }
                     </p>
                   } @empty {
-                    <p class="mt-2 text-xs text-slate-500">Nadie más lo está viendo.</p>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Nadie más lo está viendo.</p>
                   }
                 </div>
               }
@@ -181,8 +184,8 @@ function normalizarPalabra(s: string): string {
 
             <div #panel class="fondo-cashi min-h-0 flex-1 overflow-y-auto px-[6%] py-4">
               @if (!mensajes().length) {
-                <div class="flex h-full flex-col items-center justify-center text-center text-slate-500">
-                  <p class="font-semibold text-slate-900">Sin mensajes</p>
+                <div class="flex h-full flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400">
+                  <p class="font-semibold text-slate-900 dark:text-white">Sin mensajes</p>
                   <p class="mt-1 text-sm">Todavía no hay historial para esta conversación.</p>
                 </div>
               } @else {
@@ -190,40 +193,40 @@ function normalizarPalabra(s: string): string {
                   @for (m of mensajes(); track m.id) {
                     <article class="flex" [class.justify-end]="m.direccion === 'SALIENTE'" [class.justify-start]="m.direccion === 'ENTRANTE'">
                       <div class="max-w-[75%] rounded-lg px-3 py-2 text-sm shadow-sm"
-                        [class]="m.direccion === 'SALIENTE' ? 'bg-[#d9fdd3]' : 'bg-white'">
-                        @if (m.plantilla) { <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Plantilla · {{ m.plantilla }}</p> }
+                        [class]="m.direccion === 'SALIENTE' ? 'bg-[#d9fdd3] dark:bg-emerald-900' : 'bg-white dark:bg-slate-900'">
+                        @if (m.plantilla) { <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Plantilla · {{ m.plantilla }}</p> }
                         @if (m.mediaId) {
                           @if (esImagen(m) && archivos()[m.id]) {
                             <img [src]="archivos()[m.id]" alt="Imagen recibida" class="mb-1 max-h-72 max-w-full cursor-zoom-in rounded-md" (click)="imagenAmpliada.set(archivos()[m.id])" />
                           } @else if (esImagen(m)) {
-                            <p class="text-xs text-slate-500">Cargando imagen...</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Cargando imagen...</p>
                           } @else if (m.tipo === 'AUDIO' && archivos()[m.id]) {
                             <audio controls [src]="archivos()[m.id]" class="mb-1 h-10 w-64 max-w-full"></audio>
                           } @else if (m.tipo === 'VIDEO' && archivos()[m.id]) {
                             <video controls [src]="archivos()[m.id]" class="mb-1 max-h-72 max-w-full rounded-md"></video>
                           } @else if (archivos()[m.id]) {
-                            <a [href]="archivos()[m.id]" target="_blank" [attr.download]="m.contenido || 'archivo'" class="mb-1 flex items-center gap-2 rounded-md bg-black/5 px-3 py-2 text-xs font-semibold text-emerald-800">
+                            <a [href]="archivos()[m.id]" target="_blank" [attr.download]="m.contenido || 'archivo'" class="mb-1 flex items-center gap-2 rounded-md bg-black/5 dark:bg-white/10 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>
                               Descargar {{ m.tipo === 'DOCUMENT' ? 'documento' : m.tipo.toLowerCase() }}
                             </a>
                           } @else {
-                            <p class="text-xs text-slate-500">Cargando {{ m.tipo.toLowerCase() }}...</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Cargando {{ m.tipo.toLowerCase() }}...</p>
                           }
                         }
                         @if ((m.contenido && m.tipo !== 'DOCUMENT') || !m.mediaId) {
-                          <p class="whitespace-pre-wrap break-words text-slate-900">{{ m.contenido || ('[' + m.tipo.toLowerCase() + ']') }}</p>
+                          <p class="whitespace-pre-wrap break-words text-slate-900 dark:text-white">{{ m.contenido || ('[' + m.tipo.toLowerCase() + ']') }}</p>
                         }
-                        <p class="mt-1 flex items-center justify-end gap-1 text-[11px] text-slate-500">
+                        <p class="mt-1 flex items-center justify-end gap-1 text-[11px] text-slate-500 dark:text-slate-400">
                           @if (m.usuario) { <span>{{ m.usuario }} ·</span> }
                           <span>{{ m.fechaCreacion | date: 'HH:mm' }}</span>
-                          <button type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700" title="Detalle del mensaje" aria-label="Detalle del mensaje" (click)="abrirDetalle(m)">
+                          <button type="button" class="rounded-full p-0.5 text-slate-400 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200" title="Detalle del mensaje" aria-label="Detalle del mensaje" (click)="abrirDetalle(m)">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
                           </button>
                           @if (m.direccion === 'SALIENTE') {
-                            <span [class.text-sky-600]="m.estado === 'LEIDO'" [class.text-rose-600]="m.estado === 'FALLIDO'" [title]="m.detalleError || m.estado">{{ marca(m) }}</span>
+                            <span [class.text-sky-600]="m.estado === 'LEIDO'" [class.dark:text-sky-400]="m.estado === 'LEIDO'" [class.text-rose-600]="m.estado === 'FALLIDO'" [class.dark:text-rose-400]="m.estado === 'FALLIDO'" [title]="m.detalleError || m.estado">{{ marca(m) }}</span>
                           }
                         </p>
-                        @if (m.estado === 'FALLIDO' && m.detalleError) { <p class="mt-1 text-[11px] text-rose-600">{{ m.detalleError }}</p> }
+                        @if (m.estado === 'FALLIDO' && m.detalleError) { <p class="mt-1 text-[11px] text-rose-600 dark:text-rose-400">{{ m.detalleError }}</p> }
                       </div>
                     </article>
                   }
@@ -231,60 +234,60 @@ function normalizarPalabra(s: string): string {
               }
             </div>
 
-            <footer class="space-y-2 border-t border-slate-200 bg-[#f0f2f5] p-3">
+            <footer class="space-y-2 border-t border-slate-200 dark:border-slate-700 bg-[#f0f2f5] dark:bg-slate-900 p-3">
               <div class="flex items-center justify-between gap-2 text-xs">
                 @if (ventanaAbierta()) {
-                  <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                  <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 font-semibold text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-200 dark:ring-emerald-800">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                     Ventana 24 h · {{ ventanaRestante() }}
                   </span>
                 } @else {
-                  <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 font-semibold text-amber-800 ring-1 ring-amber-200">
+                  <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/30 px-3 py-1 font-semibold text-amber-800 dark:text-amber-300 ring-1 ring-amber-200 dark:ring-amber-800">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
                     Ventana 24 h cerrada · solo plantillas
                   </span>
                 }
               </div>
               @if (adjunto(); as f) {
-                <div class="flex items-center gap-3 rounded-xl bg-white px-3 py-2 ring-1 ring-slate-200">
+                <div class="flex items-center gap-3 rounded-xl bg-white dark:bg-slate-900 px-3 py-2 ring-1 ring-slate-200 dark:ring-slate-700">
                   @if (adjuntoVista()) { <img [src]="adjuntoVista()" alt="" class="size-12 rounded-md object-cover" /> }
                   <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-semibold text-slate-900">{{ f.name }}</p>
-                    <p class="text-xs text-slate-500">{{ (f.size / 1024) | number: '1.0-0' }} KB · escribe un mensaje opcional y envía</p>
+                    <p class="truncate text-sm font-semibold text-slate-900 dark:text-white">{{ f.name }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">{{ (f.size / 1024) | number: '1.0-0' }} KB · escribe un mensaje opcional y envía</p>
                   </div>
-                  <button type="button" class="grid size-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100" aria-label="Quitar archivo" (click)="quitarAdjunto()">
+                  <button type="button" class="grid size-8 place-items-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Quitar archivo" (click)="quitarAdjunto()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
                   </button>
                 </div>
               }
               @if (emojis()) {
-                <div class="grid grid-cols-8 gap-1 rounded-xl bg-white p-2 text-xl ring-1 ring-slate-200">
+                <div class="grid grid-cols-8 gap-1 rounded-xl bg-white dark:bg-slate-900 p-2 text-xl ring-1 ring-slate-200 dark:ring-slate-700">
                   @for (e of listaEmojis; track e) {
-                    <button type="button" class="rounded-md p-1 hover:bg-slate-100" (click)="agregarEmoji(e)">{{ e }}</button>
+                    <button type="button" class="rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800" (click)="agregarEmoji(e)">{{ e }}</button>
                   }
                 </div>
               }
               @if (menuAdjuntar()) {
-                <div class="flex flex-wrap gap-2 rounded-xl bg-white p-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
-                  <button type="button" class="rounded-lg px-3 py-2 hover:bg-slate-100" (click)="imagenInput.click()">Foto</button>
-                  <button type="button" class="rounded-lg px-3 py-2 hover:bg-slate-100" (click)="documentoInput.click()">Documento</button>
-                  <button type="button" class="rounded-lg px-3 py-2 hover:bg-slate-100" (click)="audioInput.click()">Audio</button>
+                <div class="flex flex-wrap gap-2 rounded-xl bg-white dark:bg-slate-900 p-2 text-xs font-semibold text-slate-700 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700">
+                  <button type="button" class="rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" (click)="imagenInput.click()">Foto</button>
+                  <button type="button" class="rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" (click)="documentoInput.click()">Documento</button>
+                  <button type="button" class="rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" (click)="audioInput.click()">Audio</button>
                 </div>
               }
               <input #imagenInput type="file" class="hidden" accept="image/jpeg,image/png" (change)="elegirArchivo($event)" />
               <input #documentoInput type="file" class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" (change)="elegirArchivo($event)" />
               <input #audioInput type="file" class="hidden" accept="audio/*" (change)="elegirArchivo($event)" />
               @if (coincidencias().length) {
-                <div class="space-y-3 rounded-xl bg-rose-50 p-3 text-xs ring-1 ring-rose-200">
-                  <p class="font-semibold text-rose-800">Este mensaje no se puede enviar así</p>
+                <div class="space-y-3 rounded-xl bg-rose-50 dark:bg-rose-900/30 p-3 text-xs ring-1 ring-rose-200 dark:ring-rose-800">
+                  <p class="font-semibold text-rose-800 dark:text-rose-300">Este mensaje no se puede enviar así</p>
                   @for (c of coincidencias(); track c.inicio) {
                     <div class="space-y-1.5">
-                      <p class="text-rose-800">
+                      <p class="text-rose-800 dark:text-rose-300">
                         «{{ c.texto }}» no está permitida.
                         @if (c.opciones.length) { Elige cómo enviarlo: } @else { Escríbelo sin esa palabra. }
                       </p>
                       @for (o of c.opciones; track o.alternativa) {
-                        <button type="button" class="block w-full rounded-lg bg-white px-3 py-2 text-left text-slate-800 ring-1 ring-rose-200 transition hover:bg-emerald-50 hover:ring-emerald-300" (click)="aplicarOpcion(o.mensaje)">
+                        <button type="button" class="block w-full rounded-lg bg-white dark:bg-slate-900 px-3 py-2 text-left text-slate-800 dark:text-slate-200 ring-1 ring-rose-200 dark:ring-rose-800 transition hover:bg-emerald-50 dark:hover:bg-emerald-900/30 hover:ring-emerald-300 dark:hover:ring-emerald-700" (click)="aplicarOpcion(o.mensaje)">
                           <span class="line-clamp-2">{{ o.mensaje }}</span>
                         </button>
                       }
@@ -294,10 +297,10 @@ function normalizarPalabra(s: string): string {
               }
               <form class="flex items-end gap-2" (ngSubmit)="enviarPrincipal()">
                 @if (grabando()) {
-                  <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-rose-600 hover:bg-rose-50" title="Cancelar" aria-label="Cancelar grabación" (click)="cancelarGrabacion()">
+                  <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30" title="Cancelar" aria-label="Cancelar grabación" (click)="cancelarGrabacion()">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
                   </button>
-                  <div class="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-full bg-white px-4 text-sm text-slate-700 ring-1 ring-slate-200">
+                  <div class="flex h-11 min-w-0 flex-1 items-center gap-3 rounded-full bg-white dark:bg-slate-900 px-4 text-sm text-slate-700 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700">
                     <span class="size-2.5 animate-pulse rounded-full bg-rose-500"></span>
                     Grabando {{ tiempoGrabacion() }}
                   </div>
@@ -305,25 +308,25 @@ function normalizarPalabra(s: string): string {
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
                   </button>
                 } @else {
-                  <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-200 disabled:opacity-40" title="Emojis" aria-label="Emojis" [disabled]="!puedeEscribir()" (click)="emojis.set(!emojis()); menuAdjuntar.set(false)">
+                  <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40" title="Emojis" aria-label="Emojis" [disabled]="!puedeEscribir()" (click)="emojis.set(!emojis()); menuAdjuntar.set(false)">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/></svg>
                   </button>
-                  <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-200 disabled:opacity-40" title="Adjuntar" aria-label="Adjuntar" [disabled]="!puedeEscribir()" (click)="menuAdjuntar.set(!menuAdjuntar()); emojis.set(false)">
+                  <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40" title="Adjuntar" aria-label="Adjuntar" [disabled]="!puedeEscribir()" (click)="menuAdjuntar.set(!menuAdjuntar()); emojis.set(false)">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
                   </button>
-                  <textarea class="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-3xl border border-transparent bg-white px-4 py-3 text-sm leading-tight text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-500"
+                  <textarea class="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-3xl border border-transparent bg-white dark:bg-slate-800 px-4 py-3 text-sm leading-tight text-slate-900 dark:text-white outline-none transition placeholder:text-slate-400 focus:border-emerald-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 disabled:text-slate-500 dark:disabled:text-slate-400"
                     rows="1" name="texto"
                     [placeholder]="ventanaAbierta() ? 'Escribe un mensaje' : 'Ventana cerrada: usa una plantilla'"
                     [disabled]="!puedeEscribir()"
                     [ngModel]="texto()" (ngModelChange)="texto.set($event)"
                     (keydown.enter)="alEnter($event)"></textarea>
                   @if (texto().trim() || adjunto()) {
-                    <button type="submit" class="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    <button type="submit" class="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
                       title="Enviar" aria-label="Enviar" [disabled]="!puedeEscribir()">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12 2-12 2z"/></svg>
                     </button>
                   } @else {
-                    <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
                       title="Grabar audio" aria-label="Grabar audio" [disabled]="!puedeEscribir()" (click)="iniciarGrabacion()">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
                     </button>
@@ -332,32 +335,32 @@ function normalizarPalabra(s: string): string {
               </form>
             </footer>
           } @else {
-            <div class="flex h-full flex-col items-center justify-center px-8 text-center text-slate-500">
-              <div class="grid size-16 place-items-center rounded-full bg-emerald-50 text-3xl text-emerald-600">✉</div>
-              <p class="mt-4 text-lg font-semibold text-slate-900">WhatsApp oficial de Meta</p>
+            <div class="flex h-full flex-col items-center justify-center px-8 text-center text-slate-500 dark:text-slate-400">
+              <div class="grid size-16 place-items-center rounded-full bg-emerald-50 dark:bg-emerald-900/30 text-3xl text-emerald-600 dark:text-emerald-400">✉</div>
+              <p class="mt-4 text-lg font-semibold text-slate-900 dark:text-white">WhatsApp oficial de Meta</p>
               <p class="mt-2 max-w-sm text-sm">Elige una conversación de la lista o abre una nueva con el número del cliente.</p>
             </div>
           }
         </section>
 
-        <aside class="hidden h-full min-h-0 flex-col overflow-hidden border-l border-slate-200 bg-white lg:flex">
-          <header class="border-b border-slate-200 px-3 pt-3">
-            <h3 class="px-1 text-sm font-semibold text-slate-900">Información y herramientas</h3>
+        <aside class="hidden h-full min-h-0 flex-col overflow-hidden border-l border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 lg:flex">
+          <header class="border-b border-slate-200 dark:border-slate-700 px-3 pt-3">
+            <h3 class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Información y herramientas</h3>
             <nav class="mt-2 flex gap-1">
               @for (p of pestanas(); track p.id) {
                 <button type="button" class="rounded-t-lg px-3 py-2 text-xs font-semibold transition"
-                  [class.bg-emerald-50]="pestana() === p.id" [class.text-emerald-700]="pestana() === p.id"
-                  [class.text-slate-500]="pestana() !== p.id" (click)="cambiarPestana(p.id)">{{ p.etiqueta }}</button>
+                  [class.bg-emerald-50]="pestana() === p.id" [class.dark:bg-emerald-900]="pestana() === p.id" [class.text-emerald-700]="pestana() === p.id" [class.dark:text-emerald-400]="pestana() === p.id"
+                  [class.text-slate-500]="pestana() !== p.id" [class.dark:text-slate-400]="pestana() !== p.id" (click)="cambiarPestana(p.id)">{{ p.etiqueta }}</button>
               }
             </nav>
           </header>
 
           <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
             @if (pestana() === 'herramientas') {
-              <div class="flex gap-1 rounded-full bg-slate-100 p-0.5 text-xs font-medium">
+              <div class="flex gap-1 rounded-full bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
                 @for (h of herramientas; track h.id) {
                   <button type="button" class="flex-1 rounded-full px-2 py-1.5 transition"
-                    [class]="herramienta() === h.id ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                    [class]="herramienta() === h.id ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
                     (click)="cambiarHerramienta(h.id)">{{ h.etiqueta }}</button>
                 }
               </div>
@@ -365,13 +368,13 @@ function normalizarPalabra(s: string): string {
 
             @if (pestana() === 'herramientas' && herramienta() === 'plantillas') {
               @if (!seleccion()) {
-                <p class="text-sm text-slate-500">Elige una conversación para enviar una plantilla.</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Elige una conversación para enviar una plantilla.</p>
               } @else if (errorPlantillas()) {
-                <p class="rounded-md bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{{ errorPlantillas() }}</p>
+                <p class="rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300 ring-1 ring-amber-200 dark:ring-amber-800">{{ errorPlantillas() }}</p>
               } @else {
                 <label class="block">
-                  <span class="text-xs font-semibold text-slate-600">Plantilla aprobada</span>
-                  <select class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                  <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Plantilla aprobada</span>
+                  <select class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-emerald-500"
                     [ngModel]="plantillaElegida()" (ngModelChange)="elegirPlantilla($event)">
                     <option [ngValue]="null">Selecciona una plantilla</option>
                     @for (p of plantillasAprobadas(); track p.name + p.language) {
@@ -380,18 +383,18 @@ function normalizarPalabra(s: string): string {
                   </select>
                 </label>
                 @if (plantillaActual(); as pl) {
-                  <div class="rounded-lg bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
+                  <div class="rounded-lg bg-slate-50 dark:bg-slate-800/50 p-3 text-sm text-slate-700 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700">
                     <p class="whitespace-pre-wrap">{{ cuerpoPlantilla(pl) }}</p>
                   </div>
                   @for (v of variables(); track v; let i = $index) {
                     <label class="block">
-                      <span class="text-xs font-semibold text-slate-600">Variable {{ '{{' + v + '}}' }}</span>
-                      <input class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                      <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Variable {{ '{{' + v + '}}' }}</span>
+                      <input class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-emerald-500"
                         [ngModel]="parametros()[i]" (ngModelChange)="fijarParametro(i, $event)" [name]="'var' + v" />
                     </label>
                   }
                   <button type="button"
-                    class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300"
+                    class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
                     [disabled]="enviando() || enBaja() || faltanParametros()" (click)="enviarPlantilla()">
                     {{ enviando() ? 'Enviando' : 'Enviar plantilla' }}
                   </button>
@@ -401,58 +404,58 @@ function normalizarPalabra(s: string): string {
 
             @if (pestana() === 'herramientas' && herramienta() === 'mensajes') {
               @if (seleccion()) {
-                <div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Mensajes rápidos</p>
-                  <p class="mt-1 text-xs text-slate-500">{{ ventanaAbierta() ? 'Haz clic en uno para enviarlo.' : 'Ventana de 24 h cerrada: solo plantillas.' }}</p>
-                  <ul class="mt-3 divide-y divide-slate-200 overflow-hidden rounded-lg bg-white ring-1 ring-slate-200">
+                <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 ring-1 ring-slate-200 dark:ring-slate-700">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mensajes rápidos</p>
+                  <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ ventanaAbierta() ? 'Haz clic en uno para enviarlo.' : 'Ventana de 24 h cerrada: solo plantillas.' }}</p>
+                  <ul class="mt-3 divide-y divide-slate-200 dark:divide-slate-700 overflow-hidden rounded-lg bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-700">
                     @for (r of mensajesRapidos; track r.titulo) {
                       <li>
-                        <button type="button" class="block w-full px-3 py-2 text-left transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        <button type="button" class="block w-full px-3 py-2 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                           [disabled]="!puedeEscribir()" (click)="enviarRapido(r)">
-                          <span class="block text-xs font-semibold text-slate-800">{{ r.titulo }}</span>
-                          <span class="mt-0.5 line-clamp-2 block text-xs text-slate-500">{{ textoRapido(r) }}</span>
+                          <span class="block text-xs font-semibold text-slate-800 dark:text-slate-200">{{ r.titulo }}</span>
+                          <span class="mt-0.5 line-clamp-2 block text-xs text-slate-500 dark:text-slate-400">{{ textoRapido(r) }}</span>
                         </button>
                       </li>
                     }
                   </ul>
                 </div>
               } @else {
-                <p class="text-sm text-slate-500">Elige una conversación para usar los mensajes rápidos.</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Elige una conversación para usar los mensajes rápidos.</p>
               }
             }
 
             @if (pestana() === 'herramientas' && herramienta() === 'buscar') {
-              <div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-                <div class="flex gap-1 rounded-full bg-slate-100 p-0.5 text-xs font-medium">
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 ring-1 ring-slate-200 dark:ring-slate-700">
+                <div class="flex gap-1 rounded-full bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
                   @for (m of modosBusqueda; track m.id) {
                     <button type="button" class="flex-1 rounded-full px-2 py-1 transition"
-                      [class]="modoBusqueda() === m.id ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                      [class]="modoBusqueda() === m.id ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
                       (click)="cambiarModoBusqueda(m.id)">{{ m.etiqueta }}</button>
                   }
                 </div>
                 <form class="mt-2 flex gap-2" (ngSubmit)="buscarCliente()">
-                  <input class="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  <input class="min-w-0 flex-1 rounded-full border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2 text-sm text-slate-900 dark:text-white outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:focus:ring-emerald-900"
                     type="search" name="consultaCliente"
                     [placeholder]="modoBusqueda() === 'documento' ? 'DNI / documento' : 'Número de teléfono'"
                     [ngModel]="consultaCliente()" (ngModelChange)="consultaCliente.set($event)" />
-                  <button type="submit" class="shrink-0 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300"
+                  <button type="submit" class="shrink-0 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
                     [disabled]="buscandoCliente() || !consultaCliente().trim()">{{ buscandoCliente() ? '…' : 'Buscar' }}</button>
                 </form>
                 @if (errorBusqueda()) {
-                  <p class="mt-2 text-xs font-medium text-rose-600">{{ errorBusqueda() }}</p>
+                  <p class="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">{{ errorBusqueda() }}</p>
                 }
               </div>
               @if (resultadosCliente().length) {
-                <ul class="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+                <ul class="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-700">
                   @for (r of resultadosCliente(); track r.clientId + '-' + r.subPortfolioId) {
                     <li>
-                      <button type="button" class="block w-full px-4 py-3 text-left transition hover:bg-emerald-50/70" (click)="abrirChatCliente(r)">
-                        <p class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-400">{{ r.nombreCartera }} · {{ r.nombreSubcartera }}</p>
-                        <p class="mt-1 truncate text-sm font-bold leading-5 text-slate-950">{{ nombreCliente(r.clientData) }}</p>
-                        <p class="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
+                      <button type="button" class="block w-full px-4 py-3 text-left transition hover:bg-emerald-50/70 dark:hover:bg-emerald-900/30" (click)="abrirChatCliente(r)">
+                        <p class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-400">{{ r.nombreCartera }} · {{ r.nombreSubcartera }}</p>
+                        <p class="mt-1 truncate text-sm font-bold leading-5 text-slate-950 dark:text-white">{{ nombreCliente(r.clientData) }}</p>
+                        <p class="mt-1.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                           <span>Doc: {{ r.clientData.documento }}</span>
                           @if (r.clientData.dias_mora != null) {
-                            <span class="text-slate-300">•</span>
+                            <span class="text-slate-300 dark:text-slate-600">•</span>
                             <span>Mora: {{ r.clientData.dias_mora }} días</span>
                           }
                         </p>
@@ -460,27 +463,27 @@ function normalizarPalabra(s: string): string {
                     </li>
                   }
                 </ul>
-                <p class="text-xs text-slate-500">Haz clic en un cliente para abrir su chat.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Haz clic en un cliente para abrir su chat.</p>
               }
             }
 
             @if (pestana() === 'resumen') {
               @if (resumen(); as r) {
-                <div class="rounded-xl p-4 ring-1" [class.bg-amber-50]="cercaDelTope()" [class.ring-amber-200]="cercaDelTope()" [class.bg-slate-50]="!cercaDelTope()" [class.ring-slate-200]="!cercaDelTope()">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Mensajes enviados este mes</p>
-                  <p class="mt-1 text-3xl font-bold text-slate-900">{{ r.enviadosMes }} <span class="text-base font-medium text-slate-500">/ {{ r.topeGratisMes }}</span></p>
-                  <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200">
+                <div class="rounded-xl p-4 ring-1" [class.bg-amber-50]="cercaDelTope()" [class.dark:bg-amber-900]="cercaDelTope()" [class.ring-amber-200]="cercaDelTope()" [class.bg-slate-50]="!cercaDelTope()" [class.dark:bg-slate-800]="!cercaDelTope()" [class.ring-slate-200]="!cercaDelTope()">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mensajes enviados este mes</p>
+                  <p class="mt-1 text-3xl font-bold text-slate-900 dark:text-white">{{ r.enviadosMes }} <span class="text-base font-medium text-slate-500 dark:text-slate-400">/ {{ r.topeGratisMes }}</span></p>
+                  <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                     <div class="h-full rounded-full" [class.bg-emerald-500]="!cercaDelTope()" [class.bg-amber-500]="cercaDelTope()" [style.width.%]="porcentajeTope()"></div>
                   </div>
                   @if (cercaDelTope()) {
-                    <p class="mt-2 text-xs font-medium text-amber-800">Cerca del tope de mensajes de servicio sin costo. Pasado el tope, Meta cobra cada mensaje.</p>
+                    <p class="mt-2 text-xs font-medium text-amber-800 dark:text-amber-300">Cerca del tope de mensajes de servicio sin costo. Pasado el tope, Meta cobra cada mensaje.</p>
                   }
-                  <p class="mt-2 text-xs text-slate-500">Recibidos este mes: {{ r.recibidosMes }}</p>
+                  <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Recibidos este mes: {{ r.recibidosMes }}</p>
                 </div>
               }
               @if (estado(); as e) {
-                <div class="space-y-1 rounded-xl bg-slate-50 p-4 text-xs text-slate-600 ring-1 ring-slate-200">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Conexión con Meta</p>
+                <div class="space-y-1 rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 text-xs text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-700">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Conexión con Meta</p>
                   <p>Versión de la API: {{ e.version }}</p>
                   <p>ID del número: {{ e.phoneNumberId }}</p>
                   <p>ID de la cuenta: {{ e.wabaId }}</p>
@@ -488,43 +491,43 @@ function normalizarPalabra(s: string): string {
                 </div>
               }
               @if (seleccion()) {
-                <div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cliente</p>
-                  <p class="mt-1 text-sm font-semibold text-slate-900">{{ tituloSeleccion() }}</p>
-                  <p class="text-xs text-slate-500">{{ subtituloSeleccion() }}</p>
+                <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 ring-1 ring-slate-200 dark:ring-slate-700">
+                  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cliente</p>
+                  <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{{ tituloSeleccion() }}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">{{ subtituloSeleccion() }}</p>
                   @if (puede('BAJAS')) {
                   <button type="button"
-                    class="mt-3 w-full rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                    class="mt-3 w-full rounded-lg border border-rose-300 dark:border-rose-700 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 transition hover:bg-rose-50 dark:hover:bg-rose-900/30 disabled:opacity-50"
                     [disabled]="enBaja()" (click)="darDeBajaSeleccion()">
                     {{ enBaja() ? 'Ya no recibe mensajes' : 'Registrar que no quiere mensajes' }}
                   </button>
                   }
                 </div>
               }
-              <div class="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Palabras no permitidas</p>
-                <p class="mt-1 text-xs text-slate-500">Si un asesor escribe una de estas palabras, el mensaje no se envía.</p>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-4 ring-1 ring-slate-200 dark:ring-slate-700">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Palabras no permitidas</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Si un asesor escribe una de estas palabras, el mensaje no se envía.</p>
                 @if (puede('PALABRAS')) {
                 <form class="mt-3 flex gap-2" (submit)="$event.preventDefault(); agregarPalabraProhibida()">
                   <input type="text" name="nuevaPalabra" maxlength="120" placeholder="Palabra o frase"
-                    class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    class="min-w-0 flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                     [ngModel]="nuevaPalabra()" (ngModelChange)="nuevaPalabra.set($event)" />
                   <button type="submit" class="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50" [disabled]="!nuevaPalabra().trim()">Agregar</button>
                 </form>
                 }
                 <input type="text" name="nuevasAlternativas" maxlength="480" placeholder="Alternativas separadas por coma (opcional)"
-                  class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  class="mt-2 w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   [ngModel]="nuevasAlternativas()" (ngModelChange)="nuevasAlternativas.set($event)" />
-                <p class="mt-1 text-xs text-slate-500">Para cubrir variantes termina la palabra con * (ejemplo: deuda*).</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Para cubrir variantes termina la palabra con * (ejemplo: deuda*).</p>
                 @if (!palabrasProhibidas().length) {
-                  <p class="mt-3 text-xs text-slate-500">Aún no hay palabras registradas.</p>
+                  <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Aún no hay palabras registradas.</p>
                 } @else {
                   <div class="mt-3 flex flex-wrap gap-2">
                     @for (w of palabrasProhibidas(); track w.id) {
-                      <span class="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-slate-200">
+                      <span class="inline-flex items-center gap-1 rounded-full bg-white dark:bg-slate-900 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 ring-1 ring-slate-200 dark:ring-slate-700">
                         <span [title]="w.alternativas ? w.alternativas.split('|').join(', ') : 'Sin alternativas'">{{ w.palabra }}</span>
                         @if (puede('PALABRAS')) {
-                        <button type="button" class="font-bold text-rose-600 hover:text-rose-800" aria-label="Quitar" (click)="quitarPalabraProhibida(w.id)">×</button>
+                        <button type="button" class="font-bold text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200" aria-label="Quitar" (click)="quitarPalabraProhibida(w.id)">×</button>
                         }
                       </span>
                     }
@@ -535,16 +538,16 @@ function normalizarPalabra(s: string): string {
 
             @if (pestana() === 'bajas') {
               @if (!bajas().length) {
-                <p class="text-sm text-slate-500">Nadie ha pedido dejar de recibir mensajes.</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400">Nadie ha pedido dejar de recibir mensajes.</p>
               } @else {
                 @for (b of bajas(); track b.id) {
-                  <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
+                  <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-3 py-2 ring-1 ring-slate-200 dark:ring-slate-700">
                     <div class="min-w-0">
-                      <p class="truncate text-sm font-semibold text-slate-900">{{ b.waId }}</p>
-                      <p class="truncate text-xs text-slate-500">{{ b.origen }} · {{ b.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</p>
+                      <p class="truncate text-sm font-semibold text-slate-900 dark:text-white">{{ b.waId }}</p>
+                      <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ b.origen }} · {{ b.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }}</p>
                     </div>
                     @if (puede('QUITAR_BAJA')) {
-                    <button type="button" class="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" (click)="quitarBaja(b.waId)">Quitar</button>
+                    <button type="button" class="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30" (click)="quitarBaja(b.waId)">Quitar</button>
                     }
                   </div>
                 }
@@ -555,29 +558,29 @@ function normalizarPalabra(s: string): string {
       </section>
       @if (detalle(); as d) {
         <div class="fixed inset-0 z-[9999] flex justify-end bg-slate-950/50" (click)="cerrarDetalle()">
-          <aside class="flex h-full w-full max-w-sm flex-col bg-white shadow-2xl" (click)="$event.stopPropagation()">
-            <header class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <h3 class="text-sm font-semibold text-slate-950">Detalle del mensaje</h3>
-              <button type="button" class="grid size-8 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Cerrar" (click)="cerrarDetalle()">
+          <aside class="flex h-full w-full max-w-sm flex-col bg-white dark:bg-slate-900 shadow-2xl" (click)="$event.stopPropagation()">
+            <header class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-4">
+              <h3 class="text-sm font-semibold text-slate-950 dark:text-white">Detalle del mensaje</h3>
+              <button type="button" class="grid size-8 place-items-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100" aria-label="Cerrar" (click)="cerrarDetalle()">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
               </button>
             </header>
             <div class="flex-1 overflow-y-auto px-5 py-4">
               @if (d.direccion === 'SALIENTE') {
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Enviado por</p>
-                <p class="mt-1 text-sm font-semibold text-slate-900">{{ remitente()?.nombre || d.usuario || 'Sistema' }}</p>
-                @if (remitente()?.rol) { <p class="text-xs text-slate-500">{{ remitente()?.rol }}</p> }
-                @if (remitente()?.cartera) { <p class="text-xs text-slate-500">Cartera: {{ remitente()?.cartera }}</p> }
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-400">Enviado por</p>
+                <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{{ remitente()?.nombre || d.usuario || 'Sistema' }}</p>
+                @if (remitente()?.rol) { <p class="text-xs text-slate-500 dark:text-slate-400">{{ remitente()?.rol }}</p> }
+                @if (remitente()?.cartera) { <p class="text-xs text-slate-500 dark:text-slate-400">Cartera: {{ remitente()?.cartera }}</p> }
               } @else {
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Recibido de</p>
-                <p class="mt-1 text-sm font-semibold text-slate-900">{{ d.nombre || d.userId || d.waId }}</p>
-                @if (d.waId) { <p class="text-xs text-slate-500">+{{ d.waId }}</p> }
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-400">Recibido de</p>
+                <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{{ d.nombre || d.userId || d.waId }}</p>
+                @if (d.waId) { <p class="text-xs text-slate-500 dark:text-slate-400">+{{ d.waId }}</p> }
               }
-              <p class="mt-2 text-xs text-slate-500">{{ d.fechaCreacion | date: 'd MMM y, HH:mm' }}</p>
-              <hr class="my-4 border-slate-200" />
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Estado</p>
-              <p class="mt-1 text-sm text-slate-900">{{ d.estado }}</p>
-              @if (d.detalleError) { <p class="mt-1 text-xs text-rose-600">{{ d.detalleError }}</p> }
+              <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ d.fechaCreacion | date: 'd MMM y, HH:mm' }}</p>
+              <hr class="my-4 border-slate-200 dark:border-slate-700" />
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-400">Estado</p>
+              <p class="mt-1 text-sm text-slate-900 dark:text-white">{{ d.estado }}</p>
+              @if (d.detalleError) { <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ d.detalleError }}</p> }
             </div>
           </aside>
         </div>
@@ -1148,9 +1151,9 @@ export class WhatsappOficialPageComponent implements OnInit, OnDestroy {
   }
 
   tonoAsignacion(c: WaoChat | null): string {
-    if (c?.estado === 'SIN_ASIGNAR') return 'text-amber-600';
-    if (c?.estado === 'FUERA_CARTERA') return 'text-rose-600';
-    return 'text-slate-500';
+    if (c?.estado === 'SIN_ASIGNAR') return 'text-amber-600 dark:text-amber-400';
+    if (c?.estado === 'FUERA_CARTERA') return 'text-rose-600 dark:text-rose-400';
+    return 'text-slate-500 dark:text-slate-400';
   }
 
   contarBandeja(id: 'TODOS' | WaoEstadoChat): number {

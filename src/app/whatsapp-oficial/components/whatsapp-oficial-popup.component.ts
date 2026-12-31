@@ -148,6 +148,13 @@ import { WhatsappOficialAvisosService } from '../services/whatsapp-oficial-aviso
       cursor: pointer;
     }
     .aviso-cerrar:hover { background: rgba(15, 23, 42, 0.08); color: #0f172a; }
+    :host-context(.dark) .aviso-oficial { background: rgba(15, 23, 42, 0.98); color: #f8fafc; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+    :host-context(.dark) .alerta-oficial { background: rgba(69, 10, 10, 0.98); color: #fecaca; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+    :host-context(.dark) .aviso-etiqueta { color: #34d399; }
+    :host-context(.dark) .alerta-etiqueta { color: #f87171; }
+    :host-context(.dark) .aviso-texto { color: #cbd5e1; }
+    :host-context(.dark) .aviso-cerrar { color: #94a3b8; }
+    :host-context(.dark) .aviso-cerrar:hover { background: rgba(255, 255, 255, 0.1); color: #f8fafc; }
     @media (max-width: 640px) {
       .aviso-oficial, .alerta-oficial { top: 12px; right: 12px; left: 12px; width: auto; }
       .aviso-oficial.con-alerta { top: 104px; }
