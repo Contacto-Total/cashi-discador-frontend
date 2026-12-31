@@ -917,8 +917,9 @@ export class BotVozComponent implements OnInit, OnDestroy {
 
   // ----- Monitoreo: una cola a la vez -----
 
+  // Sin «Todos»: sumar el histórico entero es lo único lento de Monitoreo, y con el
+  // calendario se llega a cualquier día.
   readonly diasLlamadas: ReadonlyArray<{ valor: string; texto: string }> = [
-    { valor: '', texto: 'Todos' },
     { valor: this.aIsoDe(-1), texto: 'Ayer' },
     { valor: this.aIsoDe(0), texto: 'Hoy' },
   ];
@@ -1024,7 +1025,8 @@ export class BotVozComponent implements OnInit, OnDestroy {
   }
 
   cambiarFechaLlamadas(fecha: string): void {
-    this.fechaLlamadas = fecha || '';
+    // Borrar la fecha del calendario vuelve a hoy: siempre hay un día elegido.
+    this.fechaLlamadas = fecha || this.aIsoDe(0);
     // El desplegable de colas se rehace con el dia: las que no llamaron ese dia dejan
     // de ofrecerse. Y si la que estaba elegida no esta entre ellas, se suelta el filtro
     // en vez de dejar seleccionada una cola que ya no sale en la lista.
@@ -2171,6 +2173,15 @@ export class BotVozComponent implements OnInit, OnDestroy {
         voces.get(c.idSubcartera)!.add(c.idTono);
       }
       voces.forEach((v, id) => cuenta.set(id, v.size));
+    } else if (this.vista === 'llamadas') {
+      // Las llamadas del día elegido. La subcartera sale de la cola; una cola ya
+      // borrada no suma en el panel.
+      singular = 'llamada'; plural = 'llamadas';
+      const subDe = new Map(this.colas.map((c) => [c.id, c.idSubcartera] as const));
+      for (const f of this.ovFilas) {
+        const sub = subDe.get(f.idCola);
+        if (sub != null) cuenta.set(sub, (cuenta.get(sub) ?? 0) + f.total);
+      }
     } else {
       this.colas.forEach((c) => sumar(c.idSubcartera));
     }

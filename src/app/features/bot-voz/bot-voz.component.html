@@ -5,8 +5,9 @@
 <!-- Armazón de las pantallas nuevas: tarjeta principal con la cabecera y la vista, panel de
      subcarteras al lado si queda ancho, y la barra de acciones como tarjeta aparte abajo. -->
 <div class="font-cashi grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] items-start gap-3 text-[.875rem] leading-[1.5] text-foreground antialiased"
-     [ngClass]="vista !== 'llamadas' ? 'grid-cols-[minmax(0,1fr)_min(28cqw,26rem)] @max-[70.5rem]/bot:grid-cols-[minmax(0,1fr)]'
-                : sesionAbierta ? 'grid-cols-[minmax(0,1fr)_28rem]' : 'grid-cols-[minmax(0,1fr)]'">
+     [ngClass]="vista === 'llamadas' && !modalCola && sesionAbierta
+                ? 'grid-cols-[minmax(0,1fr)_min(28cqw,26rem)] @max-[70.5rem]/bot:grid-cols-[minmax(0,1fr)_26rem]'
+                : 'grid-cols-[minmax(0,1fr)_min(28cqw,26rem)] @max-[70.5rem]/bot:grid-cols-[minmax(0,1fr)]'">
   <section appTarjeta class="@container/bot-tarjeta flex min-h-0 flex-col self-stretch overflow-hidden px-8 pt-[clamp(1rem,2.6vh,2rem)] pb-5">
     <app-page-header class="flex-none" titulo="Bot de voz" subtitulo="Colas, plantillas y llamadas" [sinRaya]="true"
                      fila="items-start gap-y-6 [&>div:first-child]:min-w-0 @max-[34rem]/bot-tarjeta:flex-wrap">
@@ -1185,9 +1186,10 @@
   </main>
   </section>
 
-  <!-- Subcarteras, por cliente. Elegir una equivale a elegirla en los filtros de arriba. En Monitoreo no va: ese
-       lado lo ocupa la llamada abierta, con sus datos, el audio y la transcripción. -->
-  @if (vista !== 'llamadas' || modalCola) {
+  <!-- Subcarteras, por cliente. Elegir una equivale a elegirla en los filtros de arriba. En Monitoreo, al abrir
+       una llamada, la misma columna muestra la llamada (datos, audio y transcripción) sin cambiar de ancho; al
+       cerrarla vuelven las subcarteras. -->
+  @if (vista !== 'llamadas' || modalCola || !sesionAbierta) {
     <app-panel-subcarteras class="@max-[70.5rem]/bot:hidden" [subcarteras]="panelSubs" [seleccion]="modalCola ? (nuevaCola.idSubcartera || 0) : (filtroSubcartera ?? 0)"
                            [conGeneral]="true" textoGeneral="Todas" [ayudaGeneral]="ayudaPanel" [etiquetas]="etiquetasPanel" (elegir)="elegirSubPanel($event)" />
   } @else if (sesionAbierta; as s) {
