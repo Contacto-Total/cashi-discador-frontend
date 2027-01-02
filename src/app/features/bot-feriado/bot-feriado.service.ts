@@ -96,6 +96,8 @@ export interface FeriadoArmado {
   filtrados: number;
   duplicados: number;
   entran: number;
+  heredados?: number;
+  enHorarioAnterior?: number;
   idCola?: number;
 }
 

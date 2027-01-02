@@ -257,6 +257,25 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
     return c.fecha < hoyIso();
   }
 
+  horarioTerminado(c: FeriadoCola): boolean {
+    if (this.esPasada(c)) return true;
+    if (!this.esHoy(c) || !c.horaFin) return false;
+    const ahora = new Date();
+    const hora = [ahora.getHours(), ahora.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+    return hora >= this.hhmm(c.horaFin);
+  }
+
+  avisoConteo(r: FeriadoArmado | null): string {
+    if (!r) return '';
+    const esperan = r.enHorarioAnterior ?? 0;
+    const pasaran = esperan
+      ? `${this.miles(esperan)} clientes están en la cola de un horario anterior: los que queden sin llamar pasarán a esta cuando ese horario termine.`
+      : '';
+    if (r.entran > 0) return pasaran;
+    return pasaran ? `Por ahora entran 0 clientes. ${pasaran}`
+      : 'Con estos filtros no entra ningún cliente nuevo. Cámbialos o revisa las otras colas del día.';
+  }
+
   avance(c: FeriadoCola): number {
     return c.total ? Math.round((c.completadas * 100) / c.total) : 0;
   }
@@ -285,7 +304,15 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
 
   rearmar(c: FeriadoCola): void {
     this.svc.rearmarCola(c.id).subscribe({
-      next: (r) => { this.toast.success(`Se añadieron ${r.entran} clientes nuevos`); this.cargarColas(); },
+      next: (r) => {
+        if (r.entran) {
+          const heredados = r.heredados ? ` (${this.miles(r.heredados)} pendientes de un horario anterior)` : '';
+          this.toast.success(`Se añadieron ${this.miles(r.entran)} clientes${heredados}`);
+        } else {
+          this.toast.warning(r.enHorarioAnterior ? this.avisoConteo(r) : 'No hay clientes nuevos para esta cola');
+        }
+        this.cargarColas();
+      },
       error: (e) => this.error(e, 'No se pudo actualizar la cola'),
     });
   }
@@ -650,6 +677,7 @@ export class BotFeriadoComponent implements OnInit, OnDestroy {
         this.toast.success(editando
           ? `Cola actualizada: ${r.entran} clientes por llamar con los nuevos filtros. Los ya llamados se mantienen.`
           : `Cola creada con ${r.entran} clientes. Queda en pausa hasta que la inicies.`);
+        if (this.avisoConteo(r)) this.toast.warning(this.avisoConteo(r));
         this.cargarColas();
       },
       error: (e) => {
